@@ -19,6 +19,7 @@ members = [
     "spoke-durable",
     "spoke-embed",
     "spoke-ingest",
+    "spoke-long",
     "spoke-mcp",
     "spoke-memory",
     "spoke-multi",
@@ -3323,6 +3324,23 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
     { name = "spoke-store", editable = "chapters/ch17-vector-stores" },
+]
+
+[[package]]
+name = "spoke-long"
+version = "0.1.0"
+source = { editable = "chapters/ch33-long-horizon" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-agents" },
+    { name = "spoke-rag" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+    { name = "spoke-rag", editable = "chapters/ch19-rag" },
 ]
 
 [[package]]
