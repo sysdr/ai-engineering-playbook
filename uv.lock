@@ -17,6 +17,7 @@ members = [
     "spoke-agent-evals",
     "spoke-agents",
     "spoke-capstone",
+    "spoke-coder",
     "spoke-durable",
     "spoke-embed",
     "spoke-ingest",
@@ -3277,6 +3278,21 @@ requires-dist = [
     { name = "spoke-sql", editable = "chapters/ch22-tools-sql" },
     { name = "spoke-voice", editable = "chapters/ch25-voice" },
     { name = "spoke-web", editable = "chapters/ch24-ui" },
+]
+
+[[package]]
+name = "spoke-coder"
+version = "0.1.0"
+source = { editable = "chapters/ch35-coding-agents" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-agents" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
 ]
 
 [[package]]
