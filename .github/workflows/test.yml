@@ -19,5 +19,9 @@ jobs:
         run: uv run pytest chapters -q
       - name: Data is reproducible
         run: |
+          dump() { python3 -c "import sqlite3; print(*sqlite3.connect('data/spoke/spoke.db').iterdump(), sep='\n')"; }
+          dump > /tmp/before.sql
           python3 data/spoke/make_catalog.py
-          git diff --exit-code -- data/spoke
+          dump > /tmp/after.sql
+          diff -q /tmp/before.sql /tmp/after.sql   # same rows; the binary header varies by SQLite version
+          git diff --exit-code -- data/spoke ':!data/spoke/spoke.db'
