@@ -1,0 +1,11 @@
+[project]
+name = "ai-engineering-playbook"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = ["packages/*", "chapters/ch17-rag"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+book = ["weasyprint>=62", "pygments>=2.18"]

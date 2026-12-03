@@ -1,0 +1,71 @@
+<section class="design">
+<div class="ds-kicker">APPENDIX TO THE SAMPLE</div>
+<h1 class="fm-title">The design system</h1>
+<p class="lead">These rules produce every page of the book. They live in <code>book/theme/</code> in the repo, so a new chapter looks right without a designer touching it.</p>
+
+<h2 class="fm-h2">Page and grid</h2>
+<table class="spec">
+<tr><td>Trim</td><td>7.5 × 9.25 in (190 × 235 mm), single PDF with bookmarks and live links; prints on US Letter and A4 without scaling issues</td></tr>
+<tr><td>Margins</td><td>Top 0.75 in · bottom 0.8 in · inside 0.85 in · outside 0.7 in; text block 5.95 in, about 80 mono characters</td></tr>
+<tr><td>Running heads</td><td>Left page: part name · right page: chapter number and title · folio on the outside edge</td></tr>
+<tr><td>Level tab</td><td>Coloured tab on the outside edge of every page, one colour per level, so the closed PDF thumbnail shows where you are</td></tr>
+</table>
+
+<h2 class="fm-h2">Type</h2>
+<div class="type-spec">
+ <div><span class="t-h1">Chapter title</span><small>Inter Bold 30/34</small></div>
+ <div><span class="t-h2">17.4 Section heading</span><small>Inter SemiBold 14/18, level colour number</small></div>
+ <div><span class="t-body">Body text is set in Charter 10/14.5 for long reading on screen and paper.</span><small>Charter Regular 10/14.5</small></div>
+ <div><span class="t-code">recall_at_k(results, gold, k=5)</span><small>JetBrains Mono 8.4/12.4</small></div>
+ <div><span class="t-cap"><b>Figure 17.3</b> Captions explain what to notice.</span><small>Inter 8.2/11.5</small></div>
+</div>
+
+<h2 class="fm-h2">Colour</h2>
+<p>Diagrams and callouts use only three soft families, blue, green and orange, on white. Levels get one tab colour each.</p>
+<div class="swatches">
+ <div style="--f:#E8F1FD;--s:#3B82F6;--t:#1E3A8A"><i></i><b>Blue</b>input, query, data at rest</div>
+ <div style="--f:#E7F7EE;--s:#22A06B;--t:#14532D"><i></i><b>Green</b>ingest, success, done</div>
+ <div style="--f:#FFF1E3;--s:#F08A24;--t:#7C3A06"><i></i><b>Orange</b>today’s concept, warnings</div>
+</div>
+<div class="levelrow">
+ <div style="background:#64748B">L0</div><div style="background:#2563EB">L1</div><div style="background:#0D9488">L2</div><div style="background:#7C3AED">L3</div><div style="background:#DC2626">L4</div><div style="background:#EA580C">L5</div><div style="background:#0F172A">L6</div><div style="background:#DB2777">P</div>
+</div>
+
+<h2 class="fm-h2">Callouts: six, and only six</h2>
+<div class="callout insight"><div class="callout-h">Insider insight</div><p>Practice used inside strong teams that rarely appears in tutorials. At least two per chapter, each one checkable.</p></div>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency</div><p>A design choice that changes the bill or the p95.</p></div>
+<div class="callout security"><div class="callout-h">Security</div><p>A threat and the control that stops it.</p></div>
+<div class="callout repo"><div class="callout-h">In the repo</div><p>The exact folder, command or tag to run now.</p></div>
+<div class="success"><div class="success-h">You are done when</div><ul class="checks"><li>Measurable success criteria at the top of every chapter, repeated as the lab pass bar.</li></ul></div>
+<div class="pitfalls"><div class="pit"><div class="pit-s">Pitfall: symptom first, as the reader will meet it.</div><div class="pit-f">Then the fix, in one or two lines.</div></div></div>
+
+<h2 class="fm-h2">Code</h2>
+<ul class="rules">
+<li>Every listing is pulled from a tested file by snippet tag at build time; the header shows its repo path.</li>
+<li>Listings stay under 25 lines. Longer code lives in the repo and the book shows the part that teaches.</li>
+<li>Callout markers ① ② ③ in the code match numbered notes under the listing.</li>
+</ul>
+
+<h2 class="fm-h2">Diagrams</h2>
+<div class="diagram-rules">
+<img src="figures/fig17-3.png"/>
+<ul class="rules">
+<li>White background; blue, green and orange light fills only.</li>
+<li>Hand-drawn feel: slightly bowed edges on rounded shapes, round line caps.</li>
+<li>Soft drop shadow on every shape and label.</li>
+<li>At most five text labels; icons and arrows carry the rest.</li>
+<li>Each label is centred inside its container (<code>text-anchor="middle"</code>, <code>dominant-baseline="middle"</code>), with font size set from the container’s size.</li>
+<li>Orange marks today’s concept; faded grey dashed shapes show how it fits the larger system.</li>
+<li>Two to four figures per chapter: one big picture, then flow, state or architecture as the topic needs.</li>
+<li>Drawn in code (<code>book/figures/*.py</code>) as SVG, so they stay consistent and are easy to fix.</li>
+</ul>
+</div>
+
+<h2 class="fm-h2">Voice</h2>
+<ul class="rules">
+<li>Mentor talking to a capable colleague: short sentences, plain words a 16-year-old can follow, depth in the ideas, not in the vocabulary.</li>
+<li>One idea per paragraph, two to four lines. A new term is explained the first time it appears.</li>
+<li>Real systems as examples (named products, papers and cases, each checked and dated), never invented anecdotes.</li>
+<li>No filler advice. Every claim is either cited, measured in the lab, or shown in code.</li>
+</ul>
+</section>
