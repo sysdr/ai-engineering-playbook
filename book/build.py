@@ -87,7 +87,7 @@ doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AI Engineering
 <tr><td>Data scientist or ML engineer moving to GenAI</td><td>L1</td><td>L5</td><td>100–140 h</td><td>Post-train, serve and evaluate your own model</td></tr>
 </tbody></table>
 <h2 class="fm-h2">One system, built across the book</h2>
-<p>From Chapter 12 onward you build <b>Spoke</b>, a support assistant for Spoke &amp; Chain, a fictional bike shop. It starts as a script and ends as a traced, evaluated, red-teamed production service. Every part ends at a git tag, so you can always check out the exact state a chapter starts from.</p>
+<p>You meet <b>Spoke</b> in Chapter 2: a support assistant for Spoke &amp; Chain, a fictional bike shop. From Chapter 12 onward it grows from a script into a traced, evaluated, red-teamed production service. Every part ends at a git tag, so you can always check out the exact state a chapter starts from.</p>
 <div class="tags">
  <div><b>v0.2</b><span>Part II</span>Prompted answers, structured output, cost meter</div>
  <div><b>v0.3</b><span>Part III</span>Grounded answers with citations, streaming UI</div>

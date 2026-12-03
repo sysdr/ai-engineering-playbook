@@ -48,7 +48,7 @@
 
 <h2><span class="sn">19.3</span>Where RAG breaks</h2>
 <p>A wrong answer is a symptom. Before you change anything, find the stage that failed. Researchers who studied three production RAG systems listed seven recurring failure points (<a href="https://arxiv.org/abs/2401.05856">Barnett et al., 2024</a>). The map below adapts that list to stages you can measure.</p>
-<figure><img src="figures/fig-fail.png" class="w100"/><figcaption><b>Figure 19.2</b> Failure map. Each stage has its own failure and its own metric. Retrieval metrics (blue) need no model call, so they are cheap to run on every change.</figcaption></figure>
+<figure><img src="figures/fig-fail.png" class="w100"/><figcaption><b>Figure 19.2</b> Failure map. Each stage has its own failure and its own metric. Retrieval metrics (blue) need no model call, so they are cheap to run on every change. Stages adapted from Barnett et al., 2024.</figcaption></figure>
 <table class="dense">
 <thead><tr><th>Failure</th><th>How it shows up</th><th>First check</th></tr></thead>
 <tbody>
@@ -109,7 +109,7 @@
 <p>Treat the answer step as a small state machine, not one prompt. The model answers only when the evidence is strong, gets one chance to rewrite a weak query, and otherwise abstains on purpose.</p>
 <figure><img src="figures/fig-state.png" class="w100"/><figcaption><b>Figure 19.5</b> The answer step. “Assess” uses the reranker’s top score against a threshold tuned on your question set. “Verify” checks that every cited source exists and contains the quoted claim; a failure falls back to abstaining.</figcaption></figure>
 {{listing:answer.py:answer|Listing 19.4|Grounded answer with citations}}
-<p>Order matters inside the context. Models use information at the start and end of a long context better than the middle (<a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>). Put the best chunk first, keep it to five, and drop near-duplicates.</p>
+<p>Order matters inside the context. Models use information at the start and end of a long context better than the middle (<a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>). Newer long-context models show the effect less, but ordering costs nothing. Put the best chunk first, keep it to five, and drop near-duplicates.</p>
 <div class="callout security"><div class="callout-h">Security · Filter inside the search, and distrust the sources</div>
 <p>Put the user’s access groups into the index query as a filter. Filtering <i>after</i> the top 5 can leave a shopper with zero results, and the gap itself leaks that hidden notes exist. Retrieved text can also carry instructions, which is why sources sit in <code>&lt;source&gt;</code> tags and the system prompt says they are data.</p></div>
 <div class="callout insight"><div class="callout-h">Insider insight · Abstentions are a product signal</div>

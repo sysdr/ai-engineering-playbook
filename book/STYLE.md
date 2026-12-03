@@ -1,0 +1,19 @@
+# House style sheet
+
+Base reference: The Chicago Manual of Style. These house choices apply on top of it.
+
+- **Spelling:** one variant for the whole book (UK, as drafted so far, unless the author switches to US).
+- **Serial comma:** not used, except where a list would otherwise be ambiguous.
+- **Numbers:** numerals for every measured quantity ("5 chunks", "3 hours"); words for small counts in plain prose ("two lists").
+- **Headings:** sentence case; code in a heading is set in mono.
+- **Terms:** recall@k, nDCG@10, RAG, LLM, MCP, A2A; "fine-tune" (verb), "fine-tuning" (noun).
+- **Cross-references:** "Chapter 42", "Section 19.8", "Figure 19.2", "Listing 19.3" in prose; "Ch. 42" only in tables.
+- **Citations:** author and year as a link in the text, full entry in further reading, with the date the source was opened.
+- **Credits:** every figure adapted from a paper says "adapted from" in its caption and is logged in the permissions log.
+
+## Print rules
+
+- Trim 7.5 x 9.25 in. Inside margin 0.85 in, outside 0.7 in (meets KDP's 0.75 in gutter for 501 to 700 pages).
+- Print PDFs carry 0.125 in bleed and crop marks (`python book/print.py`); the cover is a separate wraparound file.
+- Table rules at least #CBD5E1 and 0.6 pt; small text no lighter than #64748B, so a black-ink print stays legible.
+- Accent shapes in figures use a 2.2 pt stroke, so "this chapter's work" still stands out in greyscale.

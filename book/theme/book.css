@@ -27,8 +27,8 @@
 @page contents:first { counter-reset: page 13; }
 @page contents:left { @bottom-left { content: counter(page, lower-roman); } }
 @page contents:right { @bottom-right { content: counter(page, lower-roman); } }
-@page design:left { @bottom-left { content: "Sample · design system"; font: 500 7.6pt 'IBM Plex Sans'; color:#94A3B8; } }
-@page design:right { @bottom-right { content: "Sample · design system"; font: 500 7.6pt 'IBM Plex Sans'; color:#94A3B8; } }
+@page design:left { @bottom-left { content: "Sample · design system"; font: 500 7.6pt 'IBM Plex Sans'; color:#64748B; } }
+@page design:right { @bottom-right { content: "Sample · design system"; font: 500 7.6pt 'IBM Plex Sans'; color:#64748B; } }
 @page partopen { counter-reset: page 295; }
 @page partmap { @top-right{content:none} @top-left{content:none} }
 @page chopen { counter-reset: page 345; }
@@ -64,7 +64,7 @@ b { font-weight: 700; }
 .lead { font-size: 11pt; line-height: 16pt; color:#334155; }
 table { border-collapse: collapse; width: 100%; font-family: 'IBM Plex Sans'; font-size: 7.8pt; line-height: 10.5pt; margin: 6pt 0 10pt; }
 th { text-align:left; font-weight:700; color:#0F172A; border-bottom: 1.2pt solid #0F172A; padding: 4pt 5pt; }
-td { border-bottom: .5pt solid #E2E8F0; padding: 4.5pt 5pt; vertical-align: top; }
+td { border-bottom: .6pt solid #CBD5E1; padding: 4.5pt 5pt; vertical-align: top; }
 .paths td:nth-child(2), .paths td:nth-child(3) { font-weight:700; color:#0D9488; white-space: nowrap; }
 .tags { display:flex; gap:6pt; margin: 6pt 0; }
 .tags div { flex:1; background:#F8FAFC; border:1pt solid #E2E8F0; border-radius: 3pt; padding: 7pt; font: 400 7.6pt/10pt 'IBM Plex Sans'; color:#334155; }
@@ -81,7 +81,7 @@ td { border-bottom: .5pt solid #E2E8F0; padding: 4.5pt 5pt; vertical-align: top;
 .tp-l { font: 700 7pt 'IBM Plex Sans'; color:#fff; background: var(--c); border-radius: 3pt; padding: 1pt 3pt; }
 .tp-t { font: 700 8.2pt 'IBM Plex Sans'; color:#0F172A; flex:1; }
 .toc-ch { display:flex; align-items: baseline; font: 400 7.6pt/11pt 'IBM Plex Sans'; color:#334155; break-inside: avoid; }
-.tn { width: 16pt; color:#94A3B8; font-weight:600; flex: none; }
+.tn { width: 16pt; color:#64748B; font-weight:600; flex: none; }
 .tt { flex: none; max-width: 2.3in; }
 .dots { flex:1; border-bottom: .6pt dotted #CBD5E1; margin: 0 4pt; transform: translateY(-2pt); }
 .pg { font-weight: 600; color:#334155; }
@@ -136,7 +136,7 @@ pre.code { margin:0; padding: 7pt 9pt; font-size: 7.6pt; line-height: 11.2pt; ba
 .ln { display:inline-block; width: 14pt; color:#CBD5E1; text-align:right; margin-right: 8pt; }
 .cm { display:inline-block; color:#fff; background:#2563EB; border-radius: 50%; font: 700 6.2pt/9pt 'IBM Plex Sans'; width: 9pt; height: 9pt; text-align:center; margin-left: 4pt; }
 /* pygments friendly, muted */
-.k,.kn,.ow{color:#1D4ED8;font-weight:600}.kc{color:#1D4ED8}.s,.s1,.s2,.sa,.sd,.si{color:#15803D}.c1,.cm2{color:#94A3B8;font-style:italic}.nf,.nc{color:#7C3A06;font-weight:600}.mi,.mf{color:#C2410C}.nb,.bp{color:#0D9488}.nd{color:#7C3A06}.o{color:#475569}
+.k,.kn,.ow{color:#1D4ED8;font-weight:600}.kc{color:#1D4ED8}.s,.s1,.s2,.sa,.sd,.si{color:#15803D}.c1,.cm2{color:#64748B;font-style:italic}.nf,.nc{color:#7C3A06;font-weight:600}.mi,.mf{color:#C2410C}.nb,.bp{color:#0D9488}.nd{color:#7C3A06}.o{color:#475569}
 ol.callnotes { break-inside: avoid; break-before: avoid; font: 400 8.2pt/11.5pt 'IBM Plex Sans'; color:#334155; padding-left: 14pt; margin: 4pt 0 10pt; list-style: none; counter-reset: cn; }
 ol.callnotes li { counter-increment: cn; position: relative; margin-bottom: 2pt; }
 ol.callnotes li:before { content: counter(cn); position:absolute; left:-14pt; top: 1pt; width: 9.5pt; height: 9.5pt; border-radius: 50%; background:#2563EB; color:#fff; font: 700 6.5pt/9.5pt 'IBM Plex Sans'; text-align:center; }
@@ -179,7 +179,7 @@ ol.quiz li { margin-bottom: 4pt; }
 .ds-kicker { font: 700 8pt 'IBM Plex Sans'; letter-spacing:.18em; color:#F08A24; margin-bottom: 4pt; }
 table.spec td:first-child { font-weight:700; width: 1.1in; color:#0F172A; }
 .type-spec div { display:flex; justify-content: space-between; align-items: baseline; border-bottom: .5pt solid #E2E8F0; padding: 5pt 0; }
-.type-spec small { font: 500 7pt 'IBM Plex Sans'; color:#94A3B8; white-space: nowrap; margin-left: 8pt; }
+.type-spec small { font: 500 7pt 'IBM Plex Sans'; color:#64748B; white-space: nowrap; margin-left: 8pt; }
 .t-h1 { font: 700 22pt 'IBM Plex Sans'; } .t-h2 { font: 700 14pt 'IBM Plex Sans'; color:#0F172A; } .t-body { font-size: 10pt; } .t-code { font: 400 8.4pt 'IBM Plex Mono'; } .t-cap { font: 400 8.2pt 'IBM Plex Sans'; color:#475569; }
 .swatches { display:flex; gap: 8pt; }
 .swatches div { flex:1; border-radius: 4pt; background: var(--f); border: 1.4pt solid var(--s); padding: 8pt; font: 400 7.6pt/10.5pt 'IBM Plex Sans'; color: var(--t); }
@@ -222,3 +222,4 @@ figcaption { font-size: 8pt !important; }
 pre.code { font-size: 7.5pt; }
 .ln { color:#AEB8C4; }
 ol.quiz { break-inside: avoid; } .takeaway { break-before: avoid; }
+tr { break-inside: avoid; }

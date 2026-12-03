@@ -30,7 +30,7 @@ def node(x, y, w, h, label, sub=None, accent=False, dashed=False, fill=None, r=6
     stroke = ACCENT if accent else INK
     bg = fill or (ACCENT_BG if accent else "#FFFFFF")
     da = ' stroke-dasharray="4 3"' if dashed else ""
-    o = f'<g><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{bg}" stroke="{stroke}" stroke-width="1.4"{da}/>'
+    o = f'<g><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{bg}" stroke="{stroke}" stroke-width="{2.2 if accent else 1.4}"{da}/>'
     if sub:
         o += text(x + w/2, y + h/2 - 10, label, size, 600, INK)
         o += text(x + w/2, y + h/2 + 13, sub, size - 3.5, 400, MUTED)
@@ -47,8 +47,8 @@ def store(x, y, w, h, label, sub=None, accent=False):
     s = ACCENT if accent else INK
     bg = ACCENT_BG if accent else "#FFFFFF"
     ry = 7
-    o = (f'<g><path d="M{x} {y+ry} L{x} {y+h-ry} A{w/2} {ry} 0 0 0 {x+w} {y+h-ry} L{x+w} {y+ry}" fill="{bg}" stroke="{s}" stroke-width="1.4"/>'
-         f'<ellipse cx="{x+w/2}" cy="{y+ry}" rx="{w/2}" ry="{ry}" fill="#FFFFFF" stroke="{s}" stroke-width="1.4"/>')
+    o = (f'<g><path d="M{x} {y+ry} L{x} {y+h-ry} A{w/2} {ry} 0 0 0 {x+w} {y+h-ry} L{x+w} {y+ry}" fill="{bg}" stroke="{s}" stroke-width="{2.2 if accent else 1.4}"/>'
+         f'<ellipse cx="{x+w/2}" cy="{y+ry}" rx="{w/2}" ry="{ry}" fill="#FFFFFF" stroke="{s}" stroke-width="{2.2 if accent else 1.4}"/>')
     o += text(x + w/2, y + h/2 + (0 if not sub else -6) + 4, label, 13, 600)
     if sub:
         o += text(x + w/2, y + h/2 + 20, sub, 9.5, 400, MUTED)

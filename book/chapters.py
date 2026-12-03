@@ -113,7 +113,7 @@ SPECIAL = [
 SPECIAL_PAGES = 10
 APPENDICES = [
  ("A","Decision guides",14),("B","Anti-patterns and fixes",10),("C","Standards and regulation",10),
- ("D","Hiring skills matrix: job-posting skills to chapters",8),("E","Your first 90 days",6),
+ ("D","Hiring skills matrix",8),("E","Your first 90 days",6),
  ("F","Model and tool landscape (updated quarterly)",12),("G","Glossary",10),("H","Resource library",8),("I","Setup and API keys",8),
 ]
 FRONT = 18
