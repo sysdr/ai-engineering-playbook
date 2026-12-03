@@ -19,7 +19,7 @@ WINDOW_DAYS = {"bike": 30, "e-bike battery": 14}  # everything else: 60
 class Session:
     customer_id: int
     actions: sqlite3.Connection = field(
-        default_factory=lambda: sqlite3.connect(":memory:")
+        default_factory=lambda: sqlite3.connect(":memory:", check_same_thread=False)
     )
 
     def __post_init__(self):
@@ -30,7 +30,9 @@ class Session:
 
 
 def _db() -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{spoke_data() / 'spoke.db'}?mode=ro", uri=True)
+    return sqlite3.connect(
+        f"file:{spoke_data() / 'spoke.db'}?mode=ro", uri=True, check_same_thread=False
+    )  # read-only, so subagent threads (Chapter 31) can share it
 
 
 def _order(con, order_id: int, customer_id: int):

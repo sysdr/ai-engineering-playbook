@@ -20,6 +20,7 @@ members = [
     "spoke-ingest",
     "spoke-mcp",
     "spoke-memory",
+    "spoke-multi",
     "spoke-rag",
     "spoke-rank",
     "spoke-skills",
@@ -3052,6 +3053,29 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
+]
+
+[[package]]
+name = "spoke-multi"
+version = "0.1.0"
+source = { editable = "chapters/ch31-multi-agent" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "playbook" },
+    { name = "spoke-agents" },
+    { name = "spoke-rag" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+    { name = "spoke-rag", editable = "chapters/ch19-rag" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [[package]]

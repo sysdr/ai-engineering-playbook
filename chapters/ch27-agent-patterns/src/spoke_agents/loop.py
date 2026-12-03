@@ -24,6 +24,7 @@ class Run:
     steps: list[Step] = field(default_factory=list)
     stopped: str = "answered"  # answered | step_budget | token_budget
     tokens: int = 0
+    peak_context: int = 0  # largest single prompt, in tokens
 
 
 # --8<-- [start:loop]
@@ -42,6 +43,7 @@ def run_agent(
     for _ in range(max_steps):  # (1) the loop always has an end
         reply = llm.chat(model, system, messages, tools=schemas)
         run.tokens += reply.input_tokens + reply.output_tokens
+        run.peak_context = max(run.peak_context, reply.input_tokens)
         messages.append(reply.as_message())
         if not reply.tool_calls:  # (2) no tool call means a final answer
             run.answer = reply.text
