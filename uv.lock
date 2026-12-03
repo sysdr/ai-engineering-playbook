@@ -16,6 +16,7 @@ members = [
     "spoke-adv",
     "spoke-agent-evals",
     "spoke-agents",
+    "spoke-browser",
     "spoke-capstone",
     "spoke-coder",
     "spoke-durable",
@@ -3255,6 +3256,25 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
+]
+
+[[package]]
+name = "spoke-browser"
+version = "0.1.0"
+source = { editable = "chapters/ch36-computer-use" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "playbook" },
+    { name = "spoke-agents" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
 ]
 
 [[package]]
