@@ -3,6 +3,7 @@ PARTS = [
  ("I","Foundations","L0","#64748B",[
   ("What AI is, and how to use it responsibly",20,"Prompt-comparison diary across three assistants","ch01-ai-literacy"),
   ("Python and tooling for AI engineers",24,"uv project with a typed CLI, tests and a GitHub Action","ch02-python-tooling"),
+  ("Software engineering for AI systems",20,"Async FastAPI service with queues, timeouts and tests for non-deterministic output","ch02b-swe-for-ai"),
   ("The math you actually need",20,"Vectors, cosine similarity and gradient descent in NumPy","ch03-math"),
   ("Data foundations",16,"Clean, join and split a messy support-ticket dataset","ch04-data"),
   ("Classical machine learning",20,"scikit-learn churn classifier with honest metrics","ch05-classical-ml"),
@@ -21,8 +22,10 @@ PARTS = [
  ("III","Building AI Applications","L2","#0D9488",[
   ("Embeddings and semantic search",18,"Embed, index and search 5,000 help articles","ch15-embeddings"),
   ("Retrieval stores",14,"Same index in pgvector and Qdrant, benchmarked","ch16-vector-stores"),
+  ("Data pipelines for AI",16,"Incremental ingestion with change detection, dedup and freshness SLAs","ch16b-data-pipelines"),
   ("RAG from first principles",30,"Measured RAG pipeline with a recall@5 ≥ 0.80 pass bar","ch17-rag"),
   ("Advanced retrieval",20,"Contextual retrieval, ColPali and a small GraphRAG","ch18-advanced-retrieval"),
+  ("Search quality: query understanding and ranking",18,"Query router, nDCG@10 eval and a fine-tuned reranker","ch18b-search-quality"),
   ("Tools in applications and text-to-SQL",16,"Guarded text-to-SQL over the Spoke database","ch19-tools-sql"),
   ("Conversation state and memory",12,"Session summaries and a forgettable user memory","ch20-memory"),
   ("Interfaces for AI apps",20,"Streaming Next.js UI with sources and feedback","ch21-ui"),
@@ -37,6 +40,7 @@ PARTS = [
   ("Multi-agent systems and A2A",16,"Subagent research system with an A2A agent card","ch28-multi-agent"),
   ("Agent frameworks and durable execution",18,"One agent in three SDKs, then made durable","ch29-frameworks"),
   ("Memory and long-horizon work",12,"Resumable agent with file-based notes","ch30-long-horizon"),
+  ("Evaluating and debugging agents",20,"Trajectory evals, tool-call accuracy and replayable agent traces","ch30b-agent-evals"),
   ("Coding agents and AI-assisted engineering",18,"Ship a feature end to end with a coding agent","ch31-coding-agents"),
   ("Computer use and browser agents",12,"Browser agent that files a warranty claim","ch32-computer-use"),
   ("Humans in the loop",12,"Approval gates and audit log (L3 capstone)","ch33-human-in-loop"),
@@ -47,19 +51,25 @@ PARTS = [
   ("Observability and tracing",18,"OpenTelemetry GenAI traces into Langfuse or Phoenix","ch36-observability"),
   ("LLMOps and delivery",16,"Eval gate in CI with canary release","ch37-llmops"),
   ("Cost and latency engineering",18,"Halve cost with routing and caching at equal quality","ch38-cost-latency"),
+  ("Caching at every layer",12,"Prompt, semantic and result caches with hit-rate and staleness metrics","ch38b-caching"),
   ("Reliability",14,"Fallbacks, timeouts and an incident runbook","ch39-reliability"),
+  ("Multi-tenant AI products",14,"Per-tenant quotas, rate limits, cost attribution and data isolation","ch39b-multi-tenant"),
+  ("Online experiments for AI features",14,"A/B test two prompts with guardrail metrics and a stopping rule","ch39c-experiments"),
   ("AI security",26,"Threat-model and red-team the Spoke agent","ch40-security"),
   ("Guardrails and safety",12,"Input/output guards and PII redaction","ch41-guardrails"),
   ("Privacy and data governance",10,"Retention and deletion pipeline for traces","ch42-privacy"),
   ("Infrastructure",16,"Deploy Spoke with Docker, then serverless GPU (L4 capstone)","ch43-infra"),
+  ("AI incidents: real failures, dissected",16,"Write a postmortem and a regression eval for a public AI failure","ch43b-incidents"),
  ]),
  ("VI","Models in Depth","L5","#EA580C",[
   ("Transformer internals: build a GPT",28,"nanoGPT-style model trained on a small corpus","ch44-gpt-from-scratch"),
   ("Fine-tuning: SFT, LoRA, QLoRA",22,"LoRA fine-tune vs prompted baseline on your eval","ch45-fine-tuning"),
+  ("Fine-tuning embeddings and rerankers",14,"Domain-tuned embedding model beats the base model on your recall@10","ch45b-embedding-tuning"),
   ("Preference tuning and RL",20,"DPO, then GRPO with a code verifier","ch46-preference-rl"),
   ("Data for models",12,"Synthetic data with dedup and decontamination","ch47-model-data"),
   ("Distillation and small models",10,"Distil the ticket router into a 1B model","ch48-distillation"),
   ("Inference and serving",22,"vLLM load test with throughput and cost report","ch49-serving"),
+  ("Experiment tracking and MLOps",14,"Tracked runs, model registry and drift monitor for the ticket router","ch49b-mlops"),
   ("Hardware and compute",14,"GPU sizing calculator","ch50-hardware"),
   ("Multimodal and generative media",12,"Fine-tune a small vision-language model","ch51-multimodal-models"),
   ("On-device and edge AI",10,"Run Spoke's classifier in the browser with WebGPU","ch52-edge"),
@@ -82,6 +92,12 @@ PARTS = [
   ("Pricing, feedback loops and trust",14,"Cost-per-task and margin model","ch65-pricing"),
   ("Launch, measure and defend",12,"Launch checklist and metrics dashboard (Product capstone)","ch66-launch"),
  ]),
+ ("IX","Getting Hired","Career","#334155",[
+  ("What companies test, and how to show it",12,"Map your work to a real job posting and close the gaps","ch67-hiring-map"),
+  ("AI system design interviews: eight worked designs",30,"Design, size and defend a support agent for 1M users","ch68-system-design"),
+  ("Coding rounds and take-homes",16,"Build a RAG service with evals in 60 minutes","ch69-coding-rounds"),
+  ("A portfolio that proves skill",10,"Publish three capstones with eval reports and demo videos","ch70-portfolio"),
+ ]),
 ]
 SPECIAL = [
  ("Voice and real-time AI","Phone agent that books appointments"),
@@ -97,7 +113,26 @@ SPECIAL = [
 SPECIAL_PAGES = 10
 APPENDICES = [
  ("A","Decision guides",14),("B","Anti-patterns and fixes",10),("C","Standards and regulation",10),
- ("D","Careers, portfolio and interviews",14),("E","Your first 90 days",6),
+ ("D","Hiring skills matrix: job-posting skills to chapters",8),("E","Your first 90 days",6),
  ("F","Model and tool landscape (updated quarterly)",12),("G","Glossary",10),("H","Resource library",8),("I","Setup and API keys",8),
 ]
 FRONT = 18
+
+def numbered():
+    """Yield (n, part_id, part_title, level, color, title, pages, lab, folder) with sequential numbers."""
+    n = 0
+    for pid, t, l, c, chs in PARTS:
+        for title, pages, lab, f in chs:
+            n += 1
+            slug = f.split("-", 1)[1]
+            yield n, pid, t, l, c, title, pages, lab, f"ch{n:02d}-{slug}"
+
+def page_starts():
+    """Planned first page of every part and chapter, from the page budget."""
+    p, parts, chs = 1, {}, {}
+    n = 0
+    for pid, t, l, c, cl in PARTS:
+        parts[pid] = p; p += 2
+        for ch in cl:
+            n += 1; chs[n] = p; p += ch[1]
+    return parts, chs, p

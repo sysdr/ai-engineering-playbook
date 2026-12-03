@@ -1,180 +1,213 @@
-import sys, pathlib; HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
-from svgkit import *
+import sys, pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from linekit import *
 
-def doc_icon(x, y, s=1.0, color="green", seed=3):
-    f, st, t = PAL[color]
-    o = ""
-    for i, dx in enumerate((10, 5, 0)):
-        o += f'<path d="{blob_rect(x+dx*s, y-dx*s, 46*s, 58*s, 7, seed+i, 1.2)}" fill="#fff" stroke="{st}" stroke-width="2" filter="url(#sh)"/>'
-    for k in range(4):
-        o += f'<path d="M{x+9*s} {y+(14+k*10)*s} q{14*s} {-2*s} {28*s} 0" stroke="{st}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>'
+def doc_glyph(x, y, w=26, h=32, c=INK):
+    f = 8
+    o = f'<path d="M{x} {y} L{x+w-f} {y} L{x+w} {y+f} L{x+w} {y+h} L{x} {y+h} Z M{x+w-f} {y} L{x+w-f} {y+f} L{x+w} {y+f}" fill="#fff" stroke="{c}" stroke-width="1.3" stroke-linejoin="round"/>'
+    for k in range(3):
+        o += f'<line x1="{x+5}" y1="{y+13+k*6}" x2="{x+w-5}" y2="{y+13+k*6}" stroke="{FAINT}" stroke-width="1.3"/>'
     return o
 
-def cylinder(cx, y, w, h, color, label):
-    f, s, t = PAL[color]
-    rx, ry = w/2, 13
-    return (f'<g filter="url(#sh)"><path d="M{cx-rx} {y} C{cx-rx} {y+h+ry*0.3} {cx-rx} {y+h} {cx-rx} {y+h} '
-            f'A{rx} {ry} 0 0 0 {cx+rx} {y+h} L{cx+rx} {y} A{rx} {ry} 0 0 0 {cx-rx} {y} Z" fill="{f}" stroke="{s}" stroke-width="2.4"/>'
-            f'<ellipse cx="{cx}" cy="{y}" rx="{rx}" ry="{ry}" fill="#fff" stroke="{s}" stroke-width="2.4"/>'
-            f'<path d="M{cx-rx} {y+h*0.45} A{rx} {ry} 0 0 0 {cx+rx} {y+h*0.45}" fill="none" stroke="{s}" stroke-width="1.6" opacity=".6"/></g>'
-            f'<text x="{cx}" y="{y+h*0.72}" text-anchor="middle" dominant-baseline="middle" font-size="19" font-weight="600" fill="{t}" filter="url(#tsh)">{label}</text>')
-
-def bubble(cx, cy, r, color, seed=5):
-    f, s, t = PAL[color]
-    o = f'<path d="{blob_circle(cx, cy, r, seed)}" fill="{f}" stroke="{s}" stroke-width="2.4" filter="url(#sh)"/>'
-    o += f'<path d="M{cx-r*0.55} {cy+r*0.75} q{-6} {16} {-16} {20} q{14} 0 {26} {-12}" fill="{f}" stroke="{s}" stroke-width="2.4" stroke-linejoin="round"/>'
-    for dx in (-0.38, 0, 0.38):
-        o += f'<circle cx="{cx+dx*r}" cy="{cy}" r="{r*0.09}" fill="{s}"/>'
-    return o
-
-def mini_chunks(x, y, color, n=3, seed=9):
-    f, s, t = PAL[color]
-    return "".join(f'<path d="{blob_rect(x, y+i*16, 58, 11, 5, seed+i, 1)}" fill="{f}" stroke="{s}" stroke-width="2" filter="url(#sh)"/>' for i in range(n))
-
-def faded_icon(cx, cy, kind, seed):
-    f, s, t = PAL["grey"]
-    o = f'<path d="{blob_circle(cx, cy, 27, seed)}" fill="{f}" stroke="{s}" stroke-width="2" stroke-dasharray="5 4" filter="url(#sh)"/>'
-    if kind == "gauge":
-        o += f'<path d="M{cx-14} {cy+6} A14 14 0 0 1 {cx+14} {cy+6}" fill="none" stroke="{s}" stroke-width="3" stroke-linecap="round"/><path d="M{cx} {cy+6} L{cx+8} {cy-6}" stroke="{s}" stroke-width="3" stroke-linecap="round"/>'
-    if kind == "screen":
-        o += f'<rect x="{cx-15}" y="{cy-11}" width="30" height="20" rx="3" fill="none" stroke="{s}" stroke-width="3"/><path d="M{cx-7} {cy+15} h14" stroke="{s}" stroke-width="3" stroke-linecap="round"/>'
-    if kind == "gear":
-        o += f'<circle cx="{cx}" cy="{cy}" r="9" fill="none" stroke="{s}" stroke-width="3"/>' + "".join(
-            f'<path d="M{cx+12*__import__("math").cos(a):.1f} {cy+12*__import__("math").sin(a):.1f} L{cx+17*__import__("math").cos(a):.1f} {cy+17*__import__("math").sin(a):.1f}" stroke="{s}" stroke-width="3.4" stroke-linecap="round"/>'
-            for a in [i*0.785 for i in range(8)])
-    return o
-
-# ---------- Figure 17.1: RAG inside Spoke ----------
-def fig1():
-    W, H = 980, 470
+# Figure 1: architecture
+def fig_arch():
+    W, H = 1040, 520
     o = head(W, H)
-    o += f'<path d="{blob_rect(20, 20, 940, 430, 30, 2, 3)}" fill="none" stroke="#CBD5E1" stroke-width="2.4" stroke-dasharray="9 7"/>'
-    # ingest lane (green)
-    o += f'<path d="{blob_rect(50, 52, 560, 150, 24, 4, 2)}" fill="#F3FBF6" stroke="none"/>'
-    o += doc_icon(85, 95)
-    o += box(70, 165, 110, 30, "green", "Help docs", seed=11, size=15)
-    o += arrow(160, 120, 268, 120, bend=-10, color="#22A06B")
-    o += mini_chunks(275, 98, "green")
-    o += arrow(345, 120, 440, 120, bend=-10, color="#22A06B")
-    o += cylinder(510, 85, 120, 86, "blue", "Index")
-    # query lane (blue)
-    o += f'<path d="{blob_rect(50, 262, 880, 160, 24, 6, 2)}" fill="#F2F7FE" stroke="none"/>'
-    o += bubble(115, 330, 40, "blue")
-    o += box(68, 385, 96, 28, "blue", "Question", seed=13, size=15)
-    # retrieval: today's concept (orange)
-    o += f'<path d="{blob_circle(510, 330, 46, 21)}" fill="#FFF1E3" stroke="#F08A24" stroke-width="3" filter="url(#sh)"/>'
-    o += f'<circle cx="503" cy="323" r="15" fill="none" stroke="#F08A24" stroke-width="4"/><path d="M514 334 l14 14" stroke="#F08A24" stroke-width="5" stroke-linecap="round"/>'
-    o += arrow(160, 330, 458, 330, bend=-8, hot=True, width=3)
-    o += arrow(510, 182, 510, 280, bend=0, hot=True, width=3)
-    o += box(610, 300, 110, 60, "blue", "LLM", seed=17, size=21)
-    o += arrow(558, 330, 604, 330, hot=True, width=3)
-    o += box(762, 288, 162, 84, "orange", "Answer + sources", seed=19, size=16)
-    o += arrow(722, 330, 764, 330, hot=True, width=3)
-    # the rest of Spoke, faded: evals, UI, agent tools (later chapters)
-    for cx, k, sd in ((700, "gauge", 31), (790, "screen", 33), (880, "gear", 35)):
-        o += faded_icon(cx, 120, k, sd)
-    o += arrow(845, 286, 790, 160, bend=-20, color="#9AA5B1", dash=True, width=2)
+    o += group(20, 20, 1000, 170, "OFFLINE · INGESTION (runs on every docs change)")
+    y = 80; h = 64
+    o += f'<g>{doc_glyph(52, 88)}{doc_glyph(60, 82)}{doc_glyph(68, 76)}</g>' + text(80, 166, "Help centre", 11, 500, MUTED)
+    xs = [(140, "Parse", "Markdown, PDF"), (300, "Chunk", "by structure"), (460, "Embed", "+ heading path")]
+    o += path([(104, 112), (134, 112)])
+    for i, (x, l, s) in enumerate(xs):
+        o += node(x, y, 130, h, l, s, accent=(l != "Parse"))
+        if i < len(xs) - 1:
+            o += path([(x + 130, 112), (x + 160 - 6, 112)], accent=True)
+    o += path([(590, 112), (646, 112)], accent=True)
+    o += store(652, 66, 150, 92, "Index", "vectors · BM25 · ACL", accent=True)
+    o += node(850, 80, 150, 64, "Change feed", "hash per chunk", dashed=True)
+    o += path([(850, 112), (808, 112)], muted=True, dashed=True)
+    o += badge(316, 80, "1") + badge(476, 80, "2")
+    # online
+    o += group(20, 220, 1000, 280, "ONLINE · QUERY PATH (p95 budget 2.5 s)")
+    oy = 290
+    o += node(40, oy, 110, 60, "Client")
+    o += node(185, oy, 120, 60, "API", "auth · tenant")
+    o += node(340, oy, 130, 60, "Retrieve", "hybrid, top 50", accent=True)
+    o += node(505, oy, 130, 60, "Rerank", "top 5", accent=True)
+    o += node(670, oy, 130, 60, "Generate", "cited answer", accent=True)
+    o += node(835, oy, 160, 60, "Verify", "citations · policy", accent=True)
+    o += path([(150, oy+30), (179, oy+30)])
+    o += path([(305, oy+30), (334, oy+30)])
+    for x in (470, 635, 800):
+        o += path([(x, oy+30), (x+29, oy+30)], accent=True)
+    o += path([(915, oy+60), (915, 400), (95, 400), (95, oy+66)])
+    o += tag(505, 400, "streamed response with sources")
+    o += path([(405, oy), (405, 250), (727, 250), (727, 164)], accent=True)
+    o += tag(560, 250, "filter by user ACL inside the query", ACCENT)
+    o += badge(356, oy, "3") + badge(521, oy, "4") + badge(686, oy, "5") + badge(851, oy, "6")
+    # observe
+    o += node(340, 430, 300, 48, "Traces + eval harness", "every request: chunk ids, scores, tokens, latency", fill="#FFFFFF", dashed=True, size=12)
+    o += path([(405, 350), (405, 424)], muted=True, dashed=True)
+    o += path([(752, 350), (752, 455), (646, 455)], muted=True, dashed=True)
     return o + "</svg>"
 
-# ---------- Figure 17.2: fixed-size vs structure-aware chunks ----------
-def page(x, y, mode):
-    o = f'<path d="{blob_rect(x, y, 300, 330, 16, 41 if mode=="bad" else 43, 1.6)}" fill="#fff" stroke="#94A3B8" stroke-width="2.2" filter="url(#sh)"/>'
-    def heading(yy): return f'<path d="M{x+24} {yy} q70 -3 130 0" stroke="#1E3A8A" stroke-width="7" stroke-linecap="round" fill="none"/>'
-    def lines(yy, n):
-        return "".join(f'<path d="M{x+24} {yy+i*15} q120 -2 {230 if i<n-1 else 150} 0" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round" fill="none"/>' for i in range(n))
+# Figure 2: failure map
+def fig_fail():
+    W, H = 1040, 300
+    o = head(W, H)
+    stages = ["Content", "Parse", "Chunk", "Retrieve", "Rank", "Assemble", "Generate"]
+    fails = [("F1", "not in corpus"), ("F2", "text lost in parsing"), ("F3", "fact split across chunks"),
+             ("F4", "right chunk not in top 50"), ("F5", "right chunk below top 5"),
+             ("F6", "lost in a long context"), ("F7", "unsupported claim")]
+    x0, w, gap, y = 30, 120, 25, 150
+    for i, s in enumerate(stages):
+        x = x0 + i * (w + gap)
+        o += node(x, y, w, 52, s, accent=(s in ("Chunk", "Retrieve", "Rank", "Generate")))
+        if i < len(stages) - 1:
+            o += path([(x + w, y + 26), (x + w + gap - 5, y + 26)])
+        cx = x + w / 2
+        o += f'<line x1="{cx}" y1="{y}" x2="{cx}" y2="{y-36}" stroke="{WARN}" stroke-width="1.2" stroke-dasharray="3 3"/>'
+        o += badge(cx, y - 46, fails[i][0], WARN, 13)
+        o += text(cx, y - 80 if i % 2 == 0 else y - 112, fails[i][1], 10.5, 500, INK)
+        if i % 2 == 1:
+            o += f'<line x1="{cx}" y1="{y-100}" x2="{cx}" y2="{y-60}" stroke="{FAINT}" stroke-width="1"/>'
+    # measurement bands
+    o += f'<path d="M{x0+2*(w+gap)} 228 v8 h{3*(w+gap)-gap} v-8" fill="none" stroke="{ACCENT}" stroke-width="1.4"/>'
+    o += text(x0 + 2*(w+gap) + (3*(w+gap)-gap)/2, 252, "recall@k · MRR · nDCG", 11.5, 600, ACCENT, family=MONO)
+    o += f'<path d="M{x0+5*(w+gap)} 228 v8 h{2*(w+gap)-gap} v-8" fill="none" stroke="{OK}" stroke-width="1.4"/>'
+    o += text(x0 + 5*(w+gap) + (2*(w+gap)-gap)/2, 252, "faithfulness · citations", 11.5, 600, OK, family=MONO)
+    o += f'<path d="M{x0} 228 v8 h{2*(w+gap)-gap} v-8" fill="none" stroke="{MUTED}" stroke-width="1.4"/>'
+    o += text(x0 + (2*(w+gap)-gap)/2, 252, "no-answer · parse checks", 11.5, 600, MUTED, family=MONO)
+    return o + "</svg>"
+
+# Figure 3: chunking
+def page_lines(x, y, mode):
+    o = f'<rect x="{x}" y="{y}" width="280" height="330" rx="4" fill="#fff" stroke="{INK}" stroke-width="1.4"/>'
+    def head_l(yy): return f'<line x1="{x+22}" y1="{yy}" x2="{x+140}" y2="{yy}" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>'
+    def body(yy, n): return "".join(f'<line x1="{x+22}" y1="{yy+i*14}" x2="{x+(250 if i<n-1 else 170)}" y2="{yy+i*14}" stroke="{FAINT}" stroke-width="3" stroke-linecap="round"/>' for i in range(n))
     def table(yy):
-        t = f'<rect x="{x+24}" y="{yy}" width="252" height="74" rx="6" fill="#E7F7EE" stroke="#22A06B" stroke-width="2"/>'
-        for r in (1, 2, 3): t += f'<path d="M{x+24} {yy+r*18.5} h252" stroke="#22A06B" stroke-width="1.4"/>'
-        t += f'<path d="M{x+130} {yy} v74" stroke="#22A06B" stroke-width="1.4"/>'
+        t = f'<rect x="{x+22}" y="{yy}" width="236" height="72" fill="#fff" stroke="{MUTED}" stroke-width="1.2"/>'
+        t += f'<rect x="{x+22}" y="{yy}" width="236" height="18" fill="{GRID}" stroke="{MUTED}" stroke-width="1.2"/>'
+        for r in (36, 54): t += f'<line x1="{x+22}" y1="{yy+r}" x2="{x+258}" y2="{yy+r}" stroke="{MUTED}" stroke-width="1"/>'
+        t += f'<line x1="{x+120}" y1="{yy}" x2="{x+120}" y2="{yy+72}" stroke="{MUTED}" stroke-width="1"/>'
         return t
-    body = heading(y+30) + lines(y+52, 3) + table(y+110) + heading(y+218) + lines(y+240, 4)
-    if mode == "good":
-        bands = [(y+14, 82, "blue", 51), (y+100, 96, "green", 53), (y+202, 112, "orange", 55)]
-        for yy, hh, c, sd in bands:
-            f, s, _ = PAL[c]
-            o += f'<path d="{blob_rect(x+12, yy, 276, hh, 12, sd, 1.4)}" fill="{f}" stroke="{s}" stroke-width="2.2" opacity=".95"/>'
-        o += body
+    o += head_l(y+28) + body(y+48, 3) + table(y+100) + head_l(y+206) + body(y+226, 5)
+    if mode == "fixed":
+        for yy in (y+80, y+146, y+262):
+            o += f'<line x1="{x-14}" y1="{yy}" x2="{x+294}" y2="{yy}" stroke="{WARN}" stroke-width="1.4" stroke-dasharray="6 4"/>'
+        o += f'<g transform="translate({x+300},{y+146})"><circle r="9" fill="#fff" stroke="{WARN}" stroke-width="1.4"/><path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="{WARN}" stroke-width="1.6"/></g>'
     else:
-        o += body
-        for yy in (y+84, y+150, y+232):
-            o += f'<path d="M{x-6} {yy} q80 4 156 0 t156 0" stroke="#F08A24" stroke-width="3" stroke-dasharray="9 6" fill="none"/>'
-            o += f'<g transform="translate({x-18},{yy})"><circle r="9" fill="#FFF1E3" stroke="#F08A24" stroke-width="2"/><path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#F08A24" stroke-width="2.4" stroke-linecap="round"/></g>'
+        for i, (y1, y2) in enumerate(((y+14, y+82), (y+94, y+180), (y+192, y+306))):
+            bx = x + 292
+            o += f'<path d="M{bx} {y1} h8 v{y2-y1} h-8" fill="none" stroke="{ACCENT}" stroke-width="1.6"/>'
+            o += tag(bx + 30, (y1+y2)/2, f"C{i+1}", ACCENT, 11, bg=False)
     return o
 
-def fig2():
-    W, H = 820, 470
+def fig_chunk():
+    W, H = 860, 420
     o = head(W, H)
-    o += page(70, 40, "bad") + page(450, 40, "good")
-    # verdict badges
-    o += f'<g filter="url(#sh)"><path d="{blob_circle(220, 160+40, 0.01, 1)}" fill="none"/></g>'
-    o += box(120, 395, 200, 46, "orange", "Fixed size", seed=61, size=19)
-    o += box(500, 395, 200, 46, "green", "Structure-aware", seed=63, size=19)
-    # cross / check
-    o += f'<g transform="translate(345,395)" filter="url(#sh)"><path d="{blob_circle(0,23,19,71)}" fill="#FFF1E3" stroke="#F08A24" stroke-width="2.4"/><path d="M-7 16 L7 30 M7 16 L-7 30" stroke="#C2410C" stroke-width="3.4" stroke-linecap="round"/></g>'
-    o += f'<g transform="translate(725,395)" filter="url(#sh)"><path d="{blob_circle(0,23,19,73)}" fill="#E7F7EE" stroke="#22A06B" stroke-width="2.4"/><path d="M-8 23 L-2 30 L9 15" fill="none" stroke="#15803D" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>'
+    o += page_lines(60, 30, "fixed") + page_lines(480, 30, "struct")
+    o += text(200, 396, "Fixed size", 13, 600, INK)
+    o += text(620, 396, "Structure-aware", 13, 600, INK)
+    o += tag(200, 186, "table split", WARN)
     return o + "</svg>"
 
-# ---------- Figure 17.3: hybrid retrieval ----------
-def ranked(x, y, color, order, seed):
-    f, s, t = PAL[color]
-    o = ""
-    for i, w in enumerate(order):
-        o += f'<path d="{blob_rect(x, y+i*17, w, 11, 5, seed+i, 0.8)}" fill="{f}" stroke="{s}" stroke-width="1.8"/>'
-    return o
+# Figure 4: sequence diagram
+def fig_seq():
+    W, H = 1040, 620
+    o = head(W, H)
+    lanes = [("API", 90), ("Keyword index", 270), ("Vector index", 450), ("Reranker", 630), ("LLM", 820)]
+    for name, x in lanes:
+        o += node(x - 70, 20, 140, 40, name, accent=name == "Reranker", size=12.5)
+        o += f'<line x1="{x}" y1="60" x2="{x}" y2="600" stroke="{FAINT}" stroke-width="1.4" stroke-dasharray="4 4"/>'
+    def bar(x, y1, y2, acc=False):
+        return f'<rect x="{x-6}" y="{y1}" width="12" height="{y2-y1}" fill="{ACCENT_BG if acc else GRID}" stroke="{ACCENT if acc else INK}" stroke-width="1"/>'
+    def msg(x1, x2, y, label, accent=False, ret=False, lx=None):
+        s = path([(x1, y), (x2 + (-6 if x2 > x1 else 6), y)], accent=accent, muted=ret, dashed=ret)
+        return s + tag(lx or (x1 + x2)/2, y - 13, label, MUTED if ret else (ACCENT if accent else INK), 11)
+    o += bar(90, 80, 580) + bar(270, 120, 214) + bar(450, 156, 244) + bar(630, 340, 400, True) + bar(820, 460, 570)
+    o += f'<rect x="56" y="92" width="452" height="170" fill="none" stroke="{MUTED}" stroke-width="1.2"/>'
+    o += f'<path d="M56 92 h44 v14 l-8 8 h-36 z" fill="#fff" stroke="{MUTED}" stroke-width="1.2"/>' + text(76, 103, "par", 10.5, 600, MUTED, family=MONO)
+    o += msg(96, 264, 132, "bm25(q, k=50)", lx=180)
+    o += msg(96, 444, 170, "knn(embed(q), k=50, acl)", lx=360)
+    o += msg(264, 96, 208, "50 ids", ret=True, lx=180)
+    o += msg(444, 96, 240, "50 ids", ret=True, lx=360)
+    o += f'<path d="M96 282 h40 v22 h-34" fill="none" stroke="{INK}" stroke-width="1.4" marker-end="url(#a)"/>' + text(150, 293, "fuse: rrf(k=60)", 11, 500, INK, anchor="start", family=MONO)
+    o += msg(96, 624, 346, "rerank(q, 50 chunks)", accent=True)
+    o += msg(624, 96, 394, "top 5 + scores", ret=True)
+    o += f'<path d="M96 414 h40 v22 h-34" fill="none" stroke="{INK}" stroke-width="1.4" marker-end="url(#a)"/>' + text(150, 425, "build context (best first)", 11, 500, INK, anchor="start", family=MONO)
+    o += msg(96, 814, 466, "generate(system, 5 sources, q)")
+    o += msg(814, 96, 516, "token stream", ret=True)
+    o += msg(814, 96, 564, "usage, stop_reason", ret=True)
+    def br(y1, y2, label):
+        return (f'<path d="M900 {y1} h8 v{y2-y1} h-8" fill="none" stroke="{MUTED}" stroke-width="1.2"/>'
+                + text(918, (y1+y2)/2, label, 11, 600, MUTED, anchor="start", family=MONO))
+    o += br(110, 250, "retrieval") + br(334, 402, "rerank") + br(452, 572, "generation")
+    return o + "</svg>"
 
-def fig3():
+# Figure 5: state machine
+def fig_state():
     W, H = 1000, 380
     o = head(W, H)
-    o += bubble(80, 190, 44, "blue", seed=81)
-    o += box(220, 60, 170, 70, "blue", "Keywords", seed=83, size=20)
-    o += box(220, 250, 170, 70, "green", "Meaning", seed=85, size=20)
-    o += arrow(126, 172, 214, 104, bend=-14)
-    o += arrow(126, 210, 214, 280, bend=14)
-    o += ranked(410, 72, "blue", [70, 58, 46, 36], 87)
-    o += ranked(410, 262, "green", [70, 58, 46, 36], 91)
-    o += arrow(490, 100, 568, 172, bend=10)
-    o += arrow(490, 292, 568, 212, bend=-10)
-    o += circle(620, 192, 52, "orange", "Fuse", seed=95, size=21)
-    o += arrow(674, 192, 712, 192, hot=True, width=3)
-    o += box(718, 152, 130, 80, "orange", "Rerank", seed=97, size=20)
-    o += arrow(850, 192, 878, 192, hot=True, width=3)
-    # top 5 stack
-    o += f'<g filter="url(#sh)">' + "".join(
-        f'<path d="{blob_rect(884, 132+i*20, 84, 14, 6, 101+i, 0.8)}" fill="#FFF1E3" stroke="#F08A24" stroke-width="2"/>' for i in range(5)) + "</g>"
-    o += f'<text x="926" y="258" text-anchor="middle" dominant-baseline="middle" font-size="19" font-weight="700" fill="#7C3A06" filter="url(#tsh)">Top 5</text>'
+    o += f'<circle cx="40" cy="170" r="9" fill="{INK}"/>' + path([(49, 170), (84, 170)])
+    st = {"Retrieve": (90, 140), "Assess": (290, 140), "Rewrite": (290, 280), "Answer": (520, 60),
+          "Abstain": (520, 230), "Verify": (740, 60)}
+    for k, (x, y) in st.items():
+        o += node(x, y, 140, 60, k, accent=k in ("Assess", "Verify"))
+    o += path([(230, 170), (284, 170)])
+    o += path([(430, 155), (470, 155), (470, 90), (514, 90)], accent=True) + tag(470, 122, "strong", ACCENT)
+    o += path([(430, 185), (470, 185), (470, 260), (514, 260)]) + tag(470, 222, "none", MUTED)
+    o += path([(360, 200), (360, 274)]) + tag(360, 238, "weak, 1st try")
+    o += path([(290, 310), (160, 310), (160, 206)]) + tag(222, 310, "rewritten q")
+    o += path([(660, 90), (734, 90)], accent=True)
+    o += path([(810, 120), (810, 260), (666, 260)], muted=True, dashed=True) + tag(810, 190, "citation fails", MUTED)
+    # end state
+    o += path([(880, 90), (934, 90)]) + f'<circle cx="948" cy="90" r="11" fill="#fff" stroke="{INK}" stroke-width="1.4"/><circle cx="948" cy="90" r="6" fill="{INK}"/>'
+    o += path([(590, 290), (590, 340), (948, 340), (948, 107)])
+    o += tag(770, 340, "NO_ANSWER + log gap")
     return o + "</svg>"
 
-# ---------- Figure 17.4: answer state machine ----------
-def diamond(cx, cy, w, h, color, label, seed):
-    f, s, t = PAL[color]
-    import random; r = random.Random(seed)
-    j = lambda: r.uniform(-1.5, 1.5)
-    d = (f"M{cx+j()} {cy-h/2} Q{cx+w*0.3} {cy-h*0.22+j()} {cx+w/2} {cy+j()} "
-         f"Q{cx+w*0.3} {cy+h*0.22+j()} {cx+j()} {cy+h/2} Q{cx-w*0.3} {cy+h*0.22+j()} {cx-w/2} {cy+j()} "
-         f"Q{cx-w*0.3} {cy-h*0.22+j()} {cx+j()} {cy-h/2} Z")
-    return (f'<path d="{d}" fill="{f}" stroke="{s}" stroke-width="2.4" stroke-linejoin="round" filter="url(#sh)"/>'
-            f'<text x="{cx}" y="{cy}" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="600" fill="{t}" filter="url(#tsh)">{label}</text>')
+# Cover: isometric stack of seven levels in line art
+def fig_cover():
+    import math
+    W, H = 900, 820
+    o = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="{FONT}">'
+    cx, base = 450, 650
+    dx, dy = 250, 125
+    cols = ["#64748B", "#2563EB", "#0EA5A5", "#7C5CFF", "#E8590C", "#F59F00", "#E9EEF5"]
+    for i in range(7):
+        y = base - i * 74
+        pts = [(cx, y - dy), (cx + dx, y), (cx, y + dy), (cx - dx, y)]
+        d = "M" + " L".join(f"{a} {b}" for a, b in pts) + " Z"
+        side = f'M{cx-dx} {y} L{cx-dx} {y+14} L{cx} {y+dy+14} L{cx+dx} {y+14} L{cx+dx} {y} L{cx} {y+dy} Z'
+        o += f'<path d="{side}" fill="#0B1220" stroke="{cols[i]}" stroke-width="1.3" opacity="0.95"/>'
+        o += f'<path d="{d}" fill="#0B1220" stroke="{cols[i]}" stroke-width="1.6"/>'
+        # inner grid lines
+        for k in (1, 2, 3):
+            t = k / 4
+            o += f'<line x1="{cx-dx*(1-t)}" y1="{y-dy*t}" x2="{cx+dx*t}" y2="{y+dy*(1-t)}" stroke="{cols[i]}" stroke-width="0.6" opacity="0.35"/>'
+        o += f'<text x="{cx+dx+18}" y="{y+6}" font-size="15" font-weight="600" fill="{cols[i]}" font-family="{MONO}">L{i}</text>'
+    # nodes on top plate
+    y = base - 6 * 74
+    for (px, py) in [(-90, 0), (0, -45), (90, 0), (0, 45)]:
+        o += f'<circle cx="{cx+px}" cy="{y+py}" r="9" fill="#0B1220" stroke="#fff" stroke-width="1.6"/>'
+    o += f'<path d="M{cx-90} {y} L{cx} {y-45} L{cx+90} {y} L{cx} {y+45} Z M{cx-90} {y} L{cx+90} {y}" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>'
+    return o + "</svg>"
 
-def fig4():
-    W, H = 940, 360
-    o = head(W, H)
-    o += bubble(70, 180, 38, "blue", seed=111)
-    o += box(150, 145, 150, 70, "blue", "Retrieve", seed=113, size=20)
-    o += arrow(112, 180, 144, 180)
-    o += diamond(450, 180, 220, 130, "orange", "Evidence?", 115)
-    o += arrow(302, 180, 336, 180)
-    o += box(650, 50, 230, 74, "green", "Cite and answer", seed=117, size=19)
-    o += box(650, 236, 230, 74, "orange", "Say “I don’t know”", seed=119, size=18)
-    o += arrow(530, 140, 644, 92, bend=-16, color="#22A06B")
-    o += arrow(530, 220, 644, 270, bend=16, hot=True)
-    # check and dash icons on the branches
-    o += f'<g transform="translate(588,96)"><circle r="12" fill="#E7F7EE" stroke="#22A06B" stroke-width="2" filter="url(#sh)"/><path d="M-5 0 L-1 4 L6 -4" fill="none" stroke="#15803D" stroke-width="2.6" stroke-linecap="round"/></g>'
-    o += f'<g transform="translate(588,266)"><circle r="12" fill="#FFF1E3" stroke="#F08A24" stroke-width="2" filter="url(#sh)"/><path d="M-5 0 h10" stroke="#C2410C" stroke-width="2.6" stroke-linecap="round"/></g>'
-    # loop back: no evidence -> rewrite query and retrieve once more
-    o += arrow(450, 116, 230, 140, bend=40, dash=True, color="#94A3B8")
+def fig_part():
+    W, H = 760, 150
+    o = head(W, H).replace(f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', "")
+    o += doc_glyph(20, 54) + path([(56, 70), (100, 70)])
+    o += node(106, 44, 110, 52, "Chunk", accent=True) + path([(216, 70), (260, 70)], accent=True)
+    o += store(266, 30, 120, 80, "Index", accent=True) + path([(386, 70), (430, 70)], accent=True)
+    o += node(436, 44, 110, 52, "Retrieve", accent=True) + path([(546, 70), (590, 70)], accent=True)
+    o += node(596, 44, 140, 52, "Cited answer", accent=True)
     return o + "</svg>"
 
 if __name__ == "__main__":
-    for n, f in (("17-1", fig1), ("17-2", fig2), ("17-3", fig3), ("17-4", fig4)):
-        open(HERE / f"fig{n}.svg", "w").write(f())
-    print("done")
+    out = HERE
+    for name, f in [("fig-arch", fig_arch), ("fig-fail", fig_fail), ("fig-chunk", fig_chunk), ("fig-seq", fig_seq),
+                    ("fig-state", fig_state), ("cover", fig_cover), ("part3", fig_part)]:
+        (out / f"{name}.svg").write_text(f())
+    print("ok")

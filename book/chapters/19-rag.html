@@ -1,0 +1,195 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">19</div>
+  </div>
+  <h1 class="ch-title">RAG from first principles</h1>
+  <p class="ch-promise">Make Spoke answer from the shop’s own help centre, prove it found the right pages, and make it say “I don’t know” when it should.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>6 to 8 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 12 Model APIs · Ch. 13 Structured outputs · Ch. 16 Embeddings · Ch. 18 Data pipelines</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch19-rag</code> · start at tag <code>ch19-start</code></td></tr>
+    <tr><td>Hiring signal</td><td>RAG appears in about a quarter of AI engineer postings, and evals in more than half (see 19.11)</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>19.1</b>Why this matters</div><div><b>19.7</b>Grounded answers</div>
+   <div><b>19.2</b>The system you will build</div><div><b>19.8</b>Running it in production</div>
+   <div><b>19.3</b>Where RAG breaks</div><div><b>19.9</b>Lab</div>
+   <div><b>19.4</b>Chunking</div><div><b>19.10</b>Pitfalls and tools</div>
+   <div><b>19.5</b>Measuring retrieval</div><div><b>19.11</b>Interview lens</div>
+   <div><b>19.6</b>Hybrid search and reranking</div><div><b>19.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">19.1</span>Why this matters</h2>
+<p class="lead">In February 2024 a Canadian tribunal ordered Air Canada to compensate a customer. Its website chatbot had described a bereavement-fare refund that the airline’s own policy page did not allow. The airline argued the bot was responsible for its own words. The tribunal disagreed.</p>
+<p>That is the job of retrieval-augmented generation (RAG): the model may only say what your documents say, and it must show where it read it. In this chapter Spoke stops answering from memory and starts answering from the Spoke &amp; Chain help centre, with evidence.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Call a model and get schema-valid output</li><li>Embed text and run a vector search</li><li>Ingest documents incrementally</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Find which stage of a RAG system failed, using numbers</li><li>Chunk documents without breaking their meaning</li><li>Combine keyword and vector search, then rerank</li><li>Return cited answers, or abstain on purpose</li><li>Explain the design in a system-design interview</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Recall@5 is <b>0.80 or higher</b> on the 50 real customer questions in <code>evals/questions.jsonl</code></li>
+    <li>All 40 in-scope answers carry a citation that supports them, and all 10 out-of-scope questions return <code>NO_ANSWER</code></li>
+    <li>A shopper account can never retrieve a staff-only document (<code>test_permissions.py</code> passes)</li>
+    <li>Every request writes a trace with chunk ids, scores, tokens and latency per stage</li>
+  </ul>
+</div>
+
+<h2><span class="sn">19.2</span>The system you will build</h2>
+<p>RAG is two systems that share an index. <b>Ingestion</b> runs whenever a document changes: parse, chunk, embed, store. The <b>query path</b> runs on every question: retrieve, rerank, generate, verify. Blue marks this chapter’s work.</p>
+<figure><img src="figures/fig-arch.png" class="w100"/><figcaption><b>Figure 19.1</b> Spoke’s RAG architecture. ① to ⑥ are the decisions this chapter makes. The permission filter runs <i>inside</i> the index query, and every stage writes to the trace.</figcaption></figure>
+<p>Notice the change feed at the top right. Chapter 18 gave every chunk a content hash, so editing one article re-embeds a handful of chunks, not the whole help centre.</p>
+
+<h2><span class="sn">19.3</span>Where RAG breaks</h2>
+<p>A wrong answer is a symptom. Before you change anything, find the stage that failed. Researchers who studied three production RAG systems listed seven recurring failure points (<a href="https://arxiv.org/abs/2401.05856">Barnett et al., 2024</a>). The map below adapts that list to stages you can measure.</p>
+<figure><img src="figures/fig-fail.png" class="w100"/><figcaption><b>Figure 19.2</b> Failure map. Each stage has its own failure and its own metric. Retrieval metrics (blue) need no model call, so they are cheap to run on every change.</figcaption></figure>
+<table class="dense">
+<thead><tr><th>Failure</th><th>How it shows up</th><th>First check</th></tr></thead>
+<tbody>
+<tr><td>F1 Missing content</td><td>Confident answer to a question the docs never cover</td><td>Search the corpus by hand for the answer</td></tr>
+<tr><td>F2 Parse loss</td><td>Tables or PDFs answer badly; prose answers well</td><td>Diff parsed text against the source page</td></tr>
+<tr><td>F3 Bad chunk</td><td>Half a fact, for example a price without its product</td><td>Read the chunk that should have matched</td></tr>
+<tr><td>F4 Retrieval miss</td><td>Right chunk not in the top 50</td><td>Recall@50 on your question set</td></tr>
+<tr><td>F5 Ranking miss</td><td>Right chunk at rank 12, model sees 5</td><td>Recall@5 vs recall@50 gap</td></tr>
+<tr><td>F6 Lost in context</td><td>Right chunk present, model ignores it</td><td>Move it first; does the answer change?</td></tr>
+<tr><td>F7 Unfaithful</td><td>Claim not supported by the cited source</td><td>Citation check, then a judge on a sample</td></tr>
+</tbody></table>
+<div class="callout insight"><div class="callout-h">Insider insight · Read the gap, not the score</div>
+<p>Track recall@50 and recall@5 side by side. A large gap means retrieval found the chunk but ranking buried it, so a reranker will help. Both low means the chunk is bad or missing, and no reranker can fix that. This one comparison stops weeks of tuning the wrong stage.</p></div>
+
+<h2><span class="sn">19.4</span>Chunking: keep facts whole</h2>
+<p>A chunk is the unit the index can return. If it holds half a table, the model gets half the facts. Fixed-size chunking cuts wherever the counter lands, often through tables, lists and numbered steps.</p>
+<figure><img src="figures/fig-chunk.png" class="w80"/><figcaption><b>Figure 19.3</b> The same returns article, chunked two ways. Fixed-size cuts split the returns table. Structure-aware chunks C1 to C3 follow headings and keep the table in one piece.</figcaption></figure>
+<table class="dense">
+<thead><tr><th>Strategy</th><th>Use when</th><th>Watch out for</th></tr></thead>
+<tbody>
+<tr><td>Fixed size + overlap</td><td>Plain prose, quick baseline</td><td>Splits tables and steps</td></tr>
+<tr><td>Structure-aware</td><td>Docs with headings: help centres, wikis, manuals</td><td>Very long sections need a size cap</td></tr>
+<tr><td>Semantic (split where topic shifts)</td><td>Transcripts, long unstructured text</td><td>Extra embedding cost at ingest</td></tr>
+<tr><td>Late chunking</td><td>Chunks that depend on the whole document</td><td>Needs a long-context embedding model</td></tr>
+</tbody></table>
+{{listing:chunking.py:chunk|Listing 19.1|Structure-aware chunking}}
+<ol class="callnotes">
+<li>Each heading starts a section, so no chunk mixes “Returns” with “Warranty”.</li>
+<li>Blocks are separated by blank lines, so a Markdown table arrives as one block.</li>
+<li>The last paragraph carries into the next chunk, so a sentence that depends on the one before still makes sense.</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · Give every chunk its address</div>
+<p>“This takes 5 to 7 days” means nothing until you know it sits under <i>Warranty › Frame cracks</i>. Prepend the title and heading path before embedding. Anthropic’s heavier version, contextual retrieval, cut top-20 retrieval failures by 35% with contextual embeddings, by 49% when adding contextual BM25, and by 67% with reranking (<a href="https://www.anthropic.com/news/contextual-retrieval">Anthropic, Sep 2024</a>). The heading path costs nothing and gets you part of the way.</p></div>
+
+<h2><span class="sn">19.5</span>Measuring retrieval</h2>
+<p>You need numbers that move when retrieval gets better, and that do not depend on the model. Three cover almost everything.</p>
+<table class="dense">
+<thead><tr><th>Metric</th><th>Plain meaning</th><th>Use it for</th></tr></thead>
+<tbody>
+<tr><td><b>Recall@k</b></td><td>Share of questions with a correct chunk in the top k</td><td>“Did we find it at all?” Your main gate</td></tr>
+<tr><td><b>MRR</b></td><td>Average of 1 / rank of the first correct chunk</td><td>“How high did it land?”</td></tr>
+<tr><td><b>nDCG@10</b></td><td>Rewards many relevant chunks near the top, with graded relevance</td><td>Comparing rankers when several chunks help</td></tr>
+</tbody></table>
+{{listing:metrics.py:recall|Listing 19.2|Recall@k in eight lines}}
+<div class="callout insight"><div class="callout-h">Insider insight · Don’t let a model write your test questions</div>
+<p>Asking an LLM to “write a question for each chunk” gives questions that reuse the chunk’s wording, so keyword search finds them and recall looks great. Customers write “my chain keeps falling off”, not “derailleur adjustment”. Take questions from real tickets or site-search logs, label the right article by hand, and add 10 questions the docs cannot answer. Fifty honest questions beat five hundred generated ones.</p></div>
+
+<h2><span class="sn">19.6</span>Hybrid search and reranking</h2>
+<p>Vector search matches meaning; keyword search (BM25) matches exact strings like the part number <code>SC-DR-11</code>. Each misses what the other catches, so production systems run both in parallel, merge the lists, and let a reranker read the shortlist closely.</p>
+<figure><img src="figures/fig-seq.png" class="w90"/><figcaption><b>Figure 19.4</b> One question, as a sequence diagram. Both searches run in parallel (the <code>par</code> frame), fusion happens in the API, and only 50 chunks reach the reranker. Brackets on the right are the three latency phases you budget in 19.8.</figcaption></figure>
+<p>The two lists have scores on different scales, so <b>reciprocal rank fusion</b> (RRF) ignores scores and uses ranks: each chunk earns 1 / (60 + rank) from every list. A chunk ranked well by both rises to the top.</p>
+{{listing:hybrid.py:rrf|Listing 19.3|Reciprocal rank fusion}}
+<p class="realworld"><b>In the wild:</b> RRF comes from a 2009 SIGIR paper by Cormack, Clarke and Büttcher, and the constant 60 is theirs. Azure AI Search and Elasticsearch both use RRF for hybrid search, so Listing 19.3 is the same idea those products run.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Rerank a shortlist</div>
+<p>A cross-encoder reranker reads the question and each chunk together. That is far more accurate than comparing embeddings, and its cost grows with every candidate. Fuse first, rerank the top 50, keep 5, and log rerank time as its own span.</p></div>
+
+<h2><span class="sn">19.7</span>Grounded answers</h2>
+<p>Treat the answer step as a small state machine, not one prompt. The model answers only when the evidence is strong, gets one chance to rewrite a weak query, and otherwise abstains on purpose.</p>
+<figure><img src="figures/fig-state.png" class="w100"/><figcaption><b>Figure 19.5</b> The answer step. “Assess” uses the reranker’s top score against a threshold tuned on your question set. “Verify” checks that every cited source exists and contains the quoted claim; a failure falls back to abstaining.</figcaption></figure>
+{{listing:answer.py:answer|Listing 19.4|Grounded answer with citations}}
+<p>Order matters inside the context. Models use information at the start and end of a long context better than the middle (<a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>). Put the best chunk first, keep it to five, and drop near-duplicates.</p>
+<div class="callout security"><div class="callout-h">Security · Filter inside the search, and distrust the sources</div>
+<p>Put the user’s access groups into the index query as a filter. Filtering <i>after</i> the top 5 can leave a shopper with zero results, and the gap itself leaks that hidden notes exist. Retrieved text can also carry instructions, which is why sources sit in <code>&lt;source&gt;</code> tags and the system prompt says they are data.</p></div>
+<div class="callout insight"><div class="callout-h">Insider insight · Abstentions are a product signal</div>
+<p>Log every <code>NO_ANSWER</code> with its question. Cluster them weekly. The clusters are a ranked list of articles your docs team has not written yet, which turns a support bot into a content roadmap.</p></div>
+
+<h2><span class="sn">19.8</span>Running it in production</h2>
+<p>A demo answers one question. A service answers thousands, on a budget. Set targets per stage, then trace every request so you can see which stage broke the budget.</p>
+<table class="dense">
+<thead><tr><th>Stage</th><th>Example p95 target</th><th>Main lever</th></tr></thead>
+<tbody>
+<tr><td>Query embedding + both searches</td><td>150 ms</td><td>Run in parallel; cache query embeddings</td></tr>
+<tr><td>Rerank 50 candidates</td><td>300 ms</td><td>Fewer candidates; smaller reranker</td></tr>
+<tr><td>Time to first token</td><td>1,000 ms</td><td>Shorter context; prompt caching of the system prompt</td></tr>
+<tr><td>Full answer</td><td>2,500 ms</td><td>Cap output tokens; stream to the UI</td></tr>
+</tbody></table>
+<p class="small">These are design targets for Spoke, not measurements. Set yours from what users tolerate, then measure against them.</p>
+<p><b>Cost per answer</b> = query embedding + rerank call + (input tokens × input price) + (output tokens × output price). Print it per request from day one; Chapter 42 shows how to cut it.</p>
+<div class="callout repo"><div class="callout-h">In the repo · What every trace records</div>
+<p><code>question_id, tenant, query, rewritten_query, bm25_ids, vector_ids, fused_ids, rerank_scores, context_ids, model, input_tokens, output_tokens, cost_usd, latency_ms{retrieve, rerank, ttft, total}, citations, verdict, feedback</code></p></div>
+
+<h2><span class="sn">19.9</span>Lab: Spoke answers from the help centre</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>3 hours · free tiers are enough</span></div>
+<ol class="steps">
+<li><b>Start.</b> <code>git checkout ch19-start &amp;&amp; uv sync</code>; copy <code>.env.example</code> to <code>.env</code> and add one model key.</li>
+<li><b>Baseline.</b> <code>uv run spoke-rag eval --chunker fixed --search vector</code>. Record recall@5, recall@50 and MRR.</li>
+<li><b>Chunk by structure</b> and add heading paths. Re-index, re-run, record.</li>
+<li><b>Go hybrid</b> with <code>--search hybrid</code>, then add <code>--rerank</code>. Re-run after each step so you know which change earned what.</li>
+<li><b>Tune the abstain threshold</b> on the 10 out-of-scope questions, then run <code>--answers</code> to score citations.</li>
+<li><b>Lock the door.</b> <code>uv run pytest tests/test_permissions.py</code>.</li>
+</ol>
+<p class="lab-sub">Your report has this shape (numbers are yours to fill):</p>
+<pre class="out">setup                      recall@5  recall@50  mrr   p95_ms  $/answer
+fixed + vector             …         …          …     …       …
+structure + vector         …         …          …     …       …
+structure + hybrid         …         …          …     …       …
+structure + hybrid + rr    …         …          …     …       …
+answers: cited …/40   no_answer …/10   permission test …</pre>
+<div class="lab-pass"><b>Pass bar:</b> recall@5 ≥ 0.80 · 40/40 answers with supporting citations · 10/10 abstentions · permission test green · traces complete.</div>
+</div>
+
+<h2><span class="sn">19.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Fluent answer, wrong facts.</div><div class="pit-f">Print the five chunks the model saw before touching the prompt. Usually the right one is not there (F4 or F5).</div></div>
+<div class="pit"><div class="pit-s">Recall jumped after you regenerated the question set.</div><div class="pit-f">The questions now copy the documents’ words. Go back to real tickets.</div></div>
+<div class="pit"><div class="pit-s">Prices and return windows fail; everything else works.</div><div class="pit-f">A table was split or lost in parsing (F2, F3). Open the chunk.</div></div>
+<div class="pit"><div class="pit-s">Quality dropped after a re-index, with no code change.</div><div class="pit-f">The embedding model or its version changed. Pin it, store it with the index, and re-run evals on any change.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Vector + keyword store</td><td>Postgres + pgvector</td><td>Qdrant, Weaviate, Elasticsearch, OpenSearch, Turbopuffer, LanceDB</td></tr>
+<tr><td>Parsing</td><td>Docling</td><td>Unstructured, LlamaParse, vision-model parsing</td></tr>
+<tr><td>Reranking</td><td>A hosted reranker</td><td>Cohere Rerank, Voyage rerank, BGE reranker (open)</td></tr>
+<tr><td>Evals</td><td>Your own <code>recall_at_k</code></td><td>Ragas, promptfoo, DeepEval</td></tr>
+<tr><td>Frameworks</td><td>None, on purpose</td><td>LlamaIndex, Haystack, LangChain</td></tr>
+</tbody></table>
+
+<h2><span class="sn">19.11</span>Interview lens</h2>
+<p>In an analysis of 390 AI engineer postings from 69 companies (July 2026), evals appeared in 56%, agents in 50% and RAG in 26% (<a href="https://logicstack.org/blog/ai-engineer-roadmap-2026">LogicStack</a>). RAG questions are really eval and debugging questions. Here is what interviewers ask, and the outline of a strong answer.</p>
+<div class="qa"><div class="q">“Answers got worse after we re-indexed. How do you debug it?”</div>
+<div class="a">Separate stages first: compare recall@5 and recall@50 before and after. Check the embedding model version, chunking config and parser output. Only then look at the prompt.</div></div>
+<div class="qa"><div class="q">“When would you <i>not</i> use RAG?”</div>
+<div class="a">Small, stable knowledge (under about 200K tokens) fits in the context with prompt caching. Behaviour or format problems call for prompting or fine-tuning, not retrieval.</div></div>
+<div class="qa"><div class="q">“Design document search for 10,000 employees with permissions.”</div>
+<div class="a">ACL as index metadata filtered at query time, incremental ingestion keyed by content hash, hybrid retrieval with reranking, citation checks, per-tenant traces, and a labelled question set gating releases.</div></div>
+<div class="qa"><div class="q">“How do you evaluate without labels?”</div>
+<div class="a">Bootstrap 50 labels from real queries by hand, use an LLM judge only after calibrating it against those labels, and watch abstention and feedback rates online.</div></div>
+
+<h2><span class="sn">19.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Recall@50 is 0.92 and recall@5 is 0.61. Which stage do you work on, and with what?</li>
+<li>Why does RRF use ranks and not raw scores?</li>
+<li>A user searches for “SC-DR-11 torque”. Which search finds it, and why might the other miss it?</li>
+<li>Give two reasons post-filtering by permission is wrong.</li>
+<li>Your abstain rate doubles overnight. Name two possible causes, one in the docs and one in the system.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add the 30 bike spec sheets in <code>data/specs/</code> (PDFs with tables) and keep recall@5 above 0.80. Solutions are in <code>solutions/</code>.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pick 50 real questions your users asked last month, label the right document for each, and compute recall@5 and recall@50 for your current system. The two numbers tell you whether to fix chunking, retrieval, ranking or the prompt, and they will outlive every framework you try.</p>
+<p class="next"><b>Next:</b> Chapter 20 adds contextual retrieval, page-image search and GraphRAG. Chapter 21 tunes ranking with nDCG and a fine-tuned reranker.</p>
+</div>

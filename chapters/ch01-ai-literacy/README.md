@@ -4,4 +4,4 @@ Part I, Foundations (L0). Status: planned.
 
 **Lab:** Prompt-comparison diary across three assistants.
 
-Folders to come: `src/`, `evals/`, `tests/`, `solutions/`. See the book plan for the chapter anatomy.
+Each chapter folder will hold `src/`, `evals/`, `tests/` and `solutions/`, plus the chapter's interview questions in `interview.md`.

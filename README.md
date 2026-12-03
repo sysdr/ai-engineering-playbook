@@ -1,10 +1,10 @@
 # AI Engineering Playbook
 
-Companion repository for the **AI Engineering Playbook**, a book that takes you from first principles to production AI systems in seven levels (L0 to L6), a product-builder track and nine specializations.
+Companion repository for the **AI Engineering Playbook**, a book that takes you from first principles to production AI systems in seven levels (L0 to L6), a product-builder track, a Getting Hired part with system-design interviews, and nine specializations.
 
 Every code listing in the book is pulled from a tested file in this repo, so the printed code and the code that runs never drift apart.
 
-**[Read the sample (PDF)](book/sample/AI-Engineering-Playbook-sample.pdf)**: cover, contents, the full Chapter 17 and the design system.
+**[Read the sample (PDF)](book/sample/AI-Engineering-Playbook-sample.pdf)**: cover, contents, the full Chapter 19 (RAG) and the design system.
 
 ## Find your path
 
@@ -24,12 +24,12 @@ git clone https://github.com/sysdr/ai-engineering-playbook
 cd ai-engineering-playbook
 uv sync --all-packages --group dev
 cp .env.example .env        # add one model key
-uv run pytest chapters/ch17-rag/tests
+uv run pytest chapters/ch19-rag/tests
 ```
 
 ## The running project: Spoke
 
-From Chapter 11 you build **Spoke**, a support assistant for Spoke & Chain, a fictional bike shop. It grows into a production system across the book, with a git tag at the end of each part:
+From Chapter 12 you build **Spoke**, a support assistant for Spoke & Chain, a fictional bike shop. It grows into a production system across the book, with a git tag at the end of each part:
 
 | Tag | After | What Spoke can do |
 | --- | --- | --- |
@@ -38,6 +38,10 @@ From Chapter 11 you build **Spoke**, a support assistant for Spoke & Chain, a fi
 | v0.4 | Part IV | Agent with MCP tools and approval gates |
 | v1.0 | Part V | Eval gate in CI, tracing, guardrails, red-team tested, deployed |
 | v1.1 | Part VI | Its own fine-tuned and distilled ticket router, self-served |
+
+## What companies hire for
+
+[docs/hiring-skills-matrix.md](docs/hiring-skills-matrix.md) maps the skills in 2026 AI engineer job postings to the chapters that teach them. Every chapter ends with an Interview lens section.
 
 ## Repository layout
 
@@ -52,7 +56,7 @@ book/                manuscript, figures, theme and the PDF build
 
 ## Chapters
 
-Status: Chapter 17 has its core code; the other folders are placeholders in the order they will be written.
+Status: Chapter 19 has its core code; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
 
 ### Part I: Foundations (L0)
 
@@ -60,105 +64,124 @@ Status: Chapter 17 has its core code; the other folders are placeholders in the 
 | --- | --- | --- | --- |
 | 1 | What AI is, and how to use it responsibly | Prompt-comparison diary across three assistants | [`ch01-ai-literacy`](chapters/ch01-ai-literacy) |
 | 2 | Python and tooling for AI engineers | uv project with a typed CLI, tests and a GitHub Action | [`ch02-python-tooling`](chapters/ch02-python-tooling) |
-| 3 | The math you actually need | Vectors, cosine similarity and gradient descent in NumPy | [`ch03-math`](chapters/ch03-math) |
-| 4 | Data foundations | Clean, join and split a messy support-ticket dataset | [`ch04-data`](chapters/ch04-data) |
-| 5 | Classical machine learning | scikit-learn churn classifier with honest metrics | [`ch05-classical-ml`](chapters/ch05-classical-ml) |
-| 6 | Deep learning basics | PyTorch digit classifier (L0 capstone) | [`ch06-deep-learning`](chapters/ch06-deep-learning) |
+| 3 | Software engineering for AI systems | Async FastAPI service with queues, timeouts and tests for non-deterministic output | [`ch03-swe-for-ai`](chapters/ch03-swe-for-ai) |
+| 4 | The math you actually need | Vectors, cosine similarity and gradient descent in NumPy | [`ch04-math`](chapters/ch04-math) |
+| 5 | Data foundations | Clean, join and split a messy support-ticket dataset | [`ch05-data`](chapters/ch05-data) |
+| 6 | Classical machine learning | scikit-learn churn classifier with honest metrics | [`ch06-classical-ml`](chapters/ch06-classical-ml) |
+| 7 | Deep learning basics | PyTorch digit classifier (L0 capstone) | [`ch07-deep-learning`](chapters/ch07-deep-learning) |
 
 ### Part II: Working with LLMs (L1)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 7 | How LLMs work | Tokenizer playground and attention in 60 lines of NumPy | [`ch07-how-llms-work`](chapters/ch07-how-llms-work) |
-| 8 | Choosing a model | Same task across three models with cost and latency logged | [`ch08-choosing-models`](chapters/ch08-choosing-models) |
-| 9 | Prompt engineering with a test set | 30-case prompt test set and a scoring script | [`ch09-prompting`](chapters/ch09-prompting) |
-| 10 | Context engineering | Context budgeter that orders and compacts a window | [`ch10-context`](chapters/ch10-context) |
-| 11 | Model APIs in real code | Provider-neutral client: streaming, retries, caching, cost | [`ch11-model-apis`](chapters/ch11-model-apis) |
-| 12 | Structured outputs and tool calling | Invoice extraction to schema-valid JSON | [`ch12-structured-output`](chapters/ch12-structured-output) |
-| 13 | Multimodal basics | Screenshot and PDF question answering | [`ch13-multimodal`](chapters/ch13-multimodal) |
-| 14 | Running models locally | Local model behind the same interface (L1 capstone CLI) | [`ch14-local-models`](chapters/ch14-local-models) |
+| 8 | How LLMs work | Tokenizer playground and attention in 60 lines of NumPy | [`ch08-how-llms-work`](chapters/ch08-how-llms-work) |
+| 9 | Choosing a model | Same task across three models with cost and latency logged | [`ch09-choosing-models`](chapters/ch09-choosing-models) |
+| 10 | Prompt engineering with a test set | 30-case prompt test set and a scoring script | [`ch10-prompting`](chapters/ch10-prompting) |
+| 11 | Context engineering | Context budgeter that orders and compacts a window | [`ch11-context`](chapters/ch11-context) |
+| 12 | Model APIs in real code | Provider-neutral client: streaming, retries, caching, cost | [`ch12-model-apis`](chapters/ch12-model-apis) |
+| 13 | Structured outputs and tool calling | Invoice extraction to schema-valid JSON | [`ch13-structured-output`](chapters/ch13-structured-output) |
+| 14 | Multimodal basics | Screenshot and PDF question answering | [`ch14-multimodal`](chapters/ch14-multimodal) |
+| 15 | Running models locally | Local model behind the same interface (L1 capstone CLI) | [`ch15-local-models`](chapters/ch15-local-models) |
 
 ### Part III: Building AI Applications (L2)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 15 | Embeddings and semantic search | Embed, index and search 5,000 help articles | [`ch15-embeddings`](chapters/ch15-embeddings) |
-| 16 | Retrieval stores | Same index in pgvector and Qdrant, benchmarked | [`ch16-vector-stores`](chapters/ch16-vector-stores) |
-| 17 | RAG from first principles | Measured RAG pipeline with a recall@5 ≥ 0.80 pass bar | [`ch17-rag`](chapters/ch17-rag) |
-| 18 | Advanced retrieval | Contextual retrieval, ColPali and a small GraphRAG | [`ch18-advanced-retrieval`](chapters/ch18-advanced-retrieval) |
-| 19 | Tools in applications and text-to-SQL | Guarded text-to-SQL over the Spoke database | [`ch19-tools-sql`](chapters/ch19-tools-sql) |
-| 20 | Conversation state and memory | Session summaries and a forgettable user memory | [`ch20-memory`](chapters/ch20-memory) |
-| 21 | Interfaces for AI apps | Streaming Next.js UI with sources and feedback | [`ch21-ui`](chapters/ch21-ui) |
-| 22 | Voice and real-time apps | Voice FAQ bot with a latency budget | [`ch22-voice`](chapters/ch22-voice) |
-| 23 | Prototyping fast, and when to stop | Prototype in an app builder, then port it (L2 capstone) | [`ch23-prototyping`](chapters/ch23-prototyping) |
+| 16 | Embeddings and semantic search | Embed, index and search 5,000 help articles | [`ch16-embeddings`](chapters/ch16-embeddings) |
+| 17 | Retrieval stores | Same index in pgvector and Qdrant, benchmarked | [`ch17-vector-stores`](chapters/ch17-vector-stores) |
+| 18 | Data pipelines for AI | Incremental ingestion with change detection, dedup and freshness SLAs | [`ch18-data-pipelines`](chapters/ch18-data-pipelines) |
+| 19 | RAG from first principles | Measured RAG pipeline with a recall@5 ≥ 0.80 pass bar | [`ch19-rag`](chapters/ch19-rag) |
+| 20 | Advanced retrieval | Contextual retrieval, ColPali and a small GraphRAG | [`ch20-advanced-retrieval`](chapters/ch20-advanced-retrieval) |
+| 21 | Search quality: query understanding and ranking | Query router, nDCG@10 eval and a fine-tuned reranker | [`ch21-search-quality`](chapters/ch21-search-quality) |
+| 22 | Tools in applications and text-to-SQL | Guarded text-to-SQL over the Spoke database | [`ch22-tools-sql`](chapters/ch22-tools-sql) |
+| 23 | Conversation state and memory | Session summaries and a forgettable user memory | [`ch23-memory`](chapters/ch23-memory) |
+| 24 | Interfaces for AI apps | Streaming Next.js UI with sources and feedback | [`ch24-ui`](chapters/ch24-ui) |
+| 25 | Voice and real-time apps | Voice FAQ bot with a latency budget | [`ch25-voice`](chapters/ch25-voice) |
+| 26 | Prototyping fast, and when to stop | Prototype in an app builder, then port it (L2 capstone) | [`ch26-prototyping`](chapters/ch26-prototyping) |
 
 ### Part IV: Agents and Agentic Systems (L3)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 24 | Agent fundamentals and workflow patterns | The five workflow patterns in 200 lines each | [`ch24-agent-patterns`](chapters/ch24-agent-patterns) |
-| 25 | Designing tools models use well | Refactor 12 overlapping tools into 4 good ones | [`ch25-tool-design`](chapters/ch25-tool-design) |
-| 26 | Model Context Protocol | MCP server with OAuth for the Spoke order API | [`ch26-mcp`](chapters/ch26-mcp) |
-| 27 | Agent Skills and AGENTS.md | A skill that encodes the refund procedure | [`ch27-skills`](chapters/ch27-skills) |
-| 28 | Multi-agent systems and A2A | Subagent research system with an A2A agent card | [`ch28-multi-agent`](chapters/ch28-multi-agent) |
-| 29 | Agent frameworks and durable execution | One agent in three SDKs, then made durable | [`ch29-frameworks`](chapters/ch29-frameworks) |
-| 30 | Memory and long-horizon work | Resumable agent with file-based notes | [`ch30-long-horizon`](chapters/ch30-long-horizon) |
-| 31 | Coding agents and AI-assisted engineering | Ship a feature end to end with a coding agent | [`ch31-coding-agents`](chapters/ch31-coding-agents) |
-| 32 | Computer use and browser agents | Browser agent that files a warranty claim | [`ch32-computer-use`](chapters/ch32-computer-use) |
-| 33 | Humans in the loop | Approval gates and audit log (L3 capstone) | [`ch33-human-in-loop`](chapters/ch33-human-in-loop) |
+| 27 | Agent fundamentals and workflow patterns | The five workflow patterns in 200 lines each | [`ch27-agent-patterns`](chapters/ch27-agent-patterns) |
+| 28 | Designing tools models use well | Refactor 12 overlapping tools into 4 good ones | [`ch28-tool-design`](chapters/ch28-tool-design) |
+| 29 | Model Context Protocol | MCP server with OAuth for the Spoke order API | [`ch29-mcp`](chapters/ch29-mcp) |
+| 30 | Agent Skills and AGENTS.md | A skill that encodes the refund procedure | [`ch30-skills`](chapters/ch30-skills) |
+| 31 | Multi-agent systems and A2A | Subagent research system with an A2A agent card | [`ch31-multi-agent`](chapters/ch31-multi-agent) |
+| 32 | Agent frameworks and durable execution | One agent in three SDKs, then made durable | [`ch32-frameworks`](chapters/ch32-frameworks) |
+| 33 | Memory and long-horizon work | Resumable agent with file-based notes | [`ch33-long-horizon`](chapters/ch33-long-horizon) |
+| 34 | Evaluating and debugging agents | Trajectory evals, tool-call accuracy and replayable agent traces | [`ch34-agent-evals`](chapters/ch34-agent-evals) |
+| 35 | Coding agents and AI-assisted engineering | Ship a feature end to end with a coding agent | [`ch35-coding-agents`](chapters/ch35-coding-agents) |
+| 36 | Computer use and browser agents | Browser agent that files a warranty claim | [`ch36-computer-use`](chapters/ch36-computer-use) |
+| 37 | Humans in the loop | Approval gates and audit log (L3 capstone) | [`ch37-human-in-loop`](chapters/ch37-human-in-loop) |
 
 ### Part V: Production AI Engineering (L4)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 34 | Error analysis | Label 100 traces and build a failure taxonomy | [`ch34-error-analysis`](chapters/ch34-error-analysis) |
-| 35 | Building evals that gate releases | Golden set, assertions and a calibrated LLM judge | [`ch35-evals`](chapters/ch35-evals) |
-| 36 | Observability and tracing | OpenTelemetry GenAI traces into Langfuse or Phoenix | [`ch36-observability`](chapters/ch36-observability) |
-| 37 | LLMOps and delivery | Eval gate in CI with canary release | [`ch37-llmops`](chapters/ch37-llmops) |
-| 38 | Cost and latency engineering | Halve cost with routing and caching at equal quality | [`ch38-cost-latency`](chapters/ch38-cost-latency) |
-| 39 | Reliability | Fallbacks, timeouts and an incident runbook | [`ch39-reliability`](chapters/ch39-reliability) |
-| 40 | AI security | Threat-model and red-team the Spoke agent | [`ch40-security`](chapters/ch40-security) |
-| 41 | Guardrails and safety | Input/output guards and PII redaction | [`ch41-guardrails`](chapters/ch41-guardrails) |
-| 42 | Privacy and data governance | Retention and deletion pipeline for traces | [`ch42-privacy`](chapters/ch42-privacy) |
-| 43 | Infrastructure | Deploy Spoke with Docker, then serverless GPU (L4 capstone) | [`ch43-infra`](chapters/ch43-infra) |
+| 38 | Error analysis | Label 100 traces and build a failure taxonomy | [`ch38-error-analysis`](chapters/ch38-error-analysis) |
+| 39 | Building evals that gate releases | Golden set, assertions and a calibrated LLM judge | [`ch39-evals`](chapters/ch39-evals) |
+| 40 | Observability and tracing | OpenTelemetry GenAI traces into Langfuse or Phoenix | [`ch40-observability`](chapters/ch40-observability) |
+| 41 | LLMOps and delivery | Eval gate in CI with canary release | [`ch41-llmops`](chapters/ch41-llmops) |
+| 42 | Cost and latency engineering | Halve cost with routing and caching at equal quality | [`ch42-cost-latency`](chapters/ch42-cost-latency) |
+| 43 | Caching at every layer | Prompt, semantic and result caches with hit-rate and staleness metrics | [`ch43-caching`](chapters/ch43-caching) |
+| 44 | Reliability | Fallbacks, timeouts and an incident runbook | [`ch44-reliability`](chapters/ch44-reliability) |
+| 45 | Multi-tenant AI products | Per-tenant quotas, rate limits, cost attribution and data isolation | [`ch45-multi-tenant`](chapters/ch45-multi-tenant) |
+| 46 | Online experiments for AI features | A/B test two prompts with guardrail metrics and a stopping rule | [`ch46-experiments`](chapters/ch46-experiments) |
+| 47 | AI security | Threat-model and red-team the Spoke agent | [`ch47-security`](chapters/ch47-security) |
+| 48 | Guardrails and safety | Input/output guards and PII redaction | [`ch48-guardrails`](chapters/ch48-guardrails) |
+| 49 | Privacy and data governance | Retention and deletion pipeline for traces | [`ch49-privacy`](chapters/ch49-privacy) |
+| 50 | Infrastructure | Deploy Spoke with Docker, then serverless GPU (L4 capstone) | [`ch50-infra`](chapters/ch50-infra) |
+| 51 | AI incidents: real failures, dissected | Write a postmortem and a regression eval for a public AI failure | [`ch51-incidents`](chapters/ch51-incidents) |
 
 ### Part VI: Models in Depth (L5)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 44 | Transformer internals: build a GPT | nanoGPT-style model trained on a small corpus | [`ch44-gpt-from-scratch`](chapters/ch44-gpt-from-scratch) |
-| 45 | Fine-tuning: SFT, LoRA, QLoRA | LoRA fine-tune vs prompted baseline on your eval | [`ch45-fine-tuning`](chapters/ch45-fine-tuning) |
-| 46 | Preference tuning and RL | DPO, then GRPO with a code verifier | [`ch46-preference-rl`](chapters/ch46-preference-rl) |
-| 47 | Data for models | Synthetic data with dedup and decontamination | [`ch47-model-data`](chapters/ch47-model-data) |
-| 48 | Distillation and small models | Distil the ticket router into a 1B model | [`ch48-distillation`](chapters/ch48-distillation) |
-| 49 | Inference and serving | vLLM load test with throughput and cost report | [`ch49-serving`](chapters/ch49-serving) |
-| 50 | Hardware and compute | GPU sizing calculator | [`ch50-hardware`](chapters/ch50-hardware) |
-| 51 | Multimodal and generative media | Fine-tune a small vision-language model | [`ch51-multimodal-models`](chapters/ch51-multimodal-models) |
-| 52 | On-device and edge AI | Run Spoke's classifier in the browser with WebGPU | [`ch52-edge`](chapters/ch52-edge) |
-| 53 | Interpretability basics | Probe and steer a small model (L5 capstone) | [`ch53-interpretability`](chapters/ch53-interpretability) |
+| 52 | Transformer internals: build a GPT | nanoGPT-style model trained on a small corpus | [`ch52-gpt-from-scratch`](chapters/ch52-gpt-from-scratch) |
+| 53 | Fine-tuning: SFT, LoRA, QLoRA | LoRA fine-tune vs prompted baseline on your eval | [`ch53-fine-tuning`](chapters/ch53-fine-tuning) |
+| 54 | Fine-tuning embeddings and rerankers | Domain-tuned embedding model beats the base model on your recall@10 | [`ch54-embedding-tuning`](chapters/ch54-embedding-tuning) |
+| 55 | Preference tuning and RL | DPO, then GRPO with a code verifier | [`ch55-preference-rl`](chapters/ch55-preference-rl) |
+| 56 | Data for models | Synthetic data with dedup and decontamination | [`ch56-model-data`](chapters/ch56-model-data) |
+| 57 | Distillation and small models | Distil the ticket router into a 1B model | [`ch57-distillation`](chapters/ch57-distillation) |
+| 58 | Inference and serving | vLLM load test with throughput and cost report | [`ch58-serving`](chapters/ch58-serving) |
+| 59 | Experiment tracking and MLOps | Tracked runs, model registry and drift monitor for the ticket router | [`ch59-mlops`](chapters/ch59-mlops) |
+| 60 | Hardware and compute | GPU sizing calculator | [`ch60-hardware`](chapters/ch60-hardware) |
+| 61 | Multimodal and generative media | Fine-tune a small vision-language model | [`ch61-multimodal-models`](chapters/ch61-multimodal-models) |
+| 62 | On-device and edge AI | Run Spoke's classifier in the browser with WebGPU | [`ch62-edge`](chapters/ch62-edge) |
+| 63 | Interpretability basics | Probe and steer a small model (L5 capstone) | [`ch63-interpretability`](chapters/ch63-interpretability) |
 
 ### Part VII: Architecture and Leadership (L6)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 54 | Reference architectures for AI systems | Architecture review of Spoke at 1M users | [`ch54-architecture`](chapters/ch54-architecture) |
-| 55 | Platforms and enablement | Golden-path template for a new AI feature | [`ch55-platform`](chapters/ch55-platform) |
-| 56 | Agent identity, permissions and trust | Delegated OAuth with scoped, short-lived tokens | [`ch56-agent-identity`](chapters/ch56-agent-identity) |
-| 57 | Regulation and governance | AI risk register and EU AI Act classification | [`ch57-governance`](chapters/ch57-governance) |
-| 58 | Safety and alignment literacy | Read and summarise a frontier safety framework | [`ch58-safety`](chapters/ch58-safety) |
-| 59 | From research to roadmap | One-page research brief turned into a bet | [`ch59-research`](chapters/ch59-research) |
-| 60 | Strategy and economics | Unit-economics model for an AI feature | [`ch60-economics`](chapters/ch60-economics) |
-| 61 | Leading the practice | Company AI platform proposal (L6 capstone) | [`ch61-leadership`](chapters/ch61-leadership) |
+| 64 | Reference architectures for AI systems | Architecture review of Spoke at 1M users | [`ch64-architecture`](chapters/ch64-architecture) |
+| 65 | Platforms and enablement | Golden-path template for a new AI feature | [`ch65-platform`](chapters/ch65-platform) |
+| 66 | Agent identity, permissions and trust | Delegated OAuth with scoped, short-lived tokens | [`ch66-agent-identity`](chapters/ch66-agent-identity) |
+| 67 | Regulation and governance | AI risk register and EU AI Act classification | [`ch67-governance`](chapters/ch67-governance) |
+| 68 | Safety and alignment literacy | Read and summarise a frontier safety framework | [`ch68-safety`](chapters/ch68-safety) |
+| 69 | From research to roadmap | One-page research brief turned into a bet | [`ch69-research`](chapters/ch69-research) |
+| 70 | Strategy and economics | Unit-economics model for an AI feature | [`ch70-economics`](chapters/ch70-economics) |
+| 71 | Leading the practice | Company AI platform proposal (L6 capstone) | [`ch71-leadership`](chapters/ch71-leadership) |
 
 ### Part VIII: The Product Builder Track (P)
 
 | Ch | Chapter | Lab | Folder |
 | --- | --- | --- | --- |
-| 62 | Finding the right problem | One-afternoon feasibility check on 20 real examples | [`ch62-problem`](chapters/ch62-problem) |
-| 63 | Specs as evals, and prototypes in a day | Spec written as an eval suite | [`ch63-specs-evals`](chapters/ch63-specs-evals) |
-| 64 | UX for AI and agents | Approval, undo and progress patterns in the UI | [`ch64-ux`](chapters/ch64-ux) |
-| 65 | Pricing, feedback loops and trust | Cost-per-task and margin model | [`ch65-pricing`](chapters/ch65-pricing) |
-| 66 | Launch, measure and defend | Launch checklist and metrics dashboard (Product capstone) | [`ch66-launch`](chapters/ch66-launch) |
+| 72 | Finding the right problem | One-afternoon feasibility check on 20 real examples | [`ch72-problem`](chapters/ch72-problem) |
+| 73 | Specs as evals, and prototypes in a day | Spec written as an eval suite | [`ch73-specs-evals`](chapters/ch73-specs-evals) |
+| 74 | UX for AI and agents | Approval, undo and progress patterns in the UI | [`ch74-ux`](chapters/ch74-ux) |
+| 75 | Pricing, feedback loops and trust | Cost-per-task and margin model | [`ch75-pricing`](chapters/ch75-pricing) |
+| 76 | Launch, measure and defend | Launch checklist and metrics dashboard (Product capstone) | [`ch76-launch`](chapters/ch76-launch) |
+
+### Part IX: Getting Hired (Career)
+
+| Ch | Chapter | Lab | Folder |
+| --- | --- | --- | --- |
+| 77 | What companies test, and how to show it | Map your work to a real job posting and close the gaps | [`ch77-hiring-map`](chapters/ch77-hiring-map) |
+| 78 | AI system design interviews: eight worked designs | Design, size and defend a support agent for 1M users | [`ch78-system-design`](chapters/ch78-system-design) |
+| 79 | Coding rounds and take-homes | Build a RAG service with evals in 60 minutes | [`ch79-coding-rounds`](chapters/ch79-coding-rounds) |
+| 80 | A portfolio that proves skill | Publish three capstones with eval reports and demo videos | [`ch80-portfolio`](chapters/ch80-portfolio) |
 
 ## Licence
 

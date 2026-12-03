@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12"
 
 [tool.uv.workspace]
-members = ["packages/*", "chapters/ch17-rag"]
+members = ["packages/*", "chapters/ch19-rag"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

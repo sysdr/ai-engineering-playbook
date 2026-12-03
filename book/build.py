@@ -8,7 +8,8 @@ from pygments import highlight
 from pygments.lexers import PythonLexer
 from pygments.formatters import HtmlFormatter
 
-SRC = str(ROOT / "chapters/ch17-rag/src/spoke_rag") + "/"
+SRC = str(ROOT / "chapters/ch19-rag/src/spoke_rag") + "/"
+CHDIR = "ch19-rag"
 
 def snippet(fname, tag):
     txt = open(SRC + fname).read()
@@ -23,25 +24,26 @@ def listing(m):
     out = re.sub(r'<span class="c1"># \((\d)\)</span>', lambda k: f'<span class="cm">{k.group(1)}</span>', out)
     lines = out.rstrip("\n").split("\n")
     body = "".join(f'<span class="ln">{i+1}</span>{l}\n' for i, l in enumerate(lines))
-    path = f"chapters/ch17-rag/src/spoke_rag/{fname}"
+    path = f"chapters/{CHDIR}/src/spoke_rag/{fname}"
     return (f'<div class="listing"><div class="lst-h"><span><b>{num}</b> {cap}</span><span class="path">{path}</span></div>'
             f'<pre class="code">{body}</pre></div>')
 
-ch = open(BOOK / "chapters/17-rag.html").read()
+ch = open(BOOK / "chapters/19-rag.html").read()
 ch = re.sub(r"\{\{listing:([\w.]+):(\w+)\|([^|]+)\|([^}]+)\}\}", listing, ch)
 
 # ---------- Contents ----------
 def toc():
-    out, p, n = [], 1, 0
-    for pid, t, l, c, chs in PARTS:
-        out.append(f'<div class="toc-part" style="--c:{c}"><span class="tp-l">{l}</span><span class="tp-t">Part {pid} · {t}</span><span class="pg">{p}</span></div>')
-        p += 2
-        for title, pages, lab, f in chs:
-            n += 1
-            cls = ' sample' if n == 17 else ''
-            out.append(f'<div class="toc-ch{cls}"><span class="tn">{n}</span><span class="tt">{html.escape(title)}</span><span class="dots"></span><span class="pg">{p}</span></div>')
-            p += pages
-    out.append(f'<div class="toc-part" style="--c:#475569"><span class="tp-l">Sx</span><span class="tp-t">Part IX · Specializations</span><span class="pg">{p}</span></div>')
+    out = []
+    parts, chs, p_end = page_starts()
+    cur = None
+    for n, pid, t, l, c, title, pages, lab, f in numbered():
+        if pid != cur:
+            cur = pid
+            out.append(f'<div class="toc-part" style="--c:{c}"><span class="tp-l">{l}</span><span class="tp-t">Part {pid} · {t}</span><span class="pg">{parts[pid]}</span></div>')
+        cls = ' sample' if n == 19 else ''
+        out.append(f'<div class="toc-ch{cls}"><span class="tn">{n}</span><span class="tt">{html.escape(title)}</span><span class="dots"></span><span class="pg">{chs[n]}</span></div>')
+    p = p_end
+    out.append(f'<div class="toc-part" style="--c:#475569"><span class="tp-l">Sx</span><span class="tp-t">Part X · Specializations</span><span class="pg">{p}</span></div>')
     p += 2
     for i, (s, cap) in enumerate(SPECIAL):
         out.append(f'<div class="toc-ch"><span class="tn">S{i+1}</span><span class="tt">{html.escape(s)}</span><span class="dots"></span><span class="pg">{p}</span></div>')
@@ -65,10 +67,10 @@ doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AI Engineering
   <div class="cover-text">
     <div class="cover-kicker">FROM FIRST PRINCIPLES TO PRODUCTION SYSTEMS</div>
     <h1>AI Engineering<br/>Playbook</h1>
-    <p class="cover-sub">Build, measure and ship AI systems, one working lesson at a time. With full code for every chapter on GitHub.</p>
+    <p class="cover-sub">Build, measure and ship production AI systems: RAG, agents, evals, serving and the system-design judgment companies hire for. Tested code for every chapter on GitHub.</p>
   </div>
   <div class="cover-levels">{level_strip}</div>
-  <div class="cover-foot">Sample edition · Cover, contents, Chapter 17 and the design system · December 2026</div>
+  <div class="cover-foot">Sample edition · Cover, contents, Chapter 19 and the design system · December 2026</div>
 </section>
 
 <section class="front">
@@ -85,7 +87,7 @@ doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AI Engineering
 <tr><td>Data scientist or ML engineer moving to GenAI</td><td>L1</td><td>L5</td><td>100–140 h</td><td>Post-train, serve and evaluate your own model</td></tr>
 </tbody></table>
 <h2 class="fm-h2">One system, built across the book</h2>
-<p>From Chapter 11 onward you build <b>Spoke</b>, a support assistant for Spoke &amp; Chain, a fictional bike shop. It starts as a script and ends as a traced, evaluated, red-teamed production service. Every part ends at a git tag, so you can always check out the exact state a chapter starts from.</p>
+<p>From Chapter 12 onward you build <b>Spoke</b>, a support assistant for Spoke &amp; Chain, a fictional bike shop. It starts as a script and ends as a traced, evaluated, red-teamed production service. Every part ends at a git tag, so you can always check out the exact state a chapter starts from.</p>
 <div class="tags">
  <div><b>v0.2</b><span>Part II</span>Prompted answers, structured output, cost meter</div>
  <div><b>v0.3</b><span>Part III</span>Grounded answers with citations, streaming UI</div>
@@ -94,8 +96,9 @@ doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AI Engineering
 </div>
 <h2 class="fm-h2">Every chapter has the same shape</h2>
 <div class="anatomy">
- <div><i>1</i>Why this matters</div><div><i>2</i>You are done when</div><div><i>3</i>Big picture</div><div><i>4</i>Concepts + figures</div>
- <div><i>5</i>Build it</div><div><i>6</i>Lab + pass bar</div><div><i>7</i>Pitfalls</div><div><i>8</i>Checkpoint + takeaway</div>
+ <div><i>1</i>Why this matters</div><div><i>2</i>You are done when</div><div><i>3</i>The system you will build</div><div><i>4</i>Where it breaks</div>
+ <div><i>5</i>Concepts + figures</div><div><i>6</i>Build it (tested code)</div><div><i>7</i>Running it in production</div><div><i>8</i>Lab + pass bar</div>
+ <div><i>9</i>Pitfalls + tools</div><div><i>10</i>Interview lens</div><div><i>11</i>Checkpoint</div><div><i>12</i>Monday takeaway</div>
 </div>
 </section>
 
@@ -109,15 +112,15 @@ doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AI Engineering
   <div class="po-art"><img src="figures/part3.png"/></div>
   <div class="po-num">PART III</div>
   <h1>Building AI Applications</h1>
-  <p class="po-sub">Level 2 · Chapters 15 to 23 · about 156 pages</p>
+  <p class="po-sub">Level 2 · Chapters 16 to 26 · about 190 pages</p>
   <p class="po-lead">Part II taught you to call a model well. Part III turns those calls into features people use: answers grounded in your own data, tools, memory, a real interface and a voice. By the end, Spoke answers from the help centre with sources, in a streaming web app.</p>
   <div class="po-cap"><b>Part capstone · Chat with your documents.</b> Recall@5 measured on 50 questions with a before-and-after for one improvement; every answer cited; users only retrieve what they may see; streaming UI with sources and feedback.</div>
 </section>
 
 <section class="part-map">
   <h2 style="margin-top:0">What you will build in Part III</h2>
-  <p>Each chapter adds one capability to Spoke. Together they take it from tag v0.2 to v0.3.</p>
-  <div class="pm-list">{''.join(f'<div class="pm-row{" here" if i==2 else ""}"><div class="pm-n">{15+i}</div><div><b>{t}</b><span class="pm-lab">Lab: {lab}</span></div></div>' for i,(t,p,lab,f) in enumerate(PARTS[2][4]))}</div>
+  <p>Each chapter adds one capability to Spoke. Together they take it from tag v0.2 to v0.3. Chapter 19, highlighted, is in this sample.</p>
+  <div class="pm-list">{''.join(f'<div class="pm-row{" here" if i==3 else ""}"><div class="pm-n">{16+i}</div><div><b>{t}</b><span class="pm-lab">Lab: {lab}</span></div></div>' for i,(t,p,lab,f) in enumerate(PARTS[2][4]))}</div>
 </section>
 
 <article class="chapter">
