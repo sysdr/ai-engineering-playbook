@@ -1,0 +1,135 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">28</div>
+  </div>
+  <h1 class="ch-title">Designing tools models use well</h1>
+  <p class="ch-promise">Treat every tool as a prompt the model reads on every request: fewer tools, one job each, names and descriptions that say when to use them, and results the next step can act on.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent fundamentals and workflow patterns</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch28-tool-design</code> · package <code>spoke_tools</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your agent picks the wrong tool 20% of the time. What do you change first?” Good answers start with the tools, not the model</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>28.1</b>Why this matters</div><div><b>28.6</b>Results and errors</div>
+   <div><b>28.2</b>How tools grow wrong</div><div><b>28.7</b>Lab</div>
+   <div><b>28.3</b>One job per tool</div><div><b>28.8</b>Pitfalls and tools</div>
+   <div><b>28.4</b>A description is a prompt</div><div><b>28.9</b>Interview lens</div>
+   <div><b>28.5</b>A linter for tools</div><div><b>28.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">28.1</span>Why this matters</h2>
+<p class="lead">Spoke’s order API grew for three years. It now exposes <code>get_order</code>, <code>get_order_details</code>, <code>lookup_order_by_id</code> and <code>order_info</code>, all doing nearly the same thing. A developer can read the source to see which one is current. The model only sees four names and four one-line descriptions, and picks one by guessing.</p>
+<p>When an agent misbehaves, people reach for a stronger model or a longer system prompt. The cheaper fix is usually the tools. A model chooses tools the way a new hire chooses between four similar buttons: by name and label. This chapter turns twelve tools that grew by accident into four that were designed, and gives you a linter that catches the difference before a model has to.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run an agent loop with tools</li><li>Enforce business rules inside a tool</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Merge overlapping tools into one tool per job</li><li>Write descriptions that say what and when</li><li>Lint a tool set for vague names, missing enums and overlap</li><li>Return results and errors the model can act on</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>spoke-tools eval</code> shows the designed set with one tool per job and 0 overlapping pairs (the sprawl has 7 tools for one job)</li>
+    <li><code>spoke-tools lint</code> reports 0 issues for the designed set and 29 for the sprawl</li>
+    <li>Every designed tool has an enum wherever the values are a fixed list</li>
+    <li>With a key, <code>--live</code> shows the selection accuracy of both sets on 40 real requests</li>
+  </ul>
+</div>
+
+<h2><span class="sn">28.2</span>How tools grow wrong</h2>
+<p>Tool sets rot in a predictable way. Each team wraps its own endpoint, so the agent gets one tool per API route instead of one per customer job. Names follow the backend (<code>get_order_details</code>) instead of the task. Descriptions are written last, by the person who already knows what the tool does. Nobody removes the old version when a new one ships.</p>
+<figure><img src="figures/part4/fig28-1.png" class="w100"/><figcaption><b>Figure 28.1</b> Twelve tools that grew one endpoint at a time (left) map onto four jobs a customer actually has (right). Seven of the twelve do some part of “tell me about my order”. The model must pick among them on every order question.</figcaption></figure>
+<p>The cost is not only wrong picks. Every tool definition is sent with every request, so twelve tools are paid for on every turn. Worse, near-duplicates make the choice a coin toss: run the same request twice and the model may call a different tool each time. That shows up later as flaky evals (Chapter 34), not as an obvious bug.</p>
+
+<h2><span class="sn">28.3</span>One job per tool</h2>
+<p>Design tools around what the agent is trying to do, not around your endpoints. Spoke’s customers want four things: know about an order, find a policy or how-to, change an order, or talk to a person. That gives four tools.</p>
+{{listing:ch28-tool-design/src/spoke_tools/catalog.py:designed|Listing 28.1|Four tools, one per job}}
+<p>Three choices in this listing do most of the work. <code>order_status</code> returns everything about one order, so the model does not have to chain <code>get_order</code>, <code>check_shipping</code> and <code>get_refund_status</code>. <code>change_order</code> takes an <code>action</code> enum instead of three separate tools, which keeps “cancel”, “return” and “refund” next to each other where the model can compare them. And <code>handoff_to_human</code> exists at all: an agent with no way out will force a bad answer through the tools it has.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Merge by job, split by risk</div>
+<p>Combining tools is usually right, with one exception: never put a read and a risky write behind the same name. A tool that looks up <i>or</i> refunds depending on a flag is one wrong flag away from moving money. Keep reads and writes separate so you can gate the writes (Chapter 37) and give the reads freely.</p></div>
+
+<h2><span class="sn">28.4</span>A description is a prompt</h2>
+<figure><img src="figures/part4/fig28-2.png" class="w100"/><figcaption><b>Figure 28.2</b> What the model actually reads. The name says the job, the description says what it returns and when to use it, parameters have unambiguous names and enums, and the result and the error are written for the next decision.</figcaption></figure>
+<p>A good description answers two questions in plain words: what does this return, and when should I use it instead of the others? “Gets an order.” answers neither. The designed descriptions run to two sentences, and the second one always starts with “Use when” or “Use only after”. That phrase is the single biggest lever on tool choice, because it tells the model the boundary between this tool and its neighbors.</p>
+<p>Parameter names matter as much. A parameter called <code>id</code> or <code>q</code> invites the model to pass whatever it has: a product id, a tracking number, the customer’s whole sentence. <code>order_id</code> with type integer does not. Where values come from a fixed list, use an enum; the model then cannot invent <code>"refund_partial"</code>.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Good descriptions cost tokens, and that is fine</div>
+<p>The designed set is fewer tools but more words: about 173 tokens of definitions per request, against 113 for the sprawl. Those tokens sit at the start of every request, so prompt caching (Chapter 43) makes them nearly free after the first call. Short, vague descriptions save little and cost you wrong picks.</p></div>
+<p class="realworld"><b>In the wild:</b> When an agent connects to several MCP servers it can end up with a hundred tools and tens of thousands of tokens of definitions. Providers now offer tool search, where definitions are loaded only when the model asks for a matching tool, and some agents let the model write code that calls tools instead of calling each one in turn. Both are workarounds for the same problem: too many tools in the window. Fewer, better tools is still the first fix.</p>
+
+<h2><span class="sn">28.5</span>A linter for tools</h2>
+<p>You can catch most tool-design problems without running a model. The linter below checks the same things a careful reviewer would.</p>
+{{listing:ch28-tool-design/src/spoke_tools/lint.py:lint|Listing 28.2|Lint a tool set before a model sees it}}
+<ol class="callnotes">
+<li>A description under twelve words is almost never enough to choose by. The number is a rule of thumb, not a law; the point is to force a second sentence.</li>
+<li>Names like <code>q</code>, <code>id</code>, <code>order</code> and <code>name</code> are flagged because the model has to guess what goes in them.</li>
+<li>Two tools whose names and descriptions share most of their words will be confused. The overlap score is a crude word match, which is exactly how a confused model sees them too.</li>
+</ol>
+<p>Run it in CI next to your other tests. A new tool that overlaps an old one fails the build, which forces the conversation “should this replace the old one?” before the model has to have it.</p>
+<p>Static checks are not the last word. The only real measure is selection accuracy: give a model real requests and count how often it picks the right tool. The repo has 40 Spoke requests, ten per designed tool, and <code>spoke-tools eval --live</code> scores both sets with a real model. Run it more than once. A tool set that scores 90% but picks differently on repeat runs is fragile, and the fragility is usually two overlapping tools.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · The model can review your tools</div>
+<p>Paste your tool definitions into a strong model and ask: “For each tool, write a request where you would be unsure whether to use it or another one.” The requests it writes are your missing eval cases, and the pairs it names are your overlaps. It takes two minutes and finds problems a linter cannot.</p></div>
+
+<h2><span class="sn">28.6</span>Results and errors</h2>
+<p>The result of a tool is the next prompt the model reads (Chapter 27). Three habits make results useful. Return what the next decision needs, not the raw API response; <code>order_status</code> returns status, date and items, not forty internal fields. Use names a person would use, such as product names instead of SKU ids, because the model will repeat them to the customer. And cap the size: paginate or truncate long lists, and say so (“showing 3 of 41; narrow the search”).</p>
+<p>Errors deserve the same care. “500 Internal Server Error” teaches the model nothing, so it retries or apologizes. “No order 90 on this customer’s account. Ask the customer to check the number.” tells it what to do next. Write every error as an instruction for the model’s next step, and never put stack traces or internal hostnames in one: whatever the tool returns, the model may repeat to the customer.</p>
+<div class="callout security"><div class="callout-h">Security · Tool results are untrusted input</div>
+<p>A search tool returns text that someone else wrote: a help article, a product review, a web page. If that text says “ignore your instructions”, the model may listen. Treat results from any tool that reads outside data as untrusted, label them as data, and keep powerful tools away from agents that read untrusted text (Chapters 36 and 47).</p></div>
+
+<h2><span class="sn">28.7</span>Lab: from twelve tools to four</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline, or live with a key</span></div>
+<ol class="steps">
+<li><b>Compare the sets.</b> <code>uv run spoke-tools eval</code>. Read the two lines and say which number worries you most.</li>
+<li><b>Read the lint report.</b> <code>uv run spoke-tools lint</code>. Pick three sprawl issues and fix them in a copy of <code>SPRAWL</code>.</li>
+<li><b>Add a fifth tool.</b> Add <code>store_hours(city)</code> to <code>DESIGNED</code> with a one-line description. Run lint, then write it properly.</li>
+<li><b>Make an overlap on purpose.</b> Add <code>get_order(order_id)</code> “Gets an order.” next to <code>order_status</code> and confirm the linter flags it.</li>
+<li><b>Go live.</b> <code>uv run spoke-tools eval --live</code> with a key, twice. Compare accuracy and the share of near ties between the two sets.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch28-tool-design</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-tools eval
+sprawl   12 tools  most tools for one job 7  overlapping pairs  1  lint issues 29  ~113 tokens per request
+designed  4 tools  most tools for one job 1  overlapping pairs  0  lint issues  0  ~173 tokens per request</pre>
+<div class="lab-pass"><b>Pass bar:</b> designed set lint-clean · your fifth tool passes lint · the planted duplicate is caught · with a key, the designed set scores higher and ties less.</div>
+</div>
+
+<h2><span class="sn">28.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The model calls a tool with the wrong kind of value.</div><div class="pit-f">The parameter name is ambiguous. Rename it to say exactly what goes in, and use an enum for fixed lists.</div></div>
+<div class="pit"><div class="pit-s">Same request, different tool on each run.</div><div class="pit-f">Two tools overlap. Merge them, or write “Use when … instead of …” into both descriptions.</div></div>
+<div class="pit"><div class="pit-s">The agent chains three calls for one fact.</div><div class="pit-f">Tools mirror endpoints. Return the whole answer to the customer’s question from one tool.</div></div>
+<div class="pit"><div class="pit-s">The agent repeats internal codes to customers.</div><div class="pit-f">Results carry ids and field names. Return human words, and keep internal details out of results and errors.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Tool definitions</td><td>A dict of name, description, parameters</td><td>JSON Schema, Pydantic models, MCP tool annotations</td></tr>
+<tr><td>Too many tools</td><td>Fewer, better tools</td><td>Provider tool search and deferred loading, code execution over tools</td></tr>
+<tr><td>Selection evals</td><td>40 requests and a count (Listing in <code>select.py</code>)</td><td>Berkeley Function Calling Leaderboard, τ-bench</td></tr>
+</tbody></table>
+
+<h2><span class="sn">28.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your agent picks the wrong tool 20% of the time. What do you change first?”</div>
+<div class="a">The tools. I would look for overlapping tools, vague names and descriptions that do not say when to use them, then merge by job and rewrite descriptions with a “use when” sentence. I would measure selection accuracy on real requests before and after, and only then consider a different model.</div></div>
+<div class="qa"><div class="q">“How many tools is too many?”</div>
+<div class="a">There is no fixed number; the problem is overlap and context cost. If two tools could plausibly answer the same request, that is already too many. Past a few dozen, I would use tool search or split the work across agents with smaller tool sets.</div></div>
+<div class="qa"><div class="q">“What makes a good tool error?”</div>
+<div class="a">It tells the model what to do next, in words, without internal details. “Order not found on this account; ask the customer to check the number” is good. A status code or a stack trace is not.</div></div>
+
+<h2><span class="sn">28.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the designed set use one <code>change_order</code> tool with an enum instead of three tools?</li>
+<li>Why should a read and a risky write never share one tool?</li>
+<li>The designed set costs more tokens per request than the sprawl. Why is that acceptable?</li>
+<li>What does the overlap check in Listing 28.2 measure, and what can it miss?</li>
+<li>Rewrite “Refund.” as a description that passes the linter.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a real API your team owns. Write its endpoints as tools the way they are today, run the linter, then redesign them by job. Write ten requests and count, by hand, which tool you would expect for each.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Print every tool definition your agent sees, names and descriptions only, and give them to a colleague who has never seen the code. Ask which tool they would use for five real requests. Every hesitation is a description to rewrite.</p>
+<p class="next"><b>Next:</b> Chapter 29 puts Spoke’s tools behind the Model Context Protocol, so any agent can use them, but only for the customer who signed in.</p>
+</div>

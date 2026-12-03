@@ -1,0 +1,156 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">30</div>
+  </div>
+  <h1 class="ch-title">Agent Skills and AGENTS.md</h1>
+  <p class="ch-promise">Write procedures down once, as files an agent loads only when it needs them, and give coding agents a short, true briefing about your repository.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent fundamentals · Ch. 28 Designing tools</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch30-skills</code> · package <code>spoke_skills</code> · <code>AGENTS.md</code> at the repo root</td></tr>
+    <tr><td>Hiring signal</td><td>“How do you give an agent 50 procedures without a 50-page prompt?” is a context-engineering question in disguise</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>30.1</b>Why this matters</div><div><b>30.7</b>A briefing that stays true</div>
+   <div><b>30.2</b>What a skill is</div><div><b>30.8</b>Lab</div>
+   <div><b>30.3</b>Loading in three levels</div><div><b>30.9</b>Pitfalls and tools</div>
+   <div><b>30.4</b>The refund skill</div><div><b>30.10</b>Interview lens</div>
+   <div><b>30.5</b>A linter for skills</div><div><b>30.11</b>Checkpoint and takeaway</div>
+   <div><b>30.6</b>AGENTS.md</div><div></div>
+  </div>
+</section>
+
+<h2><span class="sn">30.1</span>Why this matters</h2>
+<p class="lead">In Chapter 27, Spoke’s agent refunded $3,514 for a bike without asking anyone. Every tool rule passed. What it lacked was the support team’s procedure: refunds over $500 go to a person. That rule is not a tool and not a fact. It is know-how, and the team has dozens of procedures like it.</p>
+<p>Putting every procedure in the system prompt does not scale: you pay for all of them on every request, and the model gets worse at following any one of them as the prompt grows. <b>Agent Skills</b> solve this with folders: a short description the agent always sees, and full instructions it reads only when a task matches. The same idea, pointed at a codebase, is <b>AGENTS.md</b>: one short file that tells a coding agent how this repository works. Both are plain files, and both can quietly lie.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run an agent with well-designed tools</li><li>Keep rules in code where they must be enforced</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Write a skill to the open spec, with references and assets</li><li>Load skills in three levels and measure what it saves</li><li>Lint skills for the mistakes that stop them loading</li><li>Write an AGENTS.md and check that its commands still work</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>With skills, “refund order 193” loads <code>refund-request</code>, looks up the order and hands off to a person; without skills, the same agent refunds directly</li>
+    <li>A $18 refund (order 140) still goes through on its own</li>
+    <li><code>spoke-skills lint</code> passes three skills and flags all five problems in the broken one</li>
+    <li>The catalog costs about 179 tokens per request instead of 659 for everything</li>
+    <li><code>spoke-skills agentsmd book</code> finds both AGENTS.md files and reports them clean</li>
+  </ul>
+</div>
+
+<h2><span class="sn">30.2</span>What a skill is</h2>
+<p>A skill is a folder with a <code>SKILL.md</code> file in it. The file starts with a little YAML: a <code>name</code> that matches the folder, and a <code>description</code> of what the skill does and when to use it. Below that is Markdown: the steps, the edge cases, links to anything else in the folder. Optional subfolders hold <code>references/</code> (more text), <code>assets/</code> (templates and data) and <code>scripts/</code> (code the agent can run).</p>
+<p>Anthropic introduced skills in Claude in late 2025 and published the format as an open spec at agentskills.io, which other agents, including OpenAI Codex and GitHub Copilot, now read. Because a skill is only files, the same folder works in a coding agent, a chat app, or your own agent, as long as something implements the loading.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Tools are verbs, skills are recipes</div>
+<p>A tool does one thing and enforces its own rules. A skill tells the agent how to combine tools for a job, the way an onboarding doc tells a new hire. If a rule must hold every time, it belongs in a tool or a gate. If it is judgment, sequence or tone, it belongs in a skill.</p></div>
+
+<h2><span class="sn">30.3</span>Loading in three levels</h2>
+<figure><img src="figures/part4/fig30-1.png" class="w100"/><figcaption><b>Figure 30.1</b> Progressive disclosure. Level 1, every skill’s name and description, rides in every request. Level 2, a skill’s body, is loaded when a task matches. Level 3, a reference or asset, is read only when the body points to it and the task needs it. Each level is a tool call the agent chooses to make.</figcaption></figure>
+{{listing:ch30-skills/src/spoke_skills/skills.py:disclose|Listing 30.1|Three levels of loading}}
+<ol class="callnotes">
+<li><code>load_skill</code> returns the body. The agent calls it when a description in the catalog matches the task, before any other tool.</li>
+<li><code>read_skill_file</code> resolves the path and refuses anything outside the skill’s folder. A skill body is text, and text can be tampered with; <code>../</code> must not reach the rest of the disk.</li>
+<li>Level 3 is read only when the body links to it and the task needs it, such as the exceptions page for a damaged delivery.</li>
+</ol>
+<p>On Spoke’s four skills, the catalog costs about 179 tokens per request. Pasting every body and file into the system prompt would cost about 659. The gap grows with every skill you add, because a new skill adds one description line to every request and its body only to the requests that need it.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · One extra call buys a smaller prompt</div>
+<p>Loading a skill is one more model turn. For a support agent with ten skills, that turn is cheaper than carrying ten procedures on every request, and the agent follows one loaded procedure better than ten pasted ones. For two tiny procedures, just put them in the prompt.</p></div>
+
+<h2><span class="sn">30.4</span>The refund skill</h2>
+{{listing:ch30-skills/skills/refund-request/SKILL.md:all|Listing 30.2|skills/refund-request/SKILL.md}}
+<p>Look at what the description does. It says what the skill handles and then “Use when the customer asks for a refund, a return for money, or a chargeback.” That sentence is the only part the agent sees until it decides to load the skill, so it must contain the words customers actually use. The body is written as numbered steps with the tool names in backticks, the threshold in bold, and the reason next to the rule (“large refunds need a person to approve them”). Models follow rules better when they know why.</p>
+<p>Run it: <code>spoke-skills ask "I want a refund for order 193"</code> now loads the skill, looks up the order, sees $3,514, and calls <code>handoff_to_human</code>. Run the same agent with <code>--no-skills</code> and it refunds directly, as in Chapter 27. A $18 refund for order 140 still goes straight through.</p>
+<div class="callout security"><div class="callout-h">Security · A skill is advice, not a control</div>
+<p>The handoff rule works only if the model loads the skill and follows it. In Chapter 34 you will measure how often it does not; in one run, a refund request about an e-bike loaded the bike-fit skill instead. Use skills to make good behavior likely, and use the approval gate in Chapter 37 to make bad behavior impossible. Also treat skills from outside your team like code: a skill’s scripts run with the agent’s permissions.</p></div>
+
+<h2><span class="sn">30.5</span>A linter for skills</h2>
+<p>Skills fail silently. A skill whose name does not match its folder is never found; one whose description is vague is never loaded; one that links to a missing file gives the agent nothing at the moment it needs help. The linter checks the spec’s rules and these habits.</p>
+{{listing:ch30-skills/src/spoke_skills/lint.py:lint|Listing 30.3|Lint a skill before an agent has to use it}}
+<ol class="callnotes">
+<li>The description is the trigger. Without “Use when …” the agent has to guess from the skill’s name.</li>
+<li>The spec recommends a body under 500 lines and about 5,000 tokens. Past that, move detail into <code>references/</code>.</li>
+<li>A link to a missing file fails only when a customer’s case needs it. Check every link when you commit.</li>
+</ol>
+<p>The repo ships one broken skill on purpose, <code>damaged-delivery</code>, with a capitalized name, a five-word description and a dead link. Fix it in the lab.</p>
+
+<h2><span class="sn">30.6</span>AGENTS.md</h2>
+<p>Coding agents need the same kind of briefing about a repository: how to install, how to test, what not to touch, what “done” means. <b>AGENTS.md</b> is the shared convention for it: a Markdown file at the repo root that Codex, Cursor, Copilot, Gemini CLI, Jules and many others read before they start work, now stewarded by the Agentic AI Foundation. Claude Code reads <code>CLAUDE.md</code>; a one-line <code>CLAUDE.md</code> that points to AGENTS.md keeps both in sync.</p>
+{{listing:../AGENTS.md:all|Listing 30.4|This book’s own AGENTS.md}}
+<figure><img src="figures/part4/fig30-2.png" class="w100"/><figcaption><b>Figure 30.2</b> Nested files. An agent editing <code>book/build_part.py</code> reads the root AGENTS.md, then <code>book/AGENTS.md</code>; the nearest file wins where they disagree. Chapter folders without their own file inherit the root.</figcaption></figure>
+<p>In a monorepo, put a short AGENTS.md in each area that has its own rules. The <code>chain</code> function in the repo returns the files that apply to a path, root first, nearest last, the order agents use.</p>
+<p class="realworld"><b>In the wild:</b> A July 2026 Agentic AI Foundation study ran the same coding tasks five times with and without an AGENTS.md. On an ambiguous task, the file cut time by 27% and the size of the diff by 26%, mostly because it said “keep changes scoped”. A single run had shown the opposite, a reminder to measure agents more than once (Chapter 34).</p>
+
+<h2><span class="sn">30.7</span>A briefing that stays true</h2>
+<p>The most common AGENTS.md failure is not a missing file. It is a file that was true a year ago. The test command was renamed, the folder moved, and every agent now starts by running something that fails, then guesses. Unlike a stale README, a stale AGENTS.md is trusted and acted on.</p>
+{{listing:ch30-skills/src/spoke_skills/agentsmd.py:check|Listing 30.5|Check that AGENTS.md still tells the truth}}
+<ol class="callnotes">
+<li>No commands means the agent will invent them. Say exactly how to run the tests.</li>
+<li>Every <code>uv run</code> script named in the file must exist in the workspace. Renames break this silently.</li>
+<li>Every path in a command must exist. Moved folders break this silently too.</li>
+</ol>
+<p>Run this check in CI, next to the tests. Keep the file under 200 lines: concrete commands and boundaries help agents; paragraphs of “follow best practices” do not. And remember it is guidance. Rules that must hold, like “never edit the database by hand”, also need CI and branch protection.</p>
+
+<h2><span class="sn">30.8</span>Lab: Spoke’s procedures as skills</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline</span></div>
+<ol class="steps">
+<li><b>Compare with and without.</b> <code>uv run spoke-skills ask "I want a refund for order 193"</code>, then add <code>--no-skills</code>.</li>
+<li><b>Read a reference.</b> Ask “Refund order 193 please, it arrived damaged” and see the agent read <code>references/exceptions.md</code>.</li>
+<li><b>Fix the broken skill.</b> <code>uv run spoke-skills lint</code>, then repair <code>damaged-delivery</code> until it passes. Write the missing photo guide.</li>
+<li><b>Measure the saving.</b> <code>uv run spoke-skills tokens</code>. Add a fifth skill and see which number moves.</li>
+<li><b>Break AGENTS.md.</b> Rename a script in an AGENTS.md command and run <code>uv run spoke-skills agentsmd book</code>.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch30-skills</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-skills ask "I want a refund for order 193"
+1. load_skill({"name": "refund-request"}) -> # Refund request Follow these steps in order...
+2. order_status({"order_id": 193}) -> {"order_id": 193, "status": "delivered", ...
+3. handoff_to_human({"order_id": 193, "reason": "refund of $3,514 needs approval"}) -> {"handoff": "queued", ...
+answer (answered): I've passed order 193 to our team; a person approves refunds this size ...
+$ uv run spoke-skills tokens
+4 skills, every request pays for:
+  everything in the system prompt  ~  659 tokens
+  catalog only (level 1)           ~  179 tokens</pre>
+<div class="lab-pass"><b>Pass bar:</b> large refund handed off, small one refunded · all four skills lint clean · your fifth skill loads on a matching request · the broken AGENTS.md command is caught.</div>
+</div>
+
+<h2><span class="sn">30.9</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The agent never loads the skill.</div><div class="pit-f">The description lacks the customer’s words. Add a “Use when …” sentence with the phrases people really type.</div></div>
+<div class="pit"><div class="pit-s">The wrong skill loads.</div><div class="pit-f">Two descriptions overlap. Make each say when <i>not</i> to use it, and add both to your eval set.</div></div>
+<div class="pit"><div class="pit-s">The skill loads but steps get skipped.</div><div class="pit-f">The body is long prose. Use numbered steps, tool names, and the reason next to each rule.</div></div>
+<div class="pit"><div class="pit-s">Coding agents run commands that no longer exist.</div><div class="pit-f">AGENTS.md went stale. Check its commands and paths in CI.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Skills</td><td>The spec and Listing 30.1</td><td>Agent Skills (agentskills.io), skills in Claude apps and Claude Code, Codex and Copilot skills, skills-ref validator</td></tr>
+<tr><td>Repo briefings</td><td>One short AGENTS.md</td><td>AGENTS.md, CLAUDE.md, Cursor rules, Copilot instructions</td></tr>
+<tr><td>Sharing</td><td>A folder in git</td><td>Plugin marketplaces, internal skill registries</td></tr>
+</tbody></table>
+
+<h2><span class="sn">30.10</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you give an agent 50 procedures without a 50-page prompt?”</div>
+<div class="a">Progressive disclosure: put a one-line description of each procedure in the prompt, and let the agent load the full procedure as a tool call when the task matches. Reference material loads only when the procedure points to it. I would lint descriptions and eval which skill loads for real requests.</div></div>
+<div class="qa"><div class="q">“Is a skill a safety control?”</div>
+<div class="a">No. It makes the right behavior more likely, but the model may not load or follow it. Hard rules go in tools and approval gates; skills carry procedure and judgment.</div></div>
+<div class="qa"><div class="q">“What goes in an AGENTS.md?”</div>
+<div class="a">Exact commands for setup and tests, the boundaries (what not to touch), conventions that are not obvious from the code, and what done means. Short and checked in CI, because agents trust it.</div></div>
+
+<h2><span class="sn">30.11</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What are the three levels of loading, and what triggers each?</li>
+<li>Why does <code>read_skill_file</code> resolve the path before reading it?</li>
+<li>Which rule from the refund skill should also exist as a gate, and why?</li>
+<li>When would you skip skills and put procedures in the system prompt?</li>
+<li>Name two ways an AGENTS.md goes stale, and how to catch each.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Interview someone on a support or ops team about one procedure they do weekly. Write it as a skill with one reference file, lint it, and write five requests that should load it and two that should not.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add an AGENTS.md to one repo you own, with the exact test command and three things agents must not do. Add a CI step that runs the command from the file. If it fails today, you just found why your coding agent keeps guessing.</p>
+<p class="next"><b>Next:</b> Chapter 31 splits work across several agents, and shows what that costs.</p>
+</div>

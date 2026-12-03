@@ -42,6 +42,8 @@ PART_TEXT = {
 
 def snippet(path: pathlib.Path, tag: str) -> str:
     txt = path.read_text()
+    if tag == "all":  # whole file, for files that cannot carry tags (SKILL.md, AGENTS.md)
+        return txt.rstrip("\n")
     m = re.search(rf"(?:#|<!--|--) --8<-- \[start:{tag}\][^\n]*\n(.*?)\n[^\n]*--8<-- \[end:{tag}\]", txt, re.S)
     if not m:
         raise SystemExit(f"missing snippet {tag!r} in {path}")
@@ -61,7 +63,7 @@ def listing(m: re.Match) -> str:
     lines = out.rstrip("\n").split("\n")
     body = "".join(f'<span class="ln">{i + 1}</span>{l}\n' for i, l in enumerate(lines))
     return (f'<div class="listing"><div class="lst-h"><span><b>{num}</b> {cap}</span>'
-            f'<span class="path">chapters/{rel}</span></div><pre class="code">{body}</pre></div>')
+            f'<span class="path">{path.resolve().relative_to(ROOT)}</span></div><pre class="code">{body}</pre></div>')
 
 
 def _rest(span: str) -> str:

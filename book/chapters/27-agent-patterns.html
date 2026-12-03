@@ -1,0 +1,156 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">27</div>
+  </div>
+  <h1 class="ch-title">Agent fundamentals and workflow patterns</h1>
+  <p class="ch-promise">Write the agent loop yourself in 30 lines, learn the five workflow patterns that solve most problems before you need an agent, and know which one a task calls for.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 12 Structured outputs and tool calling · Ch. 22 Tools and text-to-SQL</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch27-agent-patterns</code> · package <code>spoke_agents</code></td></tr>
+    <tr><td>Hiring signal</td><td>“When would you <i>not</i> use an agent?” separates people who have shipped one from people who have watched a demo</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>27.1</b>Why this matters</div><div><b>27.7</b>Choosing a pattern</div>
+   <div><b>27.2</b>Workflows and agents</div><div><b>27.8</b>Lab</div>
+   <div><b>27.3</b>The agent loop</div><div><b>27.9</b>Pitfalls and tools</div>
+   <div><b>27.4</b>Tools that hold the rules</div><div><b>27.10</b>Interview lens</div>
+   <div><b>27.5</b>Five workflow patterns</div><div><b>27.11</b>Checkpoint and takeaway</div>
+   <div><b>27.6</b>Stopping, on purpose</div><div></div>
+  </div>
+</section>
+
+<h2><span class="sn">27.1</span>Why this matters</h2>
+<p class="lead">A customer writes: “Order 193 arrived but the Switchback is too big. Can I get my money back?” Spoke from Part III can explain the return policy. It cannot look up the order, check the date against the window, or start the refund. Doing those things, in an order the model decides, is what makes Spoke an agent.</p>
+<p>That freedom has a price. Every step the model chooses is a step you did not test, a few hundred more tokens, and one more chance to do something you would not have allowed. This chapter gives you the loop, and then five patterns that are not agents at all. Most production “agents” are one of those five with a good name. Knowing the difference is the most useful judgment in this part of the book.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Get a schema-valid tool call from a model</li><li>Run a guarded tool against the Spoke database</li><li>Measure quality with a test set</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Write an agent loop with step and token budgets</li><li>Put business rules in tools, not in the prompt</li><li>Build chaining, routing, parallel checks, orchestrator-workers and evaluator-optimizer</li><li>Pick the least autonomous design that does the job</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>spoke-agent ask "I want a refund for order 193"</code> looks up the order, then requests the refund, and stops on its own</li>
+    <li>Asking about another customer’s order (90) gets the same answer as a missing one</li>
+    <li>A loop that never answers stops at the step budget, and one that burns tokens stops at the token budget</li>
+    <li><code>spoke-agent patterns</code> runs all five workflows offline</li>
+    <li>You can say, for three Spoke features, which pattern each one needs and why</li>
+  </ul>
+</div>
+
+<h2><span class="sn">27.2</span>Workflows and agents</h2>
+<p>A <b>workflow</b> is code you wrote that calls a model at fixed points. The path is yours; the model fills in the steps. An <b>agent</b> is a model that chooses the next step itself, by calling tools in a loop, until it decides it is done. Anthropic’s 2024 guide “Building effective agents” drew this line, and it has held up because it matches where bugs come from: in a workflow, from a step; in an agent, from a decision.</p>
+<figure><img src="figures/part4/fig27-1.png" class="w100"/><figcaption><b>Figure 27.1</b> How much the model decides. Left: a single call. Middle: workflows, where your code fixes the path. Right: an agent, where the model picks each tool call. Move right only when the path truly cannot be known ahead of time.</figcaption></figure>
+<p>Use a workflow when you can draw the path on a whiteboard before the request arrives. Use an agent when the number and order of steps depends on what the tools return. A refund is borderline: the steps are usually “look up, check, refund”, but the order number may be missing, the order may not be the customer’s, or there may be three orders. That is why it is our first agent, and why Chapter 30 will hand it a written procedure.</p>
+
+<h2><span class="sn">27.3</span>The agent loop</h2>
+<p>Strip away the frameworks and an agent is a short loop. Send the conversation and the tool definitions. If the model asks for tools, run them and append the results. If it answers in plain text, stop. Everything else in this part of the book is about what goes around these lines.</p>
+{{listing:ch27-agent-patterns/src/spoke_agents/loop.py:loop|Listing 27.1|The agent loop}}
+<ol class="callnotes">
+<li>The loop always has an end. A model can keep calling tools forever, especially after an error it does not understand. Eight steps is plenty for a support task; you will tune it from traces.</li>
+<li>No tool call means a final answer. This is the only exit you hope for. The other two are budgets.</li>
+<li>Tool errors go back to the model as text, not as exceptions. “No order 90 on this account” lets the model recover by asking the customer. A crash teaches it nothing.</li>
+</ol>
+<p>The loop also keeps <code>peak_context</code>: the largest prompt it sent. Total tokens tell you cost. Peak context tells you when quality will drop, because models use long contexts less well than short ones. You will need both numbers in Chapters 31 and 33.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · The tool result is the prompt you did not write</div>
+<p>After the first step, most of what the model reads came from your tools, not from your system prompt. A tool that returns 4,000 tokens of raw JSON drowns the instructions. Return only what the next decision needs, in words the model can act on. Chapter 28 is about exactly this.</p></div>
+
+<h2><span class="sn">27.4</span>Tools that hold the rules</h2>
+<p>Spoke’s agent gets three tools: <code>order_status</code>, <code>search_help</code> and <code>request_refund</code>. The interesting part is not the schema. It is where the business rules live.</p>
+{{listing:ch27-agent-patterns/src/spoke_agents/shop.py:tools|Listing 27.2|Spoke’s first three tools}}
+<ol class="callnotes">
+<li>An order that belongs to someone else gets exactly the same answer as one that does not exist. Otherwise the agent becomes a way to find out which order numbers are real.</li>
+<li>The return window, the order status and the customer check are enforced inside the tool. The system prompt can mention them, but the prompt is advice; the tool is the law.</li>
+</ol>
+<p>The customer id is not a tool parameter. It comes from the signed-in session, so the model cannot ask about customer 87 by changing an argument. This is the same idea as the row-level filter in Chapter 22, one level up. Chapter 29 does it again with OAuth tokens.</p>
+<div class="callout security"><div class="callout-h">Security · The model is a confused deputy</div>
+<p>Your tools act with your service’s authority, on behalf of whoever is typing. Any check you leave to the model, a clever message can talk it out of. Identity, ownership, limits and state checks belong in code that runs on every call, whatever the model says.</p></div>
+<p>Run it and something uncomfortable happens. <code>spoke-agent ask "I want a refund for order 193"</code> looks up the order and requests a refund of $3,514, with nobody’s approval. Every rule in the tool passed: delivered, inside the 30-day window, the customer’s own order. The agent did exactly what it was built to do. What is missing is a rule about <i>who should decide</i>. Chapter 30 adds a procedure and Chapter 37 adds an approval gate; keep this example in mind until then.</p>
+
+<h2><span class="sn">27.5</span>Five workflow patterns</h2>
+<p>Before you reach for a loop, check whether one of these five fits. Each is a page of code, easy to test, and cheaper and more predictable than an agent.</p>
+<figure><img src="figures/part4/fig27-2.png" class="w100"/><figcaption><b>Figure 27.2</b> The five workflow patterns. Boxes are model calls, the diamond is a check in code, and the dashed box is planned by the model at run time. Only the orchestrator lets the model shape the path, and even there your code runs the workers.</figcaption></figure>
+<p><b>1. Chaining</b> runs fixed steps in order, with checks in code between them. Spoke’s ticket drafter extracts the facts, stops if the problem is missing, writes a reply, then fixes the tone. Each step is a short prompt you can test alone.</p>
+{{listing:ch27-agent-patterns/src/spoke_agents/patterns.py:chain|Listing 27.3|Prompt chaining with a gate}}
+<p><b>2. Routing</b> spends one cheap call to pick a lane, then hands the message to a prompt, model or tool set made for that lane. The router only returns labels from a fixed list; anything else falls back to “other”. That default is the difference between a router and a source of surprise.</p>
+<p><b>3. Parallelization</b> comes in two forms. <i>Sectioning</i> runs different checks at once, such as “on topic?” and “no promises about refunds?”. <i>Voting</i> runs the same check several times and takes the majority, which turns a flaky yes/no into a steadier one.</p>
+{{listing:ch27-agent-patterns/src/spoke_agents/patterns.py:parallel|Listing 27.4|Sectioning and voting}}
+<p><b>4. Orchestrator-workers</b> lets the model split a request into subtasks at run time, then your code runs a worker for each. “Compare three bikes for commuting” becomes three summaries and one merge. It is the first pattern where the model plans; Chapter 31 grows it into a multi-agent system.</p>
+<p><b>5. Evaluator-optimizer</b> writes, grades against stated criteria, and revises until it passes or runs out of rounds. It works when you can write down what “good” means and a model can check it, such as length, tone, or “mentions the order number”.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Patterns multiply calls</div>
+<p>Voting with three ballots triples the cost of that check. An evaluator-optimizer that needs two rounds costs five calls. Put a fast, cheap model on the checks and the router, and save the strong model for the step whose quality the customer sees.</p></div>
+
+<h2><span class="sn">27.6</span>Stopping, on purpose</h2>
+<p>An agent can end in three ways, and your product should treat them differently. <i>Answered</i> is the normal case. <i>Step budget</i> usually means the model is stuck: a tool keeps failing, or it is waiting for information the tools cannot give. <i>Token budget</i> usually means a tool returned something huge, or the model is re-reading the same results. Log which one happened. In production, a rising share of budget stops is often the first sign that a tool or an upstream API changed.</p>
+<p class="realworld"><b>In the wild:</b> Coding agents such as Claude Code and Codex run for hundreds of steps, so they rely on more than a step count: they compact the context, ask before risky commands, and let a person interrupt. A support agent is the opposite case. It should finish in a handful of steps, and anything longer is a reason to hand off to a person, not to keep going.</p>
+
+<h2><span class="sn">27.7</span>Choosing a pattern</h2>
+<figure><img src="figures/part4/fig27-3.png" class="w100"/><figcaption><b>Figure 27.3</b> A short decision path. Start at the top and stop at the first “yes”. Most Spoke features end in the first three boxes; only open-ended work earns the agent loop.</figcaption></figure>
+<p>Spoke’s features sort like this. Answering a policy question is a single call with retrieval (Part III). Triage of incoming email is routing. Drafting a reply to a long ticket is chaining. Checking an answer before it is sent is parallelization. Comparing products is orchestrator-workers. Handling “my order is wrong, fix it” is an agent, because what happens next depends on what the order lookup says.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Start as a workflow, promote to an agent</div>
+<p>Build the refund as a chain first: look up, check, refund. Log every case where the chain could not continue. When those cases pile up and differ from each other, you have the evidence that the path is not fixed, and you have the test cases for the agent you build next.</p></div>
+
+<h2><span class="sn">27.8</span>Lab: Spoke’s first agent and five workflows</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline, or live with a key</span></div>
+<ol class="steps">
+<li><b>Run the agent.</b> <code>uv run spoke-agent ask "I want a refund for order 193"</code>. A stand-in plays the model by simple rules, so the plumbing runs without a key.</li>
+<li><b>Try someone else’s order.</b> Ask about order 90 as customer 86 and confirm the answer does not reveal that it exists.</li>
+<li><b>Break the loop.</b> Make the stand-in always call <code>order_status</code> and watch the run stop at the step budget. Then set <code>max_tokens_total=500</code> and see it stop on tokens.</li>
+<li><b>Run the patterns.</b> <code>uv run spoke-agent patterns</code>. Change the router’s stand-in to return a label that is not in <code>ROUTES</code> and confirm it falls back to “other”.</li>
+<li><b>Go live.</b> Add <code>--live</code> with a model key. Read the steps: did the model look the order up before refunding? Did it ask before acting?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch27-agent-patterns</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-agent patterns
+1 chain     drafted
+2 route     ['order', 'policy', 'repair', 'other']
+3 parallel  {"vote": "no", "pass": false}
+4 orchestr  ['Summarize the Drift', 'Summarize the Switchback', 'Summarize the Cadence']
+5 eval-opt  passed after 2 rounds
+$ uv run spoke-agent ask "I want a refund for order 193"
+1. order_status({"order_id": 193}) -> {"order_id": 193, "status": "delivered", ...
+2. request_refund({"order_id": 193, ...}) -> {"refund": "requested", "amount_usd": 3514.0}</pre>
+<div class="lab-pass"><b>Pass bar:</b> the refund path looks up before it acts · order 90 reveals nothing · both budgets stop a runaway loop · all five patterns run · tests green.</div>
+</div>
+
+<h2><span class="sn">27.9</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The agent loops on the same failing call.</div><div class="pit-f">The error text does not say what to do next. Return errors that name the fix (“order not found; ask the customer for the number”), and keep the step budget.</div></div>
+<div class="pit"><div class="pit-s">It refunded something it should not have.</div><div class="pit-f">The rule lived in the prompt. Move it into the tool, and add an approval step for anything costly (Chapter 37).</div></div>
+<div class="pit"><div class="pit-s">The agent is slow and expensive for simple requests.</div><div class="pit-f">A workflow would do. Route simple intents to fixed paths and keep the loop for the rest.</div></div>
+<div class="pit"><div class="pit-s">Answers get worse late in long runs.</div><div class="pit-f">Tool results are filling the context. Trim results, and watch <code>peak_context</code> as well as total tokens.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Agent loop</td><td>Listing 27.1, by hand</td><td>Claude Agent SDK, OpenAI Agents SDK, Google ADK, Pydantic AI, LangGraph (Chapter 32)</td></tr>
+<tr><td>Workflows</td><td>Plain functions and a thread pool</td><td>LangGraph, Temporal, Inngest, provider batch APIs</td></tr>
+<tr><td>Tool calling</td><td>One schema per function (Chapter 12)</td><td>Native tool use in every major API; MCP for sharing tools (Chapter 29)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">27.10</span>Interview lens</h2>
+<div class="qa"><div class="q">“What is the difference between a workflow and an agent?”</div>
+<div class="a">In a workflow my code decides the path and calls the model at fixed steps. In an agent the model decides the next tool call in a loop until it answers. I prefer a workflow whenever I can draw the path in advance, because each step can be tested and the cost is predictable.</div></div>
+<div class="qa"><div class="q">“When would you not use an agent?”</div>
+<div class="a">When the steps are known, when a wrong action is expensive and cannot be checked, or when latency matters more than flexibility. Routing plus a few fixed chains covers most support traffic. I would use an agent for the long tail, behind budgets and approvals.</div></div>
+<div class="qa"><div class="q">“Where do business rules go in an agent?”</div>
+<div class="a">In the tools and in the code around them. Identity comes from the session, not from arguments. The prompt explains the rules so the model behaves well, but the tool enforces them on every call.</div></div>
+
+<h2><span class="sn">27.11</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name the three ways the loop in Listing 27.1 can stop, and what each usually means in production.</li>
+<li>Why is the customer id not a parameter of <code>order_status</code>?</li>
+<li>Which pattern fits “check every outgoing answer for promises about dates”, and why?</li>
+<li>What is the difference between sectioning and voting?</li>
+<li>The agent refunded $3,514 without asking anyone. Which rule was missing, and where should it live?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Rebuild the refund as a three-step chain (look up, check, refund) and run both versions on ten refund requests you write, including a missing order number and a request with two orders. Count where the chain had to give up and the agent did not.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>List the “agents” your team has built or plans. For each, write the steps it takes on a typical request. If you can write them all down in advance, make it a workflow and keep the agent for the cases that do not fit.</p>
+<p class="next"><b>Next:</b> Chapter 28 makes the tools themselves better, because an agent can only choose as well as its tools are described.</p>
+</div>

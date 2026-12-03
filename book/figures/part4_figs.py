@@ -1,0 +1,371 @@
+"""Part IV figures, drawn in the book's line-art style (see linekit.py).
+
+    python book/figures/part4_figs.py      # writes book/figures/part4/*.svg
+"""
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from linekit import *          # noqa: E402,F403
+
+OUT = HERE / "part4"
+FIGS = {}
+
+
+def fig(name):
+    def deco(f):
+        FIGS[name] = f
+        return f
+    return deco
+
+
+def diamond(cx, cy, w, h, label, accent=False):
+    s = ACCENT if accent else INK
+    pts = f"{cx},{cy-h/2} {cx+w/2},{cy} {cx},{cy+h/2} {cx-w/2},{cy}"
+    return (f'<polygon points="{pts}" fill="#fff" stroke="{s}" stroke-width="1.4"/>'
+            + text(cx, cy + 1, label, 9.5, 600, INK))
+
+
+def dot(x, y, r=7, fill=INK):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"/>'
+
+
+def end_state(x, y):
+    return (f'<circle cx="{x}" cy="{y}" r="11" fill="#fff" stroke="{INK}" stroke-width="1.4"/>'
+            f'<circle cx="{x}" cy="{y}" r="6" fill="{INK}"/>')
+
+
+def note(x, y, s, color=MUTED, size=9.5, anchor="middle", weight=500):
+    return text(x, y, s, size, weight, color, anchor=anchor)
+
+
+# ---------------------------------------------------------------- Chapter 27
+@fig("fig27-1")
+def f27_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += path([(40, 290), (960, 290)], muted=True)
+    o += note(40, 312, "your code decides", anchor="start") + note(960, 312, "the model decides", anchor="end")
+    o += group(20, 20, 210, 240, "ONE CALL")
+    o += node(45, 110, 160, 56, "Model", "prompt + context")
+    o += group(250, 20, 440, 240, "WORKFLOWS · fixed path")
+    o += node(270, 70, 110, 50, "Step 1") + path([(380, 95), (410, 95)])
+    o += diamond(445, 95, 60, 44, "ok?") + path([(475, 95), (505, 95)])
+    o += node(510, 70, 110, 50, "Step 2")
+    o += node(270, 170, 110, 50, "Router", accent=True)
+    o += path([(380, 185), (510, 185)]) + path([(380, 205), (440, 205), (440, 235), (510, 235)], muted=True)
+    o += node(516, 165, 150, 36, "lane A", size=11) + node(516, 215, 150, 36, "lane B", size=11)
+    o += group(710, 20, 270, 240, "AGENT · model picks each step")
+    o += node(745, 70, 200, 56, "Model", "chooses next tool", accent=True)
+    o += node(745, 180, 200, 56, "Tools", "run, return text")
+    o += path([(820, 126), (820, 174)], accent=True) + path([(870, 180), (870, 132)])
+    o += tag(785, 152, "call", ACCENT, 9) + tag(905, 152, "result", INK, 9)
+    return o + "</svg>"
+
+
+@fig("fig27-2")
+def f27_2():
+    W, H = 1000, 560
+    o = head(W, H)
+    def m(x, y, label="LLM", acc=False, w=86, dashed=False):
+        return node(x, y, w, 40, label, size=11, accent=acc, dashed=dashed)
+    # 1 chaining
+    o += group(20, 20, 470, 120, "1 · CHAINING")
+    o += m(40, 70) + path([(126, 90), (160, 90)]) + diamond(192, 90, 56, 40, "gate")
+    o += path([(220, 90), (250, 90)]) + m(256, 70) + path([(342, 90), (372, 90)]) + m(378, 70, "LLM")
+    # 2 routing
+    o += group(510, 20, 470, 120, "2 · ROUTING")
+    o += m(530, 70, "Router", True) + path([(616, 80), (660, 80), (660, 58), (690, 58)])
+    o += path([(616, 100), (660, 100), (660, 112), (690, 112)])
+    o += node(696, 42, 130, 32, "order lane", size=10) + node(696, 96, 130, 32, "policy lane", size=10)
+    o += note(900, 90, "unknown → other")
+    # 3 parallel
+    o += group(20, 160, 470, 190, "3 · PARALLELIZATION")
+    o += m(40, 245, "Input", w=70) + path([(110, 255), (140, 255), (140, 215), (166, 215)])
+    o += path([(110, 265), (140, 265), (140, 305), (166, 305)])
+    o += m(172, 195, "check A") + m(172, 285, "check B")
+    o += path([(258, 215), (300, 215), (300, 255), (330, 255)]) + path([(258, 305), (300, 305), (300, 265), (330, 265)])
+    o += m(336, 240, "Aggregate", acc=True, w=110)
+    o += note(255, 336, "sectioning: different checks · voting: same check × n", size=9)
+    # 4 orchestrator
+    o += group(510, 160, 470, 190, "4 · ORCHESTRATOR-WORKERS")
+    o += m(530, 245, "Planner", True) + path([(616, 265), (650, 265)])
+    o += node(656, 192, 150, 140, "", dashed=True)
+    o += note(731, 208, "planned at run time", size=8.5)
+    o += m(686, 228, "worker", w=90) + m(686, 278, "worker", w=90)
+    o += path([(806, 265), (840, 265)]) + m(846, 245, "Merge", w=110)
+    # 5 evaluator
+    o += group(20, 370, 960, 170, "5 · EVALUATOR-OPTIMIZER")
+    o += m(60, 435, "Writer", w=110) + path([(170, 455), (300, 455)], accent=True) + tag(235, 438, "draft", ACCENT, 9)
+    o += m(306, 435, "Grader", True, w=110)
+    o += path([(361, 475), (361, 512), (115, 512), (115, 481)]) + tag(240, 512, "feedback", INK, 9)
+    o += path([(416, 455), (560, 455)], accent=True) + tag(488, 438, "pass", ACCENT, 9)
+    o += end_state(574, 455)
+    o += note(780, 430, "Works when “good” can be written down")
+    o += note(780, 460, "and a model can check it.")
+    o += note(780, 490, "Cap the rounds.")
+    return o + "</svg>"
+
+
+@fig("fig27-3")
+def f27_3():
+    W, H = 1000, 380
+    o = head(W, H)
+    qs = [("Is one call with good context enough?", "Single call (Part III)"),
+          ("Are the steps known in advance?", "Chaining"),
+          ("Are there a few distinct kinds of input?", "Routing"),
+          ("Are parts independent, or is one check flaky?", "Parallelization"),
+          ("Can a model split the job, then merge?", "Orchestrator-workers"),
+          ("Is “good” checkable by a model?", "Evaluator-optimizer")]
+    for i, (q, a) in enumerate(qs):
+        y = 20 + i * 52
+        o += node(90, y, 470, 40, q, size=11)
+        o += path([(560, y + 20), (670, y + 20)], accent=True) + tag(615, y + 20, "yes", ACCENT, 9)
+        o += node(676, y, 240, 40, a, size=11, accent=True)
+        o += path([(325, y + 40), (325, y + 52)], muted=True)
+    y = 20 + 6 * 52
+    o += node(90, y, 470, 40, "None of these: the path depends on results", size=11, dashed=True)
+    o += path([(560, y + 20), (670, y + 20)]) + node(676, y, 240, 40, "Agent loop + budgets", size=11)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 28
+@fig("fig28-1")
+def f28_1():
+    W, H = 1000, 560
+    o = head(W, H)
+    left = [("get_order", 0), ("get_order_details", 0), ("lookup_order_by_id", 0), ("order_info", 0),
+            ("check_shipping", 0), ("track_package", 0), ("get_refund_status", 0),
+            ("search_kb", 1), ("search_faq", 1), ("get_policy", 1), ("refund_order", 2), ("cancel_order", 2)]
+    right = [("order_status", "status · items · refund"), ("search_help", "policies · how-tos"),
+             ("change_order", "cancel | return | refund"), ("handoff_to_human", "a person takes over")]
+    o += text(150, 22, "12 TOOLS · ONE PER ENDPOINT", 9.5, 600, MUTED, spacing="1.2")
+    o += text(800, 22, "4 TOOLS · ONE PER JOB", 9.5, 600, MUTED, spacing="1.2")
+    ry = [60, 230, 340, 450]
+    for i, (name, job) in enumerate(left):
+        y = 44 + i * 42
+        o += f'<rect x="40" y="{y}" width="220" height="32" rx="4" fill="#fff" stroke="{INK if job == 0 else FAINT}" stroke-width="1.2"/>'
+        o += text(52, y + 16, name, 9.5, 500, INK if job == 0 else MUTED, anchor="start", family=MONO)
+        ty = ry[job] + 30
+        c = ACCENT if job == 0 else MUTED
+        o += f'<path d="M260 {y+16} C 450 {y+16}, 480 {ty}, 664 {ty}" fill="none" stroke="{c}" stroke-width="{1.4 if job == 0 else 1}" opacity="{0.9 if job == 0 else 0.6}"/>'
+    for i, (name, sub) in enumerate(right):
+        o += node(670, ry[i], 260, 60, name, sub, accent=(i == 0))
+    o += tag(800, 145, "7 tools did this one job", ACCENT, 9)
+    o += text(800, 535, "nothing mapped here before: no way out", 9, 500, MUTED)
+    o += path([(800, 522), (800, 516)], muted=True)
+    return o + "</svg>"
+
+
+@fig("fig28-2")
+def f28_2():
+    W, H = 1000, 470
+    o = head(W, H)
+    o += f'<rect x="40" y="30" width="560" height="410" rx="8" fill="#fff" stroke="{INK}" stroke-width="1.4"/>'
+    lines = [(60, "name", "change_order", ACCENT),
+             (100, "description", "Ask to cancel, return or refund one", INK),
+             (126, "", "order. Use only after the customer", INK),
+             (152, "", "clearly asks. Large refunds wait for staff.", INK),
+             (200, "parameters", "order_id: integer", INK),
+             (226, "", "action: cancel | return | refund", ACCENT),
+             (252, "", "reason: string", INK),
+             (310, "result", "{refund: requested, amount_usd: 290}", INK),
+             (370, "error", "Order 140 is 72 days old; the window", WARN),
+             (396, "", "is 60. Offer store credit instead.", WARN)]
+    for y, k, v, c in lines:
+        if k:
+            o += text(60, y, k, 9, 600, MUTED, anchor="start", spacing="1")
+        o += text(190, y, v, 9.5, 500, c, anchor="start", family=MONO)
+    notes = [(60, "Names the job, verb first"), (126, "Says what, then when to use it"),
+             (226, "Enum: the model cannot invent a value"), (310, "Only what the next step needs"),
+             (383, "Tells the model what to do next")]
+    for i, (y, t) in enumerate(notes, 1):
+        o += path([(600, y), (650, y)], muted=True, arrow=False) + badge(666, y, str(i))
+        o += text(690, y, t, 10.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 29
+@fig("fig29-1")
+def f29_1():
+    W, H = 1000, 420
+    o = head(W, H)
+    o += group(20, 20, 300, 380, "HOSTS · each runs one client per server")
+    hosts = [("Claude desktop", "customer"), ("Coding IDE", "staff"), ("Spoke agent", "support")]
+    for i, (h, sub) in enumerate(hosts):
+        y = 60 + i * 110
+        o += node(40, y, 160, 60, h, sub)
+        o += node(210, y + 12, 90, 36, "client", size=10, accent=True)
+    o += group(360, 20, 200, 380, "LOCAL · stdio")
+    o += node(380, 206, 160, 64, "files server", "your permissions", dashed=True)
+    o += path([(300, 214), (374, 214)], muted=True)
+    o += note(460, 124, "no network auth;", size=9) + note(460, 146, "trust = what you installed", size=9)
+    o += group(600, 20, 380, 380, "REMOTE · Streamable HTTP")
+    o += node(640, 200, 300, 70, "spoke-orders", "MCP server · resource server", accent=True)
+    for i in range(3):
+        y = 84 + i * 110
+        o += path([(300, y), (580, y), (580, 235), (634, 235)], accent=True)
+    o += tag(460, 326, "Bearer token, every request", ACCENT, 9)
+    o += node(640, 80, 300, 56, "Authorization server", "signs people in, issues tokens")
+    o += path([(790, 194), (790, 142)], muted=True, dashed=True) + tag(860, 168, "trusts", MUTED, 9)
+    o += store(720, 310, 140, 70, "Orders", "Chapter 27 shop")
+    o += path([(790, 270), (790, 304)])
+    return o + "</svg>"
+
+
+@fig("fig29-2")
+def f29_2():
+    W, H = 1000, 470
+    o = head(W, H)
+    cols = [(110, "Client"), (500, "MCP server"), (870, "Authorization server")]
+    for x, lab in cols:
+        o += node(x - 90, 20, 180, 44, lab, size=12, accent=(lab == "MCP server"))
+        o += f'<line x1="{x}" y1="64" x2="{x}" y2="450" stroke="{FAINT}" stroke-width="1.2" stroke-dasharray="4 4"/>'
+    steps = [(100, 110, 500, "POST /mcp  (no token)", INK),
+             (140, 500, 110, "401 · WWW-Authenticate: resource_metadata=…", WARN),
+             (180, 110, 500, "GET /.well-known/oauth-protected-resource", INK),
+             (220, 500, 110, "authorization_servers: [auth.spoke.example]", INK),
+             (265, 110, 870, "sign in · consent to orders:read", INK),
+             (305, 870, 110, "access token: aud = this server, sub = 86", ACCENT),
+             (350, 110, 500, "POST /mcp  Authorization: Bearer …", ACCENT)]
+    for i, (y, x1, x2, lab, c) in enumerate(steps, 1):
+        o += path([(x1, y), (x2 + (-6 if x2 > x1 else 6), y)], accent=(c == ACCENT))
+        mid = (x1 + x2) / 2
+        o += tag(mid, y - 14, lab, c, 8.5)
+        o += badge(x1 + (-22 if x2 > x1 else 22), y, str(i), r=11)
+    o += node(410, 380, 180, 70, "check token", "iss · aud · exp · scope", accent=True)
+    o += note(700, 405, "customer = token subject,", size=9.5) + note(700, 428, "never a tool argument", size=9.5)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 30
+@fig("fig30-1")
+def f30_1():
+    W, H = 1000, 430
+    o = head(W, H)
+    o += group(20, 20, 300, 390, "SYSTEM PROMPT · every request")
+    o += node(40, 60, 260, 70, "Instructions", "who Spoke is, tone")
+    o += node(40, 150, 260, 230, "", accent=True)
+    o += text(170, 172, "Level 1 · catalog", 11, 600, ACCENT)
+    for i, sk in enumerate(["refund-request", "warranty-claim", "bike-fit", "damaged-delivery"]):
+        o += text(60, 210 + i * 38, "- " + sk + ": …", 9.5, 500, INK, anchor="start", family=MONO)
+    o += tag(170, 362, "~179 tokens", ACCENT, 9)
+    o += group(360, 20, 300, 390, "LOADED WHEN A TASK MATCHES")
+    o += node(380, 120, 260, 120, "", accent=True)
+    o += text(510, 142, "Level 2 · SKILL.md body", 11, 600, ACCENT)
+    o += text(510, 180, "steps · thresholds · reasons", 9.5, 400, MUTED)
+    o += tag(510, 214, "~225 tokens", ACCENT, 9)
+    o += path([(300, 190), (374, 190)], accent=True) + tag(337, 172, "load_skill", ACCENT, 8)
+    o += group(700, 20, 280, 390, "READ ONLY IF NEEDED")
+    o += node(720, 80, 240, 60, "references/", "exceptions.md")
+    o += node(720, 170, 240, 60, "assets/", "reply.md · sizes.csv")
+    o += node(720, 260, 240, 60, "scripts/", "run with agent rights", dashed=True)
+    o += path([(640, 160), (680, 160), (680, 110), (714, 110)], muted=True)
+    o += path([(640, 200), (714, 200)], muted=True)
+    o += tag(680, 236, "read_skill_file", MUTED, 8)
+    o += text(510, 300, "Level 3: one level deep,", 9.5, 400, MUTED)
+    o += text(510, 324, "never outside the folder", 9.5, 400, MUTED)
+    return o + "</svg>"
+
+
+@fig("fig30-2")
+def f30_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += node(40, 30, 260, 60, "AGENTS.md", "repo root: commands, rules", accent=True)
+    o += node(40, 140, 200, 50, "chapters/", size=12)
+    o += node(40, 230, 200, 50, "ch30-skills/", size=12)
+    o += node(360, 140, 200, 50, "book/", size=12)
+    o += node(360, 230, 260, 60, "book/AGENTS.md", "adds book rules", accent=True)
+    o += path([(140, 90), (140, 134)]) + path([(140, 190), (140, 224)])
+    o += path([(170, 90), (170, 110), (460, 110), (460, 134)])
+    o += path([(460, 190), (460, 224)])
+    o += node(690, 30, 280, 260, "")
+    o += text(830, 56, "Editing book/build_part.py", 10.5, 600, INK)
+    o += text(710, 100, "1  root AGENTS.md", 10, 500, INK, anchor="start", family=MONO)
+    o += text(710, 136, "2  book/AGENTS.md", 10, 500, ACCENT, anchor="start", family=MONO)
+    o += text(830, 190, "read in this order;", 9.5, 400, MUTED)
+    o += text(830, 214, "the nearest file wins", 9.5, 400, MUTED)
+    o += text(830, 256, "ch30-skills/ inherits the root", 9.5, 400, MUTED)
+    o += path([(620, 260), (684, 260)], muted=True, dashed=True)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 31
+@fig("fig31-1")
+def f31_1():
+    W, H = 1000, 440
+    o = head(W, H)
+    o += node(30, 180, 150, 70, "Email", "3 questions")
+    o += path([(180, 215), (224, 215)])
+    o += node(230, 170, 150, 90, "Lead", "plan · brief · merge", accent=True)
+    jobs = [("order 193?", "order_status"), ("frame warranty?", "search_help"), ("frame size?", "search_help")]
+    for i, (g, t) in enumerate(jobs):
+        y = 40 + i * 130
+        o += group(450, y, 330, 110, f"SUBAGENT {i+1} · fresh context")
+        o += node(468, y + 36, 140, 56, "brief", g, size=11)
+        o += node(624, y + 36, 140, 56, "tool", t, size=11)
+        o += path([(608, y + 64), (618, y + 64)], arrow=False)
+        o += path([(380, 215), (415, 215), (415, y + 64), (462, y + 64)], accent=True)
+        o += path([(780, y + 64), (820, y + 64), (820, 215), (840, 215)], muted=True)
+    o += tag(415, 160, "briefs", ACCENT, 9)
+    o += node(846, 180, 130, 70, "Reply", "from 3 notes")
+    o += tag(866, 120, "60-word notes", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig31-2")
+def f31_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    def pair(x0, title, a, b, unit, maxv, better):
+        o = text(x0 + 110, 24, title, 11, 600, INK)
+        base, h = 270, 190
+        for i, (lab, v) in enumerate([("one agent", a), ("lead + 3", b)]):
+            x = x0 + 30 + i * 100
+            bh = h * v / maxv
+            acc = (i == 1)
+            o += f'<rect x="{x}" y="{base-bh}" width="70" height="{bh}" fill="{ACCENT_BG if acc else GRID}" stroke="{ACCENT if acc else INK}" stroke-width="{2 if acc else 1.2}"/>'
+            o += text(x + 35, base - bh - 14, f"{v:,}{unit}", 10, 600, ACCENT if acc else INK, family=MONO)
+            o += text(x + 35, base + 18, lab, 9.5, 500, MUTED)
+        o += f'<line x1="{x0+20}" y1="{base}" x2="{x0+210}" y2="{base}" stroke="{INK}" stroke-width="1.4"/>'
+        o += text(x0 + 110, 318, better, 9.5, 600, ACCENT if "smaller" in better else (WARN if "more" in better else MUTED))
+        return o
+    o = head(W, H)
+    o += pair(30, "Largest prompt (tokens)", 547, 328, "", 600, "40% smaller")
+    o += pair(360, "Total tokens", 995, 1269, "", 1400, "28% more")
+    o += pair(690, "Seconds (0.15 s per call)", 0.62, 0.61, "", 0.8, "a tie on 3 short jobs")
+    return o + "</svg>"
+
+
+@fig("fig31-3")
+def f31_3():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += node(20, 30, 200, 60, "agent-card.json", "skills · interfaces · auth")
+    o += path([(220, 60), (264, 60)]) + tag(242, 42, "read", INK, 8.5)
+    o += node(270, 30, 170, 60, "SendMessage", "order 193, crack")
+    o += path([(440, 60), (490, 60)], accent=True)
+    o += node(496, 30, 220, 60, "INPUT_REQUIRED", "“send the serial”", accent=True)
+    o += path([(606, 90), (606, 150), (355, 150), (355, 96)], muted=True)
+    o += tag(480, 150, "same taskId, + serial", MUTED, 8.5)
+    o += path([(716, 60), (770, 60)], accent=True)
+    o += node(776, 30, 200, 60, "COMPLETED", "artifact: claim WC-193", accent=True)
+    o += text(500, 205, "other states", 9.5, 600, MUTED, spacing="1")
+    for i, st in enumerate(["SUBMITTED", "WORKING", "AUTH_REQUIRED", "FAILED", "CANCELED", "REJECTED"]):
+        o += node(30 + i * 158, 225, 146, 36, st, size=9.5, dashed=(i >= 3))
+    o += text(500, 300, "terminal states cannot take new messages: send a new task instead", 9.5, 400, MUTED)
+    return o + "</svg>"
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    only = sys.argv[1:]
+    import xml.etree.ElementTree as ET
+    for name, f in FIGS.items():
+        if not only or any(name.startswith(p) for p in only):
+            svg = f()
+            ET.fromstring(svg)                      # fail fast on unescaped < or &
+            (OUT / f"{name}.svg").write_text(svg)
+    print(len(FIGS), "figures")

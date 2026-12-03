@@ -1,0 +1,151 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">31</div>
+  </div>
+  <h1 class="ch-title">Multi-agent systems and A2A</h1>
+  <p class="ch-promise">Split a job across a lead agent and subagents when it really helps, measure what that costs, and let Spoke’s agents work with other companies’ agents over the A2A protocol.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent fundamentals (orchestrator-workers) · Ch. 29 MCP</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch31-multi-agent</code> · package <code>spoke_multi</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Would you build this as one agent or several?” A good answer names the cost before the benefit</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>31.1</b>Why this matters</div><div><b>31.7</b>A2A: agents between companies</div>
+   <div><b>31.2</b>What extra agents buy</div><div><b>31.8</b>Lab</div>
+   <div><b>31.3</b>Lead and subagents</div><div><b>31.9</b>Pitfalls and tools</div>
+   <div><b>31.4</b>The brief is the job</div><div><b>31.10</b>Interview lens</div>
+   <div><b>31.5</b>Measured: one agent or four</div><div><b>31.11</b>Checkpoint and takeaway</div>
+   <div><b>31.6</b>When not to split</div><div></div>
+  </div>
+</section>
+
+<h2><span class="sn">31.1</span>Why this matters</h2>
+<p class="lead">A customer email asks three unrelated things: where is order 193, is a cracked Switchback frame under warranty, and what size should their partner ride. One agent can answer all three, but by the third question its context holds every order field and every help article it fetched for the first two.</p>
+<p>Splitting work across agents is fashionable, and sometimes right. A lead agent can hand each question to a subagent with a clean context and only the tools it needs, and the subagents can run at the same time. You pay for it in tokens, in coordination bugs, and in answers that disagree. This chapter builds both versions on the same email and measures them, then connects Spoke to a frame maker’s agent with A2A, the protocol for agents that belong to different organizations.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run an agent loop and the orchestrator-workers pattern</li><li>Expose tools to other systems with MCP</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Write a lead agent that briefs subagents with isolated context and tools</li><li>Measure tokens, peak context and time for one agent versus a team</li><li>Recognize the tasks where splitting hurts</li><li>Publish an A2A agent card and run a task that asks for more input</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>spoke-multi team</code> shows the team’s largest prompt is smaller than one agent’s (328 against 547 tokens) and its total tokens are larger (1,269 against 995)</li>
+    <li>Each subagent gets one job and only its own tools; a call to any other tool is refused</li>
+    <li>The warranty desk’s card is served at <code>/.well-known/agent-card.json</code></li>
+    <li>An A2A claim without a serial number returns <code>TASK_STATE_INPUT_REQUIRED</code>, then completes when the serial arrives</li>
+  </ul>
+</div>
+
+<h2><span class="sn">31.2</span>What extra agents buy</h2>
+<p>A subagent buys you three things, and only three. <b>A clean context</b>: it sees its brief and its own tool results, not everything the lead has seen. <b>Parallel time</b>: independent jobs run at once. <b>Narrow permissions</b>: it holds only the tools its job needs. Everything else people say about multi-agent systems (“specialists”, “teams”, “debate”) reduces to these three, or to a prompt you could have written for one agent.</p>
+<p class="realworld"><b>In the wild:</b> Anthropic reported in 2025 that its multi-agent research system beat a single agent by 90% on its internal research eval, and that it used about 15 times as many tokens as a chat. Token spend alone explained most of the difference in results. The same year, Cognition (the makers of Devin) argued against multi-agent designs for coding, because subagents that cannot see each other’s decisions produce parts that do not fit. Both are right: breadth-first research splits well, and tightly coupled work does not.</p>
+
+<h2><span class="sn">31.3</span>Lead and subagents</h2>
+<figure><img src="figures/part4/fig31-1.png" class="w100"/><figcaption><b>Figure 31.1</b> The lead plans, briefs, and merges; it never calls shop tools itself. Each subagent runs the Chapter 27 loop in its own context, with only the tools named in its brief, and returns a short note. The lead’s final prompt holds three notes, not three sets of raw tool results.</figcaption></figure>
+{{listing:ch31-multi-agent/src/spoke_multi/team.py:team|Listing 31.1|A lead agent with isolated subagents}}
+<ol class="callnotes">
+<li>The plan is checked against the real tool list. A planner that invents a tool name gets that tool dropped, not a crash later.</li>
+<li>Each subagent gets only the tools its brief names. The order lookup worker cannot search help, and the help worker cannot see orders.</li>
+<li>The subagents run in parallel, each with a fresh message list. Nothing one worker reads reaches another.</li>
+</ol>
+<p>Running the team for the first time found a real bug. The shop’s database connection was created in one thread and used from the workers’ threads, and SQLite refused. The order worker got an error, wrote it into its note, and the lead dutifully told the customer about a database error. Shared tools must be safe to call from several agents at once; Chapter 27’s shop now opens its read-only connection for that. Expect this class of bug whenever agents run in parallel: rate limits, connection pools, and two workers writing the same record.</p>
+
+<h2><span class="sn">31.4</span>The brief is the job</h2>
+<p>A subagent knows nothing except its brief. If the brief says “research the warranty”, the worker does not know which product, how long its answer may be, or that it must not email the customer. Vague briefs are the main cause of duplicated work and of workers wandering off task.</p>
+<p>Spoke’s <code>Brief</code> has four fields, and each one exists because of a failure: <b>Goal</b> (one question, in the customer’s words), <b>Tools</b> (what it may call), <b>Return</b> (“at most 60 words, facts only, with the doc id or order number”) and <b>Limits</b> (“do not write to the customer, do not change any order”). The return format matters most. Short, cited notes are what keep the lead’s context small; a worker that returns its whole transcript undoes the point of having workers.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Write briefs as if for a contractor who cannot call you</div>
+<p>Before you blame the subagent, read the brief it got, alone. If you could not do the job from that text without asking a question, neither can the model. Put the missing answer in the brief, and log every brief next to the trace so you can read them later.</p></div>
+
+<h2><span class="sn">31.5</span>Measured: one agent or four</h2>
+<p>Here are both designs on the same three-question email, with a stand-in model that sleeps 0.15 seconds per call so time means something.</p>
+<figure><img src="figures/part4/fig31-2.png" class="w100"/><figcaption><b>Figure 31.2</b> One agent against a lead with three subagents, on the same email. The team’s largest prompt is 40% smaller; it spends 28% more tokens in total and saves no time on three short jobs, because planning and merging are two extra calls in a row.</figcaption></figure>
+<p>Read the trade honestly. The team cut the largest prompt from 547 to 328 tokens, which matters because answer quality drops as contexts fill with irrelevant material. It spent 1,269 tokens against 995: every worker repeats a system prompt and a brief, and the lead adds a planning call and a merging call. And wall time was a tie: the workers ran in parallel, but the plan and merge are sequential. With ten slow jobs instead of three quick ones, parallel time wins; with three, it does not.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Price the team before you build it</div>
+<p>Estimate tokens as: lead plan + lead merge + workers × (system prompt + brief + tool results + note). If a single agent would finish inside a comfortable context, the team usually costs more and gains little. Use cheaper models for workers that only look things up, and the strong model for the lead.</p></div>
+
+<h2><span class="sn">31.6</span>When not to split</h2>
+<p>Split when the parts are truly independent, when each part needs a lot of reading the others do not need, or when parts need different permissions. Do not split when each step depends on the last one’s decisions, as in writing one piece of code or handling one refund. Workers that make choices without seeing each other’s choices produce answers that conflict: one says the frame is covered, another quotes a policy that says it is not, and the lead has to pick without the evidence.</p>
+<div class="callout security"><div class="callout-h">Security · Narrow tools are the real benefit</div>
+<p>The strongest reason for a subagent is often permissions, not intelligence. A worker that reads untrusted web pages should hold no tool that can send data out; the agent that can send should never read untrusted text directly. Splitting lets you keep those two apart (Chapter 47 calls this the “rule of two”).</p></div>
+
+<h2><span class="sn">31.7</span>A2A: agents between companies</h2>
+<p>Spoke sells Northline frames. When a frame cracks, someone files a warranty claim with Northline. If both companies have agents, the obvious move is for Spoke’s agent to hand the claim to Northline’s agent directly. MCP does not fit: MCP exposes <i>tools</i> to a model you control, while here the other side is an agent with its own model, its own rules and its own slow, multi-step process. That is what the <b>Agent2Agent (A2A)</b> protocol is for.</p>
+<figure><img src="figures/part4/fig31-3.png" class="w100"/><figcaption><b>Figure 31.3</b> An A2A task. The caller reads the agent card, sends a message, and gets back a task. Missing information pauses the task in <code>INPUT_REQUIRED</code>; the caller answers on the same task id; the finished task carries the result as an artifact. A finished task cannot be reopened.</figcaption></figure>
+<p>A2A started at Google in 2025, moved to the Linux Foundation, and reached version 1.0 in March 2026. Its pieces are simple. An <b>agent card</b> at <code>/.well-known/agent-card.json</code> says who the agent is, which <b>skills</b> it offers, how to reach it (<code>supportedInterfaces</code>, now a list of URL, binding and version), and which auth it needs. Work happens in <b>tasks</b> with a fixed set of states. Results come back as <b>artifacts</b>. Clients send an <code>A2A-Version: 1.0</code> header, and the JSON-RPC methods are named <code>SendMessage</code>, <code>GetTask</code>, <code>CancelTask</code> and so on.</p>
+{{listing:ch31-multi-agent/src/spoke_multi/a2a.py:card|Listing 31.2|The warranty desk’s agent card}}
+<ol class="callnotes">
+<li><code>supportedInterfaces</code> replaced the old single <code>url</code> in v1.0. A client picks the first interface whose binding and version it speaks.</li>
+<li>Skill descriptions are read by other agents deciding whether to send work here. Write them like tool descriptions: what, and what input it needs.</li>
+</ol>
+{{listing:ch31-multi-agent/src/spoke_multi/a2a.py:task|Listing 31.3|A task that asks for what it needs}}
+<ol class="callnotes">
+<li>Without a serial number, the desk does not guess. The task waits in <code>INPUT_REQUIRED</code> and says what is missing; the caller continues the same task.</li>
+<li>The result is an artifact with structured data, so the calling agent can read the claim number without parsing prose.</li>
+</ol>
+<p>The lab’s server writes the protocol by hand so you can read all of it. For production, use the official <code>a2a-sdk</code>, which adds streaming, push notifications and gRPC, and protect the endpoint the same way as the MCP server in Chapter 29: the card names the security scheme, and every call carries a token.</p>
+
+<h2><span class="sn">31.8</span>Lab: a team and a partner</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline</span></div>
+<ol class="steps">
+<li><b>Compare designs.</b> <code>uv run spoke-multi team</code>. Note calls, tokens, peak context and seconds for both rows.</li>
+<li><b>Add questions.</b> Extend the email in <code>standin.py</code> to six questions. Which row wins on time now?</li>
+<li><b>Weaken a brief.</b> Remove the <code>Return</code> line from <code>Brief.text()</code> and make the stand-in return its whole tool result. Watch peak context grow.</li>
+<li><b>Talk to the desk.</b> <code>uv run spoke-multi a2a</code>, then <code>uv run spoke-multi serve</code> and fetch the card with <code>curl</code>.</li>
+<li><b>Add a skill.</b> Give the desk a <code>check-claim</code> skill that answers <code>GetTask</code>-style questions in text, and list it on the card.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch31-multi-agent</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-multi team
+               calls  tokens  peak ctx  seconds
+one agent          4     995       547     0.62
+lead + 3 subs      8    1269       328     0.61
+$ uv run spoke-multi a2a
+card: Spoke &amp; Chain warranty desk | skills: ['open-claim']
+1. TASK_STATE_INPUT_REQUIRED - Please send the serial.
+2. TASK_STATE_COMPLETED - {"claim": "WC-193", "order": 193, "serial": "SC-77120"}
+3. UnsupportedOperationError: task is already finished</pre>
+<div class="lab-pass"><b>Pass bar:</b> you can state the token and context trade from your own numbers · the six-question run shows where parallel time pays · the A2A task pauses for input and completes · tests green.</div>
+</div>
+
+<h2><span class="sn">31.9</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Workers repeat each other’s searches.</div><div class="pit-f">Briefs overlap or are vague. Give each one a distinct goal and a return format.</div></div>
+<div class="pit"><div class="pit-s">The final answer contradicts itself.</div><div class="pit-f">Coupled work was split. Keep dependent decisions in one agent, or pass the earlier decision into the next brief.</div></div>
+<div class="pit"><div class="pit-s">Costs tripled after the “team” launch.</div><div class="pit-f">Every worker repeats prompts and the lead adds calls. Measure tokens per request before and after, and use cheaper worker models.</div></div>
+<div class="pit"><div class="pit-s">Random failures only under load.</div><div class="pit-f">Shared tools are not safe for parallel use. Check connections, rate limits and writes.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Subagents</td><td>Listing 31.1, by hand</td><td>Claude Agent SDK subagents, OpenAI Agents SDK handoffs, Google ADK, LangGraph supervisor, CrewAI</td></tr>
+<tr><td>Agent-to-agent</td><td>The card and task states</td><td>A2A v1.0, <code>a2a-sdk</code>, Microsoft Agent Framework, agent registries</td></tr>
+<tr><td>Tracing teams</td><td>Log every brief and note</td><td>OpenTelemetry GenAI spans, Langfuse, Phoenix (Chapter 40)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">31.10</span>Interview lens</h2>
+<div class="qa"><div class="q">“Would you build this as one agent or several?”</div>
+<div class="a">One, unless the parts are independent and heavy, or need different permissions. Several agents buy clean contexts, parallel time and narrow tools, and cost more tokens, more calls and the risk of conflicting answers. I would measure peak context, total tokens and time on real requests for both.</div></div>
+<div class="qa"><div class="q">“What is the difference between MCP and A2A?”</div>
+<div class="a">MCP connects a model to tools and data that its host controls. A2A connects two agents that each have their own model and rules, often in different organizations, through tasks that can run long and ask for input. Many systems use both.</div></div>
+<div class="qa"><div class="q">“How do you make subagents reliable?”</div>
+<div class="a">Clear briefs with a goal, allowed tools, a return format and limits; small, cited notes back to the lead; tools safe for parallel use; and traces that show each brief and note so failures can be read.</div></div>
+
+<h2><span class="sn">31.11</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name the three things a subagent buys you.</li>
+<li>Why did the team use more tokens but have a smaller peak context?</li>
+<li>Which field of the brief keeps the lead’s context small?</li>
+<li>Give a Spoke task you would never split, and say why.</li>
+<li>What does <code>TASK_STATE_INPUT_REQUIRED</code> mean, and how does the caller continue?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Make Spoke’s lead agent route the warranty question to the A2A desk instead of a local worker: read the card, match the skill by its description, and send the claim. Handle <code>INPUT_REQUIRED</code> by asking the customer.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>If your team runs a multi-agent system, pull ten traces and add up tokens per request, then estimate the same work as one agent. If the gap is large and the quality gap is not measured, measure it before adding another agent.</p>
+<p class="next"><b>Next:</b> Chapter 32 makes agent work survive crashes and deploys, so a refund is never paid twice.</p>
+</div>
