@@ -22,6 +22,7 @@ members = [
     "spoke-memory",
     "spoke-rag",
     "spoke-rank",
+    "spoke-skills",
     "spoke-sql",
     "spoke-store",
     "spoke-tools",
@@ -3092,6 +3093,21 @@ dependencies = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
+]
+
+[[package]]
+name = "spoke-skills"
+version = "0.1.0"
+source = { editable = "chapters/ch30-skills" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-agents" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
 ]
 
 [[package]]

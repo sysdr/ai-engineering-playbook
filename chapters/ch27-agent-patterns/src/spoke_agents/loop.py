@@ -34,12 +34,13 @@ def run_agent(
     max_steps: int = 8,
     max_tokens_total: int = 40_000,
     history: list | None = None,
+    system: str = SYSTEM,
 ) -> Run:
     messages = list(history or []) + [{"role": "user", "content": task}]
     schemas = [t.schema() for t in tools.values()]
     run = Run(answer=None)
     for _ in range(max_steps):  # (1) the loop always has an end
-        reply = llm.chat(model, SYSTEM, messages, tools=schemas)
+        reply = llm.chat(model, system, messages, tools=schemas)
         run.tokens += reply.input_tokens + reply.output_tokens
         messages.append(reply.as_message())
         if not reply.tool_calls:  # (2) no tool call means a final answer
@@ -63,7 +64,7 @@ def run_agent(
 
 def show(run: Run) -> str:
     lines = [
-        f"{i}. {s.tool}({json.dumps(s.args)}) -> {s.result[:70]}"
+        f"{i}. {s.tool}({json.dumps(s.args)}) -> {' '.join(s.result.split())[:70]}"
         for i, s in enumerate(run.steps, 1)
     ]
     lines.append(f"answer ({run.stopped}): {run.answer}")
