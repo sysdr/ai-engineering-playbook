@@ -1,0 +1,177 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">17</div>
+  </div>
+  <h1 class="ch-title">Retrieval stores</h1>
+  <p class="ch-promise">Move Spoke’s vectors into a real store, filter by who is asking without starving the results, and decide with a benchmark, not a vendor chart.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 16 Embeddings and semantic search</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch17-vector-stores</code> · package <code>spoke_store</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Postgres or a vector database?” is a standard system-design question for AI roles</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>17.1</b>Why this matters</div><div><b>17.7</b>Updates and deletes</div>
+   <div><b>17.2</b>The system you will build</div><div><b>17.8</b>Compressing vectors</div>
+   <div><b>17.3</b>Three kinds of store</div><div><b>17.9</b>Lab</div>
+   <div><b>17.4</b>Filtering: the bug that hides</div><div><b>17.10</b>Pitfalls and tools</div>
+   <div><b>17.5</b>pgvector</div><div><b>17.11</b>Interview lens</div>
+   <div><b>17.6</b>Qdrant</div><div><b>17.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">17.1</span>Why this matters</h2>
+<p class="lead">Spoke’s index holds public help articles and staff-only notes. A shopper asks about large orders. The store finds the 10 closest chunks, then drops the 9 that are staff-only. The shopper gets one result, and Spoke answers from it with confidence.</p>
+<p>That bug has nothing to do with embeddings. It comes from <i>where</i> the store applies the filter. This chapter is about the decisions a store makes for you: filters, updates, deletes and memory. Those decide whether search is correct, not just whether it is fast.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Embed documents and search them exactly or approximately</li><li>Measure recall@10 on labeled questions</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Run the same index in pgvector and Qdrant</li><li>Filter inside the index so restricted users still get full results</li><li>Update and delete documents without stale vectors</li><li>Shrink vectors 4x to 32x and measure what it costs</li><li>Choose a store with a benchmark table and one paragraph</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-store filters</code> shows post-filtering returning fewer than 10 results and in-index filtering returning all 10</li>
+    <li>The pgvector and Qdrant tests pass against real instances: <code>PG_DSN=… uv run pytest chapters/ch17-vector-stores</code></li>
+    <li>You have a benchmark table of recall@10, p95 latency and memory, and a one-paragraph choice for Spoke</li>
+  </ul>
+</div>
+
+<h2><span class="sn">17.2</span>The system you will build</h2>
+<p>The index from Chapter 16 lived in a Python list. Now it moves into a store that survives restarts, takes updates while serving reads, and filters by metadata. Every vector carries a <b>payload</b>: its document id, its audience and the fingerprint of the model that made it.</p>
+<figure><img src="figures/part3/fig17-1.png" class="w100"/><figcaption><b>Figure 17.1</b> Three places to apply a filter, run on 20,000 vectors where only 2% are public. Post-filtering returns 0.3 results on average when 10 were asked for. Filtering inside the index returns all 10 and stays fast.</figcaption></figure>
+
+<h2><span class="sn">17.3</span>Three kinds of store</h2>
+<table class="dense">
+<thead><tr><th>Kind</th><th>Examples</th><th>Strong at</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>Database extension</td><td>Postgres + pgvector</td><td>One system to run; joins, transactions and backups you already have</td><td>Tuning memory for large HNSW indexes</td></tr>
+<tr><td>Vector database</td><td>Qdrant, Weaviate, Milvus, Pinecone</td><td>Filtered search, quantization, sharding at large scale</td><td>Another system to secure, back up and keep in sync</td></tr>
+<tr><td>Search engine</td><td>Elasticsearch, OpenSearch, Vespa</td><td>Keyword and vector in one query, mature ranking features</td><td>Heavier operations; more knobs</td></tr>
+</tbody></table>
+<figure><img src="figures/part3/fig17-3.png" class="w100"/><figcaption><b>Figure 17.2</b> A starting decision, not a law. Most teams under about 10 million vectors that already run Postgres never need a second database.</figcaption></figure>
+
+<h2><span class="sn">17.4</span>Filtering: the bug that hides in plain sight</h2>
+<p>There are three ways to combine “closest” with “allowed”. Listing 17.1 implements all three on an IVF index so you can watch them fail and succeed.</p>
+{{listing:ch17-vector-stores/src/spoke_store/memory.py:filters|Listing 17.1|Post-, pre- and in-index filtering}}
+<ol class="callnotes">
+<li><b>Post-filter.</b> Search the nearest clusters, keep the top k, then drop what the user cannot see. With a selective filter, almost nothing survives.</li>
+<li><b>Pre-filter.</b> Keep only allowed vectors, then scan them all. Always correct, but it gives up the index, so it slows down as the collection grows.</li>
+<li><b>In-index.</b> Walk the index as usual, but only count allowed vectors, and keep walking until k are found. Correct and fast. This is what good stores do.</li>
+</ol>
+<div class="callout security"><div class="callout-h">Security · An empty result is also a leak</div>
+<p>Post-filtering does not just return fewer results. If a shopper’s search for “fraud review” returns nothing while a search for “tire pressure” returns ten, the gap tells them something sensitive sits near that query. Filter inside the index, and write a test with a staff-only probe query, as Chapter 19 does.</p></div>
+
+<h2><span class="sn">17.5</span>pgvector: vectors next to your data</h2>
+<p>pgvector adds a <code>vector</code> column type and two index types (HNSW and IVFFlat) to Postgres. Spoke’s chunks become a normal table: id, document, audience, model fingerprint, embedding.</p>
+{{listing:ch17-vector-stores/src/spoke_store/pg_store.py:pg|Listing 17.2|Spoke’s chunk table and filtered query in pgvector}}
+<ol class="callnotes">
+<li><code>ef_search</code> sets how many candidates HNSW keeps while it walks. Higher means better recall and more time.</li>
+<li>Since pgvector 0.8.0, <b>iterative index scans</b> keep scanning the index when a <code>WHERE</code> clause removes rows, until the <code>LIMIT</code> is met (<a href="https://www.postgresql.org/about/news/pgvector-080-released-2952/">pgvector 0.8.0 release</a>). On older versions, a selective filter quietly behaves like a post-filter. The repo code checks the version and only sets this option where it exists.</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · Check your extension version, not your Postgres version</div>
+<p>Managed Postgres services and Linux packages often ship an older pgvector than the latest release. The Ubuntu 24.04 package installs 0.6.0, for example, which has no iterative scans. Run <code>SELECT extversion FROM pg_extension WHERE extname = 'vector'</code> in production before you trust a filtered query.</p></div>
+
+<h2><span class="sn">17.6</span>Qdrant: filters as a first-class feature</h2>
+<p>Qdrant stores a JSON payload with each vector and applies filters during the HNSW walk. You declare which payload fields you filter on, and it builds an index for them. For tests and notebooks, <code>QdrantClient(":memory:")</code> runs it inside your Python process with no server.</p>
+{{listing:ch17-vector-stores/src/spoke_store/qdrant_store.py:qdrant|Listing 17.3|The same index in Qdrant}}
+<ol class="callnotes">
+<li>A payload index on <code>audience</code> tells the server this field is used in filters. The in-process mode ignores it and warns; a real server uses it.</li>
+<li>The filter travels with the query, so the engine applies it while searching, not afterwards.</li>
+</ol>
+
+<h2><span class="sn">17.7</span>Updates, deletes and backups</h2>
+<p>Most vector indexes do not really delete. They mark a vector as deleted (a <b>tombstone</b>) and skip it during search, then rebuild in the background. Listing 17.1’s store does the same, with a <code>compact()</code> step.</p>
+<ul>
+<li><b>An update is a delete plus an insert.</b> Give chunks stable ids (Chapter 18) so an edited article replaces its own chunks instead of adding new ones next to stale ones.</li>
+<li><b>Deletes must be verifiable.</b> When a customer exercises their right to deletion, you must show the vectors are gone. Search for the deleted id after compaction in a test.</li>
+<li><b>Back up the source, not just the index.</b> Vectors can be rebuilt from chunks and a pinned model. Chunks and their metadata cannot be rebuilt from vectors.</li>
+</ul>
+
+<h2><span class="sn">17.8</span>Compressing vectors</h2>
+<p>A float32 vector of 384 numbers takes 1.5 KB. At 50 million chunks that is 77 GB before any index overhead. Three tricks shrink it:</p>
+<table class="dense">
+<thead><tr><th>Trick</th><th>Smaller by</th><th>How</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>int8 scalar quantization</td><td>4x</td><td>Map each number to a whole number from −127 to 127</td><td>Small recall loss</td></tr>
+<tr><td>Binary quantization</td><td>32x</td><td>Keep only the sign of each number</td><td>Large loss unless you rescore a shortlist</td></tr>
+<tr><td>Matryoshka truncation</td><td>2x to 8x</td><td>Keep the first 256 of 1,024 numbers</td><td>Only for models trained for it</td></tr>
+</tbody></table>
+{{listing:ch17-vector-stores/src/spoke_store/compress.py:quant|Listing 17.4|int8, binary and rescoring}}
+<ol class="callnotes">
+<li>Comparing bit patterns (Hamming distance) is extremely cheap, so binary codes scan fast.</li>
+<li>Keep several times more candidates than you need, because the coarse scores are noisy.</li>
+<li>Re-score the shortlist with the full vectors. This step recovers most of the lost quality on models that tolerate binary codes.</li>
+</ol>
+<figure><img src="figures/part3/fig17-2.png" class="w100"/><figcaption><b>Figure 17.3</b> Recall of the true top 10 against memory, from <code>spoke-store bench</code> on 50,000 synthetic 384-dimension vectors. int8 keeps 0.96 of the top 10 at a quarter of the memory. Binary codes lose badly on these vectors even with 10x rescoring; real model embeddings usually fare better, which is exactly why you benchmark your own.</figcaption></figure>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Read latency numbers in context</div>
+<p>In the lab, the int8 and binary rows run <i>slower</i> than float32. That is NumPy, which has no fast path for small integers or bit counting. Real engines use CPU vector instructions for both, and there they are faster. The lesson is not “int8 is slow”. It is that a latency benchmark only tells you about the engine it ran on.</p></div>
+
+<h2><span class="sn">17.9</span>Lab: the same index, two stores, one decision</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · Docker for Postgres and Qdrant</span></div>
+<ol class="steps">
+<li><b>Install extras.</b> <code>uv sync --all-packages --extra qdrant --extra pg</code></li>
+<li><b>Start the stores.</b> <code>docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=pw pgvector/pgvector:pg16</code> and <code>docker run -d -p 6333:6333 qdrant/qdrant</code></li>
+<li><b>Prove filtering.</b> <code>uv run spoke-store filters</code>. Write down the result count for each mode.</li>
+<li><b>Run the store tests.</b> <code>PG_DSN="host=localhost user=postgres password=pw" uv run pytest chapters/ch17-vector-stores</code>. All tests, including pgvector and Qdrant, should pass.</li>
+<li><b>Benchmark.</b> <code>uv run spoke-store bench</code>, then again with <code>-n 200000</code>. Note where exact search stops being fast enough for a 100 ms budget.</li>
+<li><b>Decide.</b> Write one paragraph: which store Spoke should use at 100,000 chunks and at 20 million, and why.</li>
+</ol>
+<p class="lab-sub">Recall and memory are deterministic; latency is from one laptop and yours will differ:</p>
+<pre class="out">setup                    recall@10   p95 ms  memory MB
+exact float32                1.000     3.46       76.8
+IVF nprobe=1                 0.603     0.33       76.8
+IVF nprobe=4                 0.980     0.71       76.8
+IVF nprobe=16                1.000     1.87       76.8
+exact int8                   0.957    19.95       19.2
+binary + rescore x10         0.556    11.81        2.4
+
+mode   results (want 10)   p95 ms
+post                 0.3     0.16
+pre                 10.0     2.11
+in                  10.0     0.30</pre>
+<div class="lab-pass"><b>Pass bar:</b> filter demo shows the post-filter starving · pgvector and Qdrant tests green · benchmark table plus a one-paragraph choice committed to <code>NOTES.md</code>.</div>
+</div>
+
+<h2><span class="sn">17.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Users with narrow permissions get few or no results.</div><div class="pit-f">The filter runs after the search. Check the store’s filtering mode and, for pgvector, its version.</div></div>
+<div class="pit"><div class="pit-s">Deleted articles still appear in answers.</div><div class="pit-f">The source was deleted but its chunks were not. Track chunk ids per document and delete by document (Chapter 18).</div></div>
+<div class="pit"><div class="pit-s">Recall drops slowly as the index grows.</div><div class="pit-f">IVF clusters were trained on early data, or HNSW settings were tuned at a smaller size. Re-measure ANN recall monthly.</div></div>
+<div class="pit"><div class="pit-s">Memory alerts after adding a new model.</div><div class="pit-f">Dimensions doubled. Check the arithmetic: chunks × dimensions × bytes, plus index overhead.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Vectors in your database</td><td>Postgres + pgvector</td><td>pgvectorscale, AlloyDB, Aurora, SQLite with sqlite-vec</td></tr>
+<tr><td>Dedicated vector store</td><td>Qdrant</td><td>Weaviate, Milvus, Pinecone, Turbopuffer, LanceDB</td></tr>
+<tr><td>Search engine with vectors</td><td>OpenSearch or Elasticsearch</td><td>Vespa</td></tr>
+<tr><td>Benchmarks</td><td>Your own <code>bench</code> run</td><td>ANN-Benchmarks, VectorDBBench</td></tr>
+</tbody></table>
+
+<h2><span class="sn">17.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“Postgres or a dedicated vector database for 10 million documents?”</div>
+<div class="a">Count chunks, not documents, and do the memory math. If the team already runs Postgres and filters are simple, pgvector with HNSW is usually enough and keeps one source of truth. Choose a dedicated store for heavy filtering at scale, quantization, or multi-tenant sharding, and prove it with a benchmark on your own vectors and filters.</div></div>
+<div class="qa"><div class="q">“How do you delete a document from a vector index?”</div>
+<div class="a">Keep a document-to-chunk mapping with stable ids, delete all its chunks, and let the store compact its tombstones. Verify with a search for the deleted ids, and make sure caches and backups follow the same retention rule.</div></div>
+<div class="qa"><div class="q">“Why might a filtered vector search return fewer results than asked for?”</div>
+<div class="a">The filter was applied after the top k were chosen. Use in-index filtering, or in pgvector 0.8 and later, iterative index scans.</div></div>
+
+<h2><span class="sn">17.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Only 1% of vectors are visible to a user. What does post-filtering return for k = 10, on average?</li>
+<li>Why is “filter then scan everything” correct but a poor default at scale?</li>
+<li>What does int8 quantization trade, and when would you not use binary codes?</li>
+<li>Why back up chunks and metadata rather than only vectors?</li>
+<li>Your pgvector filtered query is fast and returns 3 rows with <code>LIMIT 10</code>. What do you check first?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Load the help center into pgvector with 5% of chunks marked staff-only, and show that a shopper query returns 10 public results with iterative scans on and fewer with them off.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Write one test: a user who can see only a small slice of your documents asks a question near the restricted ones, and the test asserts they get a full page of results and no restricted ids. It catches the most common vector-store bug before a customer does.</p>
+<p class="next"><b>Next:</b> Chapter 18 keeps the store in sync with a changing help center, cheaply, with stable chunk ids and permissions that travel with the data.</p>
+</div>

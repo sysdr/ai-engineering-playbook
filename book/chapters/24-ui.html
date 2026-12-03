@@ -1,0 +1,158 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">24</div>
+  </div>
+  <h1 class="ch-title">Interfaces for AI apps</h1>
+  <p class="ch-promise">Put Spoke in front of customers: answers that start appearing fast, sources people can check, a Stop button that saves money, and feedback that leads straight back to what went wrong.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 19 RAG · Ch. 12 Model APIs in real code</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch24-ui</code> · package <code>spoke_web</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Walk me through what happens between the user pressing Enter and the first word appearing” is asked for every full-stack AI role</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>24.1</b>Why this matters</div><div><b>24.7</b>Feedback that leads somewhere</div>
+   <div><b>24.2</b>The system you will build</div><div><b>24.8</b>Accessibility</div>
+   <div><b>24.3</b>Streaming with server-sent events</div><div><b>24.9</b>Lab</div>
+   <div><b>24.4</b>Sources people can check</div><div><b>24.10</b>Pitfalls and tools</div>
+   <div><b>24.5</b>Every state, designed</div><div><b>24.11</b>Interview lens</div>
+   <div><b>24.6</b>Stop, retry, edit</div><div><b>24.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">24.1</span>Why this matters</h2>
+<p class="lead">Two versions of Spoke give exactly the same answer in exactly 4 seconds. In one, the screen is blank for 4 seconds and then the answer appears. In the other, sources appear at 0.3 seconds and words start at 0.8. In user testing, people consistently rate the second as faster and more trustworthy.</p>
+<p>The interface decides how the model’s quality is perceived and whether you ever learn about its mistakes. A good AI interface shows progress early, shows where answers come from, lets people stop or redo things, and turns every “that’s wrong” into a labeled example. None of this needs a framework. You will build it with one API file and one HTML page.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Stream tokens from a model API</li><li>Return a grounded answer with citations and a trace</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Stream answers to a browser with server-sent events</li><li>Show sources before the answer, with deep links</li><li>Stop generation and stop paying for it</li><li>Link every thumbs-down to the trace that caused it</li><li>Make streaming text work with screen readers</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Events always arrive in the order meta, sources, tokens, done (<code>test_stream_order_and_first_token_time</code>)</li>
+    <li>Time to first token is recorded on every trace, and you know your p50</li>
+    <li>Every citation link opens the right section of the right help article</li>
+    <li>A vote for an unknown trace is refused, and a vote with a correction can be joined to its question</li>
+    <li>The page passes the basic checks for labels, focus and live regions</li>
+  </ul>
+</div>
+
+<h2><span class="sn">24.2</span>The system you will build</h2>
+<figure><img src="figures/part3/fig24-1.png" class="w100"/><figcaption><b>Figure 24.1</b> One request, end to end. The trace id goes first so feedback can refer to it, sources go before the answer, tokens stream as they arrive, and the trace is saved even when the user presses Stop.</figcaption></figure>
+<p>The API is about 150 lines of FastAPI in <code>app.py</code>. The page is plain HTML and JavaScript in <code>static/index.html</code>, about 110 lines, with no build step. Everything in this chapter carries straight over to React, Next.js or a mobile app.</p>
+
+<h2><span class="sn">24.3</span>Streaming with server-sent events</h2>
+<p><b>Server-sent events</b> (SSE) are the simplest way to stream text from a server: one HTTP response that stays open, with small labeled messages separated by blank lines. They pass through most proxies, need no special server, and are what most model APIs use themselves.</p>
+{{listing:ch24-ui/src/spoke_web/app.py:stream|Listing 24.1|The streaming endpoint}}
+<ol class="callnotes">
+<li>The trace id is the first event. If the connection drops halfway, the page still knows which trace to attach feedback to.</li>
+<li>Sources are sent before the model starts. Retrieval is fast, so the user sees where the answer will come from within a few hundred milliseconds.</li>
+<li>When the browser disconnects, the loop stops reading the model’s stream, which ends the model call. Without this check you keep paying for answers nobody reads.</li>
+<li>Two headers stop proxies such as nginx from buffering the stream into one late chunk. Missing them is the most common reason streaming works locally and not in production.</li>
+</ol>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Time to first token is the number users feel</div>
+<p>Users judge speed by when something useful appears, not when it finishes. Track time to first token (TTFT) and total time separately on every trace. Chapter 42 shows how to cut TTFT: a smaller model for the first step, shorter prompts, and prompt caching.</p></div>
+
+<h2><span class="sn">24.4</span>Sources people can check</h2>
+<figure><img src="figures/part3/fig24-2.png" class="w100"/><figcaption><b>Figure 24.2</b> Spoke’s answer card, captured from <code>spoke-web --demo</code>. Each source chip links to the exact section of the help article. Chips the answer did not cite are dimmed when the answer finishes.</figcaption></figure>
+<p>A citation that opens the top of a 2,000-word article is barely better than none. Every source carries a URL with an anchor for its heading (<code>/help/returns-policy#return-shipping</code>), and the help page gives each heading a matching id. One click lands the reader on the paragraph the answer used.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Dim what was not used</div>
+<p>Retrieval returns five chunks, but the answer often cites one or two. Showing all five as equal tells the user that all five support the answer, which is false. Dimming uncited sources after the answer finishes is three lines of JavaScript and makes the citations honest.</p></div>
+
+<h2><span class="sn">24.5</span>Every state, designed</h2>
+<p>An AI interface has more states than a normal form. Design each one on purpose, or users will meet the default, which is usually a blank screen.</p>
+<table class="dense">
+<thead><tr><th>State</th><th>What Spoke shows</th></tr></thead>
+<tbody>
+<tr><td>Empty</td><td>What Spoke can answer, and that answers come from the help center</td></tr>
+<tr><td>Searching</td><td>“Searching the help center…” until sources arrive</td></tr>
+<tr><td>Streaming</td><td>Sources, growing answer, a Stop button</td></tr>
+<tr><td>Abstained</td><td>“I couldn’t find this in the help center”, and how to reach a person</td></tr>
+<tr><td>Error</td><td>A plain message, the question kept, and Retry</td></tr>
+<tr><td>Stopped</td><td>The partial answer, marked as stopped, with Retry and Edit</td></tr>
+</tbody></table>
+<p>The abstain state matters most. Chapter 19 taught Spoke to say <code>NO_ANSWER</code> when the sources do not cover a question. The interface turns that into a helpful handoff instead of a dead end.</p>
+
+<h2><span class="sn">24.6</span>Stop, retry, edit</h2>
+<ul>
+<li><b>Stop</b> aborts the fetch in the browser. The server notices the disconnect and stops the model call (Listing 24.1, note 3), and the trace is saved with <code>stopped = 1</code>. A high stop rate on a question type is a strong signal the answers are too long or off track.</li>
+<li><b>Retry</b> asks the same question again. With temperature 0 and the same sources, the answer is usually the same, so retry mostly helps after errors.</li>
+<li><b>Edit</b> puts the question back in the box. Most “wrong answers” are fixed by rewording, and seeing which edits people make shows you what your query understanding misses (Chapter 21).</li>
+</ul>
+
+<h2><span class="sn">24.7</span>Feedback that leads somewhere</h2>
+<p>A thumbs-down with no context is almost useless. The same thumbs-down joined to the question, the sources and the answer is a labeled failure you can replay. Spoke’s feedback endpoint refuses any vote whose trace id it does not know, and a thumbs-down opens a box asking “What should the answer have said?”</p>
+<p>That correction is the most valuable field in the system. Each one becomes a candidate eval case: question, expected answer, and the sources that were retrieved. Chapter 38 turns these into error analysis, and Chapter 39 into a release gate.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Expect 1 vote in 100 answers</div>
+<p>Most users never vote, and those who do skew negative. Do not read the thumbs-up rate as a quality score. Read the thumbs-downs one by one, and track implicit signals too: copying the answer, clicking a source, asking a follow-up, or opening a support ticket within an hour.</p></div>
+
+<h2><span class="sn">24.8</span>Accessibility</h2>
+<p>Streaming text is hard for screen readers: announcing every token makes the answer unlistenable. The answer region uses <code>aria-live="polite"</code>, so the reader speaks new text when the user pauses, and <code>aria-busy</code> while streaming. Every button has a label, focus is visible, the question has a real <code>&lt;label&gt;</code>, and status messages use <code>role="status"</code>. The test <code>test_page_basics_for_accessibility_and_states</code> checks these on every build.</p>
+<div class="callout security"><div class="callout-h">Security · Model output is untrusted HTML</div>
+<p>The page adds tokens with <code>append</code> and <code>textContent</code>, never <code>innerHTML</code>. If you render Markdown from the model, sanitize it first: a model that was shown a malicious page can be made to output a script tag or an image link that leaks data.</p></div>
+
+<h2><span class="sn">24.9</span>Lab: a streaming web UI with sources, stop and feedback</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline with <code>--demo</code></span></div>
+<ol class="steps">
+<li><b>Run it.</b> <code>uv run spoke-web --demo</code>, open <code>http://127.0.0.1:8024</code> and ask three questions. The demo model quotes the first sentence of source 1 so you can test the interface without a key.</li>
+<li><b>Watch the wire.</b> In another terminal: <code>curl -N -X POST localhost:8024/api/ask -H 'content-type: application/json' -d '{"question":"can I fly with my e-bike battery"}'</code>. Note the event order.</li>
+<li><b>Find a weak answer.</b> Ask “how long do I have to return a bike”. Look at source 1. Is it the right article? Vote it down with a correction.</li>
+<li><b>Join feedback to traces.</b> Open <code>spoke-web.sqlite</code> and join <code>feedback</code> to <code>traces</code> on <code>trace_id</code>. You now have your first labeled failure.</li>
+<li><b>Test Stop.</b> With a real key, ask a long question and press Stop. Confirm <code>stopped = 1</code> in the trace.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch24-ui</code>.</li>
+</ol>
+<pre class="out">$ curl -N -X POST localhost:8024/api/ask ...
+event: meta     data: {"trace_id": "1ca224307dec4bab"}
+event: sources  data: [{"n": 1, "doc_id": "ebike-battery-shipping", ...}, ...]
+event: token    data: "E-bike"
+event: token    data: " batteries"
+...
+event: done     data: {"ttft_ms": 3.4, "total_ms": 4.0}</pre>
+<p class="lab-sub">Step 3 is a real miss: for “how long do I have to return a bike”, the offline retriever ranks the gift-cards article first because it mentions returns. That is the kind of failure the feedback loop exists to catch.</p>
+<div class="lab-pass"><b>Pass bar:</b> event order test green · sources open the right section · one correction joined to its trace · Stop recorded on the trace when using a real model.</div>
+</div>
+
+<h2><span class="sn">24.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Streaming works locally and arrives all at once in production.</div><div class="pit-f">A proxy buffers the response. Send <code>Cache-Control: no-cache</code> and <code>X-Accel-Buffering: no</code>, and turn off compression for the stream.</div></div>
+<div class="pit"><div class="pit-s">Stop hides the answer but the bill does not change.</div><div class="pit-f">The server never checks for a disconnect. Break out of the model stream when the client goes away.</div></div>
+<div class="pit"><div class="pit-s">Feedback piles up and nobody can use it.</div><div class="pit-f">Votes are not linked to traces. Send the trace id first and refuse votes without one.</div></div>
+<div class="pit"><div class="pit-s">Screen reader users hear a word every 50 ms.</div><div class="pit-f">Assertive live region, or one live region per token. Use one polite region for the answer.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Streaming API</td><td>FastAPI with SSE (Listing 24.1)</td><td>sse-starlette, WebSockets, Hono, Express</td></tr>
+<tr><td>Chat front end</td><td>Plain HTML and <code>fetch</code></td><td>Vercel AI SDK, assistant-ui, CopilotKit, Next.js</td></tr>
+<tr><td>Quick internal tools</td><td>The demo page</td><td>Streamlit, Gradio, Chainlit</td></tr>
+<tr><td>Accessibility checks</td><td>The page test</td><td>axe-core, Lighthouse, Playwright</td></tr>
+</tbody></table>
+
+<h2><span class="sn">24.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“Walk me through what happens between Enter and the first word appearing.”</div>
+<div class="a">The browser posts the question. The API creates a trace id and sends it, runs retrieval with the user’s permissions and sends the sources, then opens a streaming model call and forwards each token as an SSE event. First-token time is retrieval plus prompt processing plus network; I log it per request and watch p50 and p95.</div></div>
+<div class="qa"><div class="q">“How would you collect useful feedback on an AI feature?”</div>
+<div class="a">Tie every vote to a trace, ask for a correction on thumbs-down, and log implicit signals such as copies, source clicks, follow-ups and escalations. Then review negatives individually and turn them into eval cases.</div></div>
+<div class="qa"><div class="q">“SSE or WebSockets?”</div>
+<div class="a">SSE for one-way streaming of answers: simpler, works over plain HTTP and through most proxies. WebSockets when both sides send continuously, such as voice or collaborative editing.</div></div>
+
+<h2><span class="sn">24.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why is the trace id the first event, not the last?</li>
+<li>Name two reasons to send sources before the answer.</li>
+<li>What must the server do so that Stop saves money?</li>
+<li>Why is the thumbs-up rate a poor quality metric?</li>
+<li>How does <code>aria-live="polite"</code> change what a screen reader user hears?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add a “Show the passage” toggle under each source chip that reveals the chunk text the model saw, and log how often users open it on answers they later vote down.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Check whether your AI feature’s feedback button stores a trace id. If it does not, add it before anything else: every vote collected without one is a bug report with no reproduction steps.</p>
+<p class="next"><b>Next:</b> Chapter 25 takes Spoke off the screen and onto the phone line, where the budget is 800 milliseconds and people interrupt.</p>
+</div>

@@ -33,9 +33,19 @@ def _messages(system: str, user: str | None, messages: list | None) -> list[dict
     return msgs
 
 
+def _litellm():
+    try:
+        import litellm  # lazy: offline tests need no provider SDKs
+    except ImportError:
+        raise SystemExit("This step calls a real model. Run `uv sync --all-packages "
+                         "--extra llm` and set ANTHROPIC_API_KEY (or another "
+                         "provider's key) first.") from None
+    return litellm
+
+
 class LiteLLMBackend:
     def complete(self, model, msgs, max_tokens, temperature) -> Reply:
-        import litellm  # lazy: offline tests need no provider SDKs
+        litellm = _litellm()
         resp = litellm.completion(model=ALIASES.get(model, model), messages=msgs,
                                   max_tokens=max_tokens, temperature=temperature)
         u = resp.usage
@@ -43,7 +53,7 @@ class LiteLLMBackend:
                      u.completion_tokens, litellm.completion_cost(resp) or 0.0)
 
     def stream(self, model, msgs, max_tokens, temperature) -> Iterator[str]:
-        import litellm
+        litellm = _litellm()
         for part in litellm.completion(model=ALIASES.get(model, model), messages=msgs,
                                        max_tokens=max_tokens, temperature=temperature, stream=True):
             delta = part.choices[0].delta.content

@@ -3,6 +3,7 @@
 The providers here are simulators with realistic delays, so the timing logic can be
 tested offline. Swap in real streaming clients with the same three async methods.
 """
+
 from __future__ import annotations
 import asyncio
 import re
@@ -21,11 +22,12 @@ class State(Enum):
 @dataclass
 class Sim:
     """Delays in seconds. Defaults are budget targets, not measurements of any vendor."""
-    endpoint_silence: float = 0.30     # silence before we decide the user finished
-    stt_final: float = 0.10            # final transcript after the endpoint
-    llm_ttft: float = 0.35             # model's first token
-    llm_token: float = 0.02            # per token after that
-    tts_first_audio: float = 0.12      # first audio chunk after the first sentence arrives
+
+    endpoint_silence: float = 0.30  # silence before we decide the user finished
+    stt_final: float = 0.10  # final transcript after the endpoint
+    llm_ttft: float = 0.35  # model's first token
+    llm_token: float = 0.02  # per token after that
+    tts_first_audio: float = 0.12  # first audio after a sentence arrives
 
     async def transcribe(self, utterance: str) -> str:
         await asyncio.sleep(self.endpoint_silence + self.stt_final)
@@ -33,13 +35,14 @@ class Sim:
 
     async def generate(self, text: str):
         await asyncio.sleep(self.llm_ttft)
-        for w in f"Sure. {text} is covered in our help center. Here is what to do next.".split():
+        reply = f"Sure. {text} is covered in our help center. Here is what to do."
+        for w in reply.split():
             yield w + " "
             await asyncio.sleep(self.llm_token)
 
     async def speak(self, sentence: str):
         await asyncio.sleep(self.tts_first_audio)
-        yield b"\x00" * 320            # 10 ms of 16 kHz audio, as a stand-in
+        yield b"\x00" * 320  # 10 ms of 16 kHz audio, as a stand-in
         await asyncio.sleep(0.002 * len(sentence.split()))  # rest of the clip
 
 
@@ -51,7 +54,8 @@ class Turn:
 
 class VoiceBot:
     def __init__(self, sim: Sim):
-        self.sim, self.state, self.history = sim, State.LISTENING, [State.LISTENING]
+        self.sim, self.state = sim, State.LISTENING
+        self.history = [State.LISTENING]
         self._task: asyncio.Task | None = None
 
     def _set(self, s: State):
@@ -68,8 +72,8 @@ class VoiceBot:
         async for tok in self.sim.generate(text):
             turn.marks.setdefault("first_token", time.perf_counter())
             buf += tok
-            *done, buf = re.split(r"(?<=[.!?])\s+", buf)        # (1) speak whole sentences
-            for sentence in done:                               #     as soon as each one ends
+            *done, buf = re.split(r"(?<=[.!?])\s+", buf)  # (1) by sentence
+            for sentence in done:  # speak each one as soon as it ends
                 async for chunk in self.sim.speak(sentence):
                     if "first_audio" not in turn.marks:
                         turn.marks["first_audio"] = time.perf_counter()
@@ -82,7 +86,8 @@ class VoiceBot:
         return turn
 
     def start(self, utterance: str) -> asyncio.Task:
-        self._task = asyncio.create_task(self.respond(utterance, time.perf_counter()))
+        t_end = time.perf_counter()
+        self._task = asyncio.create_task(self.respond(utterance, t_end))
         return self._task
 
     async def barge_in(self) -> float:
@@ -90,19 +95,22 @@ class VoiceBot:
         t0 = time.perf_counter()
         self._set(State.INTERRUPTED)
         if self._task and not self._task.done():
-            self._task.cancel()                                 # (2) one task owns LLM + TTS
+            self._task.cancel()  # (2) one task owns LLM + TTS
             try:
                 await self._task
             except asyncio.CancelledError:
                 pass
-        self._set(State.LISTENING)                              # (3) back to listening, mid-word
+        self._set(State.LISTENING)  # (3) listening again, mid-word
         return time.perf_counter() - t0
+
     # --8<-- [end:turn]
 
 
 def latency_ms(turn: Turn) -> dict:
     m = turn.marks
-    return {"stt": (m["transcript"] - m["end_of_speech"]) * 1000,
-            "llm": (m["first_token"] - m["transcript"]) * 1000,
-            "tts": (m["first_audio"] - m["first_token"]) * 1000,
-            "total": (m["first_audio"] - m["end_of_speech"]) * 1000}
+    return {
+        "stt": (m["transcript"] - m["end_of_speech"]) * 1000,
+        "llm": (m["first_token"] - m["transcript"]) * 1000,
+        "tts": (m["first_audio"] - m["first_token"]) * 1000,
+        "total": (m["first_audio"] - m["end_of_speech"]) * 1000,
+    }

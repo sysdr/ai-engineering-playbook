@@ -6,3 +6,6 @@ __pycache__/
 book/build/
 book/figures/*.png
 book/sample.html
+*.sqlite
+book/part*.html
+book/*.pdf

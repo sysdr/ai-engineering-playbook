@@ -1,0 +1,166 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS · CAPSTONE</div>
+    <div class="co-num">26</div>
+  </div>
+  <h1 class="ch-title">Prototyping fast, and when to stop</h1>
+  <p class="ch-promise">Test an AI idea in two days, decide with evidence whether to build it, iterate or stop, and finish Level 2 with one command that proves every part of Spoke works.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>6 hours, including the capstone</td></tr>
+    <tr><td>Before this</td><td>Chapters 16 to 25</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch26-prototyping</code> · package <code>spoke_capstone</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Tell me about an AI project you stopped” is a senior question. A good answer names the evidence and the date</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>26.1</b>Why this matters</div><div><b>26.7</b>Porting a prototype</div>
+   <div><b>26.2</b>The prototype loop</div><div><b>26.8</b>The Part III system</div>
+   <div><b>26.3</b>Twenty real examples</div><div><b>26.9</b>Capstone</div>
+   <div><b>26.4</b>Pick the fastest tool</div><div><b>26.10</b>Pitfalls and tools</div>
+   <div><b>26.5</b>The ceiling test</div><div><b>26.11</b>Interview lens</div>
+   <div><b>26.6</b>Build, iterate or stop</div><div><b>26.12</b>Level 2 checkpoint</div>
+  </div>
+</section>
+
+<h2><span class="sn">26.1</span>Why this matters</h2>
+<p class="lead">Spoke &amp; Chain’s service team wants an assistant that reads a mechanic’s notes and writes the repair invoice. One engineer could spend a quarter building it properly. Or they could spend two days finding out whether a model can do it at all.</p>
+<p>Most AI ideas fail for reasons you can see in the first 20 examples: the data is not there, the task needs judgment nobody wrote down, or the model gets it right 60% of the time and 60% is useless. A fast, honest prototype finds that out for the price of two days. A slow build finds it out for the price of a quarter. This chapter is about the two days, and about the discipline to stop.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Build retrieval, tools, memory, a web UI and a voice turn</li><li>Measure each with its own pass bar</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Collect a small, real test set before building anything</li><li>Prototype in whatever tool is fastest</li><li>Separate “needs work” from “wrong idea” with a ceiling test</li><li>Turn results into a build, iterate or stop decision</li><li>Show a report card for the whole Part III system</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>You have prototyped one new Spoke feature against 20 real examples and written down a decision with reasons</li>
+    <li><code>decide()</code> returns the verdict you would defend to your manager, for your own numbers</li>
+    <li><code>spoke-capstone report</code> shows PASS on every row, offline, and on every row including answers with a model key</li>
+    <li>You can draw the Part III system from memory and name the chapter behind each box</li>
+  </ul>
+</div>
+
+<h2><span class="sn">26.2</span>The prototype loop</h2>
+<figure><img src="figures/part3/fig26-1.png" class="w100"/><figcaption><b>Figure 26.1</b> The prototype loop. Collect real examples first, prototype in the fastest tool, measure against fixed bars, run a ceiling test, then decide. “Iterate” sends you back with a to-do list; “stop” is a valid and valuable result.</figcaption></figure>
+<p>The order matters. Teams that build first and collect examples later end up testing on the examples their prototype already handles. Write the bars down before the first run, too: a pass rate, a cost per task, a p95 latency, and zero severe failures. Bars written after seeing results always move to fit them.</p>
+
+<h2><span class="sn">26.3</span>Twenty real examples</h2>
+<p>For the invoice idea, that means 20 real mechanic notes, each with the invoice a person actually wrote. Not notes you made up, and not the five easiest. Pull them from last month’s records, including the messy ones.</p>
+<ul>
+<li><b>Why 20?</b> Enough to see patterns in failures, few enough to read every output yourself in an hour. Chapter 39 grows this into a full eval set.</li>
+<li><b>Label “acceptable”, not “perfect”.</b> Ask the person who would use it: would you send this invoice after a quick check? That is the pass rate that matters.</li>
+<li><b>Mark severe failures separately.</b> A wrong price on an invoice is not the same as a typo. One severe failure can outweigh ten passes.</li>
+</ul>
+
+<h2><span class="sn">26.4</span>Pick the fastest tool</h2>
+<p>A prototype’s job is to answer a question, not to become the product. Use whatever answers it fastest.</p>
+<table class="dense">
+<thead><tr><th>Question</th><th>Fastest tool</th></tr></thead>
+<tbody>
+<tr><td>Can a model do this task at all?</td><td>A chat window and 20 examples, by hand</td></tr>
+<tr><td>Does it work on all 20, repeatably?</td><td>A notebook or a 50-line script with the model API</td></tr>
+<tr><td>Will people use it?</td><td>An app builder or AI coding tool that produces a clickable app in an hour</td></tr>
+<tr><td>Does it fit our data and systems?</td><td>A thin script against a copy of the real data</td></tr>
+</tbody></table>
+<div class="callout insight"><div class="callout-h">Insider insight · Prototype the hardest 20%, not the demo</div>
+<p>Demos are built on the cases that work. Put the cases you are least sure about first: the handwritten note, the two-bike repair, the warranty job with no charge. If those work, the easy ones will. If they do not, you just saved a quarter.</p></div>
+
+<h2><span class="sn">26.5</span>The ceiling test</h2>
+<p>Your prototype passes 60%. Is the idea bad, or is your retrieval bad? You can tell with one more run. Give the same model a <b>perfect context</b>, the exact passages or data a person would use, chosen by hand, and measure again. That pass rate is the <b>ceiling</b>: the best this design could do if every other part were perfect.</p>
+<ul>
+<li><b>Ceiling high, prototype low:</b> the idea works; your retrieval, tools or prompt need work. Iterate.</li>
+<li><b>Ceiling low:</b> even perfect context does not help. The task needs information that does not exist, or judgment the model does not have. Stop, or change the idea.</li>
+</ul>
+<p class="realworld"><b>In the wild:</b> this is the same reasoning as an “oracle” experiment in research papers, where retrieval is replaced by gold passages to measure the upper bound of the rest of the system. It takes an hour and settles arguments that otherwise run for weeks.</p>
+
+<h2><span class="sn">26.6</span>Build, iterate or stop</h2>
+{{listing:ch26-prototyping/src/spoke_capstone/decide.py:decide|Listing 26.1|A decision you can defend}}
+<ol class="callnotes">
+<li>Severe failures are checked first and always reported. A cheap, fast, mostly right assistant that sometimes invents a refund policy is not “nearly ready”.</li>
+<li>If the ceiling is below the bar, nothing you build around this model will reach it. The function returns “stop” and says why.</li>
+<li>Otherwise every missed bar becomes a named reason. “Iterate” without reasons is how projects drift for months.</li>
+</ol>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Price it at real volume</div>
+<p>A prototype that costs $0.08 per invoice feels free in testing. At 300 repairs a day it is about $8,800 a year, which may be more than the time it saves. Put the cost bar in the same units as the value: per task, at the volume you expect.</p></div>
+<p>Write the decision down with the date, the numbers and the reasons, and share it. A stopped project with a clear record is a result: the next person with the same idea can read why it was stopped and what would have to change.</p>
+
+<h2><span class="sn">26.7</span>Porting a prototype</h2>
+<p>When the verdict is “build”, the prototype is evidence, not a codebase. Port it into the structure you built in Part III:</p>
+<ul>
+<li>The 20 examples become the first eval set, run in CI.</li>
+<li>The prompt moves into version control, next to its tests.</li>
+<li>Data access goes through the same guards: permission filters for retrieval, read-only roles for SQL.</li>
+<li>Every request gets a trace, and the UI links feedback to it.</li>
+</ul>
+<p>App builders are excellent for answering “will people use it?” and rarely the right home for production: they hide the traces, evals and permission checks you now know you need.</p>
+
+<h2><span class="sn">26.8</span>The Part III system</h2>
+<figure><img src="figures/part3/fig26-2.png" class="w100"/><figcaption><b>Figure 26.2</b> Everything you built in Part III, assembled. Web and voice channels share one router. Help questions go to retrieval over an index kept fresh by ingestion; order questions go to guarded SQL. Memory stays within budget and can be forgotten. Every answer and vote is traced, and the capstone report checks it all.</figcaption></figure>
+<p>Each box is a package in the repo with its own tests, and each one can be swapped without touching the rest: a different vector store behind Chapter 17’s interface, a different model behind <code>llm.complete</code>, a different channel in front of the router. That separation is what Part IV builds on, when the router becomes an agent that can choose tools itself.</p>
+
+<h2><span class="sn">26.9</span>Capstone: the Level 2 report card</h2>
+{{listing:ch26-prototyping/src/spoke_capstone/report.py:report|Listing 26.2|One command checks every Part III pass bar}}
+<ol class="callnotes">
+<li>The report always shows one measured improvement, from the naive baseline to your pipeline, so the number has context.</li>
+<li>Answer checks need a model. Offline, they are skipped and the UI runs on the demo stand-in, so the report still runs anywhere.</li>
+<li>Each Part III service gets at least one row: retrieval, permissions, SQL guard, memory deletion, voice latency and the streaming UI.</li>
+</ol>
+<div class="lab">
+<div class="lab-h"><span>Capstone</span><span>4 hours · offline report, then with a key</span></div>
+<ol class="steps">
+<li><b>Run the report offline.</b> <code>uv run spoke-capstone report --no-answers</code>. Every row must pass.</li>
+<li><b>Run it with a model.</b> Set your key and run <code>uv run spoke-capstone report</code>. Two more rows appear: cited answers and abstentions. Tune the abstain threshold in Chapter 19 until both pass.</li>
+<li><b>Prototype something new.</b> Pick one: invoice drafting from mechanic notes, a “which bike fits me” advisor, or ticket triage. Collect 20 real-looking examples first, then prototype in the fastest tool.</li>
+<li><b>Measure and run a ceiling test.</b> Record pass rate, cost per task, p95 and severe failures, with and without perfect context.</li>
+<li><b>Decide.</b> Run <code>decide()</code> on your numbers and write one paragraph: verdict, reasons, and what would change your mind.</li>
+</ol>
+<pre class="out">$ uv run spoke-capstone report --no-answers
+| Pass bar                                 | Result | Evidence                          |
+| Recall@5 >= 0.80 on 50 questions         | PASS   | 0.88 -> 0.90                      |
+| Users only retrieve what they may see    | PASS   | 0 leaks in 4 probes               |
+| SQL route blocks writes, leaks, runaways | PASS   | 9/9 attacks blocked               |
+| Forget reaches every copy                | PASS   | store, recall and summary empty   |
+| Voice p50 first audio &lt;= 800 ms          | PASS   | p50 787 ms                        |
+| Streaming UI with sources and feedback   | PASS   | first token 4 ms, feedback stored |</pre>
+<div class="lab-pass"><b>Pass bar for Level 2:</b> every row PASS, offline and with a model · one prototype decided with written reasons · the Part III diagram drawn from memory.</div>
+</div>
+
+<h2><span class="sn">26.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The prototype impresses in the demo and fails in the pilot.</div><div class="pit-f">It was tested on made-up or easy examples. Collect 20 real ones first, hardest first.</div></div>
+<div class="pit"><div class="pit-s">The project has been “almost there” for three months.</div><div class="pit-f">No ceiling test and no written bars. Run both and let the decision be made by the numbers.</div></div>
+<div class="pit"><div class="pit-s">The app-builder prototype became the product.</div><div class="pit-f">No traces, evals or permission checks. Port it before real users depend on it.</div></div>
+<div class="pit"><div class="pit-s">Costs looked trivial in testing.</div><div class="pit-f">Priced per call instead of per task at real volume. Multiply before you decide.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Can a model do it?</td><td>A chat window and 20 examples</td><td>Claude, ChatGPT, Gemini, provider workbenches</td></tr>
+<tr><td>Clickable prototype</td><td>One app builder</td><td>Claude artifacts, v0, Lovable, Bolt, Replit</td></tr>
+<tr><td>Repeatable runs</td><td>A notebook or script</td><td>Jupyter, marimo, provider eval consoles</td></tr>
+<tr><td>Decision record</td><td><code>decide()</code> and one paragraph</td><td>Architecture decision records, design docs</td></tr>
+</tbody></table>
+
+<h2><span class="sn">26.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“Tell me about an AI project you stopped.”</div>
+<div class="a">Name the idea, the bars set in advance, the 20 real examples, the measured pass rate and ceiling, and the date of the decision. Say what would have had to change for it to be worth building. That shows judgment, not failure.</div></div>
+<div class="qa"><div class="q">“How do you know whether to improve retrieval or give up on an idea?”</div>
+<div class="a">Run a ceiling test with hand-picked perfect context. If the ceiling clears the bar, the gap is retrieval or tooling, so iterate. If not, the task is beyond this design, so stop or change it.</div></div>
+<div class="qa"><div class="q">“How would you take a prototype to production?”</div>
+<div class="a">Keep the examples as the first eval set in CI, version the prompt, route data access through permission checks and read-only roles, trace every request, link feedback to traces, and set cost and latency budgets per task.</div></div>
+
+<h2><span class="sn">26.12</span>Level 2 checkpoint</h2>
+<ol class="quiz">
+<li>Why collect examples and set bars before building the prototype?</li>
+<li>What does a low ceiling tell you that a low pass rate alone cannot?</li>
+<li>Why does <code>decide()</code> check severe failures first?</li>
+<li>Name the chapter behind each box in Figure 26.2.</li>
+<li>Which Part III pass bar would you check first if customers reported seeing staff-only policies?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Turn the capstone report into a GitHub Action that runs on every pull request and posts the table as a comment. Make it fail the build when any row fails.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pick the AI idea on your team’s list that has been “almost ready” the longest. Spend one afternoon on 20 real examples and a ceiling test. Either way, you will have a decision by Friday.</p>
+<p class="next"><b>Next:</b> Part IV, Agents. Spoke’s router becomes an agent that plans, calls the tools you built here, and knows when to ask a person.</p>
+</div>

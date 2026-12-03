@@ -1,0 +1,158 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">20</div>
+  </div>
+  <h1 class="ch-title">Advanced retrieval</h1>
+  <p class="ch-promise">Find the questions your Chapter 19 pipeline still misses, name why each one fails, and add only the upgrade that fixes that failure.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 19 RAG</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch20-advanced-retrieval</code> · package <code>spoke_adv</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your RAG system misses multi-part questions. What do you try first, and how do you know it worked?”</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>20.1</b>Why this matters</div><div><b>20.7</b>Late interaction and page images</div>
+   <div><b>20.2</b>Match the fix to the failure</div><div><b>20.8</b>Agentic retrieval</div>
+   <div><b>20.3</b>Multi-query</div><div><b>20.9</b>Lab</div>
+   <div><b>20.4</b>HyDE</div><div><b>20.10</b>Pitfalls and tools</div>
+   <div><b>20.5</b>Contextual chunks</div><div><b>20.11</b>Interview lens</div>
+   <div><b>20.6</b>A small entity graph</div><div><b>20.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">20.1</span>Why this matters</h2>
+<p class="lead">A customer asks, “Which bikes use the SC-BT-625 battery?” Spoke finds the battery’s product page and answers with one bike. There are two. The second bike’s page mentions the battery in a spec table, but nothing about that page looks like the question.</p>
+<p>Chapter 19’s pipeline answers most questions well. The ones it misses are not random: they fall into a few shapes, and each shape has a known fix with a known cost. Teams that bolt on every technique from the latest paper end up with a slow, expensive pipeline that is no better on their own questions. This chapter teaches the other habit: find the failing slice, then fix that slice.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run hybrid search with a reranker and a trace</li><li>Measure recall@5 and MRR on 50 questions</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Sort misses into failure shapes from traces</li><li>Split a multi-part question and fuse the results</li><li>Give chunks the context they lost</li><li>Link documents through the parts and models they mention</li><li>Let the model search again, with a hard budget</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>On the 8 multi-document questions, the entity graph raises set recall@10 by at least 0.10 over Chapter 19’s hybrid search (the repo measures 0.84 to 0.98)</li>
+    <li>A malformed rewrite from the model never breaks search: <code>test_multi_query_survives_bad_json</code> passes</li>
+    <li>Agentic retrieval stops at its step budget even when the model keeps asking for more</li>
+    <li>For every upgrade you keep, you can show the slice it improved and the cost it added</li>
+  </ul>
+</div>
+
+<h2><span class="sn">20.2</span>Match the fix to the failure</h2>
+<p>Open the traces of the questions your pipeline missed (Chapter 19 saves one per question). For each miss, ask one thing: <i>why</i> did the right passage not reach the top 5? The answer almost always falls into one of six rows.</p>
+<figure><img src="figures/part3/fig20-1.png" class="w100"/><figcaption><b>Figure 20.1</b> Failure shapes and the upgrade that fixes each. Query-time upgrades cost something on every question; index-time upgrades cost once per document and nothing per question.</figcaption></figure>
+<p>Two columns matter as much as the fix. <b>Runs at</b> tells you who pays: index-time work is paid once and then is free, query-time work adds latency to every answer. <b>Extra cost</b> tells you whether the fix is worth it for a slice that is 3% of traffic.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Tag misses before you fix anything</div>
+<p>Spend 30 minutes labeling 20 misses with a row from Figure 20.1. Teams that do this usually find one row holds more than half the misses. Fix that row and stop. The tagging takes less time than reading one more paper, and it tells you which paper to read.</p></div>
+
+<h2><span class="sn">20.3</span>Multi-query: split, search, fuse</h2>
+<p>“I’m returning my e-bike and flying home, can I take the battery?” is two questions. A single embedding of the whole message lands between returns and battery shipping, close to neither. The fix: ask a small model to split the message into standalone search queries, search each one, and fuse the lists with reciprocal rank fusion from Chapter 19.</p>
+{{listing:ch20-advanced-retrieval/src/spoke_adv/queries.py:decompose|Listing 20.1|Multi-query retrieval}}
+<ol class="callnotes">
+<li>The rewrite is a model output, so it can be wrong or not JSON at all. Fall back to the original question. A query upgrade that can make search fail is worse than none.</li>
+<li>The original question is always one of the searches, then all lists are fused. Fusion rewards passages that rank well for several sub-queries and keeps the best of each.</li>
+</ol>
+<p>Use the cheapest model you have for the split. It writes 20 words and can run in parallel with the first search on the original question, so a good implementation adds almost no latency.</p>
+
+<h2><span class="sn">20.4</span>HyDE: search with a guessed answer</h2>
+<p>Questions and answers are written differently. “Why does my bike make a clicking noise when I pedal hard?” shares few words with an article titled “Bottom bracket creaks”. <b>HyDE</b> (hypothetical document embeddings) asks a model to write the answer it imagines, then searches with that guess. The guess is often wrong in its facts but right in its vocabulary, and vocabulary is what retrieval needs.</p>
+<p>The function <code>hyde</code> in <code>queries.py</code> is six lines. Two cautions. It costs a full model call before search even starts, so it adds hundreds of milliseconds. And the guess must never reach the answer step: it contains made-up facts, used only to find real ones.</p>
+<p class="realworld"><b>In the wild:</b> HyDE comes from a 2022 paper by Gao and colleagues at Carnegie Mellon and Waterloo. It helps most when you have no domain-tuned embedder. Once you fine-tune one on your own questions (Chapter 54), the gain usually shrinks.</p>
+
+<h2><span class="sn">20.5</span>Contextual chunks</h2>
+<p>A chunk that says “Within 30 days: full refund minus $59” is perfectly clear inside the returns article. On its own, a search for “bike freight return fee” has little to match: the chunk does not say bike, freight or return. Chunking cut it away from its context.</p>
+<p><b>Contextual retrieval</b> fixes this at index time. For every chunk, a model reads the whole document and writes one sentence that says where the chunk sits. That sentence is prepended before the chunk is embedded and keyword-indexed.</p>
+{{listing:ch20-advanced-retrieval/src/spoke_adv/contextual.py:context|Listing 20.2|One sentence of context per chunk, cached}}
+<ol class="callnotes">
+<li>The cache key is the document and chunk text together. An unchanged chunk is never sent again, which fits Chapter 18’s incremental pipeline: only changed chunks pay.</li>
+</ol>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Why this is cheaper than it looks</div>
+<p>Every call sends the whole document, so the naive cost is document length × number of chunks. Prompt caching changes the math: the document is the same prefix for all its chunks, so after the first call it is billed at a fraction of the normal rate. Order calls so all chunks of one document go back to back.</p></div>
+<p class="realworld"><b>In the wild:</b> Anthropic published this technique in September 2024. On their benchmarks, contextual embeddings cut the top-20 retrieval failure rate by 35%, adding contextual BM25 by 49%, and adding a reranker by 67%.</p>
+<p>The lab measures a free version that uses no model at all: the article title, the heading path and the article’s first sentence. Offline, it does <i>not</i> help: recall@5 goes from 0.92 to 0.90. The same words now sit on every chunk of an article, so its chunks look more alike and compete with each other. A model-written sentence is specific to each chunk, which is the point. The lesson is the habit, not the number: an upgrade that helps on someone else’s benchmark has to earn its place on yours.</p>
+
+<h2><span class="sn">20.6</span>A small entity graph</h2>
+<p>Back to the battery question. The answer is spread across pages that have one thing in common: they all mention <code>SC-BT-625</code>. Similarity search ranks pages one at a time, so it cannot see that link. A graph can.</p>
+<figure><img src="figures/part3/fig20-2.png" class="w100"/><figcaption><b>Figure 20.2</b> An entity graph for the battery question. The question mentions a part number; the graph returns every document that mentions it, ranked by how many of the question’s entities they share. On Spoke’s 8 multi-document questions, set recall@10 goes from 0.84 to 0.98.</figcaption></figure>
+{{listing:ch20-advanced-retrieval/src/spoke_adv/graph.py:graph|Listing 20.3|Entities, the graph, and expansion}}
+<ol class="callnotes">
+<li>Entities here come from patterns and a list of model names, not a model. Part numbers, motor classes and torque values have strict shapes, so regular expressions find them perfectly and for free.</li>
+<li>Documents that share more of the question’s entities rank higher; ties keep the order from normal search. Documents with no shared entity keep their place after the linked ones.</li>
+</ol>
+<p>This is the useful core of <b>GraphRAG</b>. Microsoft’s GraphRAG goes further: a model extracts entities and relations from every document, groups them into communities and writes a summary of each community, which lets it answer “what are the main themes across all tickets?” That indexing costs model calls on every document. Start with patterns where your domain has them (SKUs, error codes, contract numbers), and reach for model extraction only when the entities are names in free text.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Most “graph” questions are really list questions</div>
+<p>“Which bikes use this battery?”, “every order with this SKU”, “all tickets for this error code”. If the link is a field in a database, the right tool is a SQL query (Chapter 22), not a graph built from text. Build an entity graph when the links live only in prose.</p></div>
+
+<h2><span class="sn">20.7</span>Late interaction and page images</h2>
+<p>An ordinary embedder squeezes a whole passage into one vector. <b>Late interaction</b> keeps one vector per token and compares at query time: each query token finds its best match anywhere in the document, and the matches add up. That keeps fine detail, such as one part number in a long spec table, that a single vector blurs.</p>
+{{listing:ch20-advanced-retrieval/src/spoke_adv/maxsim.py:maxsim|Listing 20.4|MaxSim, the scoring rule behind ColBERT and ColPali}}
+<p>ColBERT applies this to words. <b>ColPali</b> applies it to <i>images of pages</i>: a vision model turns each patch of a PDF page into a vector, so a wiring diagram or a scanned spec sheet becomes searchable with no text extraction at all. For Spoke, that means service manuals with exploded parts diagrams.</p>
+<p>The price is storage: hundreds or thousands of vectors per page instead of one. Use it as a second stage on the pages normal search already found, or on a small collection where layout carries the meaning. Chapter 17’s quantization helps a lot here.</p>
+
+<h2><span class="sn">20.8</span>Agentic retrieval</h2>
+<p>Some questions need an unknown number of lookups: “Plan a weekend trip with a rental e-bike and tell me what to bring.” Instead of fixing the number of searches in code, let the model look at what it found and decide whether to search again.</p>
+<figure><img src="figures/part3/fig20-3.png" class="w90"/><figcaption><b>Figure 20.3</b> Agentic retrieval as a state machine. The model only chooses between “enough” and “search for this next”. The code owns the budget and the exits.</figcaption></figure>
+{{listing:ch20-advanced-retrieval/src/spoke_adv/agentic.py:agentic|Listing 20.5|Search until the judge says enough, or the budget runs out}}
+<ol class="callnotes">
+<li>A hard step budget. The model will sometimes ask for “one more search” forever; three steps covers nearly every help-center question.</li>
+<li>An unreadable verdict ends the loop and answers with what was found. Never retry in a loop on a parse error.</li>
+</ol>
+<p>Each step costs a search plus a model call, so a three-step question can take 2 to 4 seconds. Route only the questions that need it here (Chapter 21 builds the router), and keep simple questions on the fast path. Chapter 27 turns this loop into a full agent.</p>
+
+<h2><span class="sn">20.9</span>Lab: fix the slice, measure the gain</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline, one optional step with an API key</span></div>
+<ol class="steps">
+<li><b>Run the comparison.</b> <code>uv run spoke-adv eval</code>. It runs Chapter 19’s pipeline and the two index-time upgrades on the slices they target.</li>
+<li><b>Read the misses.</b> For the multi-document questions in <code>data/spoke/evals/multihop.jsonl</code>, print the baseline ranking and note which gold page is missing and why.</li>
+<li><b>Add an entity.</b> Add a pattern for tire sizes (such as <code>29x2.4</code>) to <code>PATTERNS</code> in <code>graph.py</code>, write one question that needs it, and check the graph finds every page.</li>
+<li><b>Break the rewriter.</b> Run the tests: <code>uv run pytest chapters/ch20-advanced-retrieval</code>. Read how the fake model returns “not json” and search still works.</li>
+<li><b>Optional, with a key.</b> In <code>contextual_eval</code>, replace <code>free_context</code> with <code>ContextWriter(...).context</code> and run again. Compare recall@5 and the number of calls in the cache file.</li>
+</ol>
+<pre class="out">$ uv run spoke-adv eval
+multi-document slice, set recall@10: baseline 0.84  graph 0.98
+all questions, recall@5 (vector only): plain 0.92  free context 0.90</pre>
+<div class="lab-pass"><b>Pass bar:</b> graph at least 0.10 above baseline on the multi-document slice · all tests green · a one-line note for each upgrade: slice, gain, cost, keep or drop.</div>
+</div>
+
+<h2><span class="sn">20.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Every upgrade switched on, latency doubled, quality flat.</div><div class="pit-f">Upgrades added without a failing slice. Remove them all, then add back one at a time with a measured gain.</div></div>
+<div class="pit"><div class="pit-s">Rewritten queries drift from what the customer asked.</div><div class="pit-f">The original question is not one of the searches. Always keep it, and fuse.</div></div>
+<div class="pit"><div class="pit-s">HyDE’s made-up details appear in answers.</div><div class="pit-f">The guess was passed to the answer step. It is for search only; drop it after retrieval.</div></div>
+<div class="pit"><div class="pit-s">Agentic retrieval sometimes takes 20 seconds.</div><div class="pit-f">No step budget, or retries on parse errors. Cap steps in code and exit on bad output.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Query rewriting and fusion</td><td>Listing 20.1</td><td>LlamaIndex query engines, LangChain MultiQueryRetriever</td></tr>
+<tr><td>Contextual chunks</td><td>Listing 20.2 with prompt caching</td><td>Anthropic contextual retrieval cookbook</td></tr>
+<tr><td>Graph retrieval</td><td>Pattern entities (Listing 20.3)</td><td>Microsoft GraphRAG, LightRAG, Neo4j GraphRAG</td></tr>
+<tr><td>Late interaction</td><td>MaxSim (Listing 20.4)</td><td>ColBERTv2, ColPali, ColQwen, PyLate, Vespa</td></tr>
+</tbody></table>
+
+<h2><span class="sn">20.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your RAG system misses multi-part questions. What do you try first?”</div>
+<div class="a">Confirm from traces that the misses really are multi-part. Then split the question into sub-queries with a small model, keep the original as one query, search each and fuse with RRF. Measure recall on that slice and latency overall, and keep it only if the slice improves without hurting the rest.</div></div>
+<div class="qa"><div class="q">“When would you use GraphRAG?”</div>
+<div class="a">When answers need documents linked by shared entities, or summaries across a whole corpus. Start with cheap pattern-based entities if the domain has ids. Use model-extracted graphs only when the entities are free-text names, because indexing cost scales with corpus size. If the link exists as a database field, query the database instead.</div></div>
+<div class="qa"><div class="q">“What is contextual retrieval and what does it cost?”</div>
+<div class="a">Prepending a model-written sentence to each chunk that places it in its document, before embedding and keyword indexing. It is one call per chunk at index time, made cheap with prompt caching and incremental ingestion, and zero cost per query.</div></div>
+
+<h2><span class="sn">20.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Which upgrades in Figure 20.1 add cost to every question, and which only at index time?</li>
+<li>Why must multi-query keep the original question as one of its searches?</li>
+<li>Why did the free context lower recall offline, and why might a model-written one not?</li>
+<li>Give two Spoke questions an entity graph answers and a SQL query answers better.</li>
+<li>What two exits does the agentic loop have besides “enough”?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Build a router that sends questions mentioning a part number or model name to the entity graph and all other questions to plain hybrid search. Report recall@5 on all 50 questions and set recall@10 on the 8 multi-document ones.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pull 20 failed questions from your RAG traces and label each with one row of Figure 20.1. Whatever row wins is your next sprint; everything else waits.</p>
+<p class="next"><b>Next:</b> Chapter 21 treats search as a ranking problem: understanding queries, judging results with nDCG, and learning a ranker from clicks.</p>
+</div>

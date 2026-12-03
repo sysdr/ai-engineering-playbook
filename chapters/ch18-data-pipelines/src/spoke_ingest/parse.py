@@ -1,4 +1,5 @@
 """Turn HTML into the same Markdown shape as the help center, keeping headings and tables."""
+
 from __future__ import annotations
 from html.parser import HTMLParser
 
@@ -26,20 +27,25 @@ class _ToMarkdown(HTMLParser):
             return
         text = " ".join("".join(self.buf).split())
         if tag in ("td", "th"):
-            self.row.append(text); self.buf = []
+            self.row.append(text)
+            self.buf = []
         elif tag == "tr":
             self.out.append("| " + " | ".join(self.row) + " |")
             if self.table_rows == 0:
                 self.out.append("|" + " --- |" * len(self.row))
-            self.table_rows += 1; self.row = []
+            self.table_rows += 1
+            self.row = []
         elif tag == "table":
             self.out.append("")
         elif tag in ("h1", "h2", "h3") and text:
-            self.out += ["#" * int(tag[1]) + " " + text, ""]; self.buf = []
+            self.out += ["#" * int(tag[1]) + " " + text, ""]
+            self.buf = []
         elif tag == "li" and text:
-            self.out.append("- " + text); self.buf = []
+            self.out.append("- " + text)
+            self.buf = []
         elif tag == "p" and text:
-            self.out += [text, ""]; self.buf = []
+            self.out += [text, ""]
+            self.buf = []
         elif tag in ("ul", "ol"):
             self.out.append("")
 

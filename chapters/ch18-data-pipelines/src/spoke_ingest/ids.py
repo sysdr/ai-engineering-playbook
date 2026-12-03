@@ -1,4 +1,5 @@
 """Content hashes and stable chunk IDs."""
+
 from __future__ import annotations
 import hashlib
 import re
@@ -21,6 +22,8 @@ def chunk_id(doc_id: str, heading_path: str, text: str) -> str:
     orphan your eval labels and force every chunk to be re-embedded."""
     key = f"{doc_id}\x1f{heading_path}\x1f{norm(text)}"
     return f"{doc_id}:{hashlib.sha256(key.encode()).hexdigest()[:12]}"
+
+
 # --8<-- [end:chunkid]
 
 

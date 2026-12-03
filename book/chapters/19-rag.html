@@ -4,11 +4,11 @@
     <div class="co-num">19</div>
   </div>
   <h1 class="ch-title">RAG from first principles</h1>
-  <p class="ch-promise">Make Spoke answer from the shop’s own help centre, prove it found the right pages, and make it say “I don’t know” when it should.</p>
+  <p class="ch-promise">Make Spoke answer from the shop’s own help center, prove it found the right pages, and make it say “I don’t know” when it should.</p>
   <table class="ch-meta">
     <tr><td>Time</td><td>6 to 8 hours, including the lab</td></tr>
-    <tr><td>Before this</td><td>Ch. 12 Model APIs · Ch. 13 Structured outputs · Ch. 16 Embeddings · Ch. 18 Data pipelines</td></tr>
-    <tr><td>Repo</td><td><code>chapters/ch19-rag</code> · start at tag <code>ch19-start</code></td></tr>
+    <tr><td>Before this</td><td>Ch. 12 Model APIs · Ch. 13 Structured outputs · Ch. 16 Embeddings · Ch. 17 Retrieval stores · Ch. 18 Data pipelines</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch19-rag</code> · package <code>spoke_rag</code></td></tr>
     <tr><td>Hiring signal</td><td>RAG appears in about a quarter of AI engineer postings, and evals in more than half (see 19.11)</td></tr>
   </table>
   <div class="ch-toc-h">IN THIS CHAPTER</div>
@@ -24,7 +24,7 @@
 
 <h2><span class="sn">19.1</span>Why this matters</h2>
 <p class="lead">In February 2024 a Canadian tribunal ordered Air Canada to compensate a customer. Its website chatbot had described a bereavement-fare refund that the airline’s own policy page did not allow. The airline argued the bot was responsible for its own words. The tribunal disagreed.</p>
-<p>That is the job of retrieval-augmented generation (RAG): the model may only say what your documents say, and it must show where it read it. In this chapter Spoke stops answering from memory and starts answering from the Spoke &amp; Chain help centre, with evidence.</p>
+<p>That is the job of retrieval-augmented generation (RAG): the model may only say what your documents say, and it must show where it read it. In this chapter Spoke stops answering from memory and starts answering from the Spoke &amp; Chain help center, with evidence.</p>
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Call a model and get schema-valid output</li><li>Embed text and run a vector search</li><li>Ingest documents incrementally</li></ul></div>
@@ -35,7 +35,7 @@
   <div class="success-h">You are done when</div>
   <ul class="checks">
     <li>Recall@5 is <b>0.80 or higher</b> on the 50 real customer questions in <code>evals/questions.jsonl</code></li>
-    <li>All 40 in-scope answers carry a citation that supports them, and all 10 out-of-scope questions return <code>NO_ANSWER</code></li>
+    <li>Every answered in-scope question carries a citation that passes <code>verify()</code>, and all 10 out-of-scope questions abstain</li>
     <li>A shopper account can never retrieve a staff-only document (<code>test_permissions.py</code> passes)</li>
     <li>Every request writes a trace with chunk ids, scores, tokens and latency per stage</li>
   </ul>
@@ -44,7 +44,7 @@
 <h2><span class="sn">19.2</span>The system you will build</h2>
 <p>RAG is two systems that share an index. <b>Ingestion</b> runs whenever a document changes: parse, chunk, embed, store. The <b>query path</b> runs on every question: retrieve, rerank, generate, verify. Blue marks this chapter’s work.</p>
 <figure><img src="figures/fig-arch.png" class="w100"/><figcaption><b>Figure 19.1</b> Spoke’s RAG architecture. ① to ⑥ are the decisions this chapter makes. The permission filter runs <i>inside</i> the index query, and every stage writes to the trace.</figcaption></figure>
-<p>Notice the change feed at the top right. Chapter 18 gave every chunk a content hash, so editing one article re-embeds a handful of chunks, not the whole help centre.</p>
+<p>Notice the change feed at the top right. Chapter 18 gave every chunk a stable id and every document a content hash, so editing one article re-embeds one chunk, not the whole help center.</p>
 
 <h2><span class="sn">19.3</span>Where RAG breaks</h2>
 <p>A wrong answer is a symptom. Before you change anything, find the stage that failed. Researchers who studied three production RAG systems listed seven recurring failure points (<a href="https://arxiv.org/abs/2401.05856">Barnett et al., 2024</a>). The map below adapts that list to stages you can measure.</p>
@@ -70,11 +70,11 @@
 <thead><tr><th>Strategy</th><th>Use when</th><th>Watch out for</th></tr></thead>
 <tbody>
 <tr><td>Fixed size + overlap</td><td>Plain prose, quick baseline</td><td>Splits tables and steps</td></tr>
-<tr><td>Structure-aware</td><td>Docs with headings: help centres, wikis, manuals</td><td>Very long sections need a size cap</td></tr>
+<tr><td>Structure-aware</td><td>Docs with headings: help centers, wikis, manuals</td><td>Very long sections need a size cap</td></tr>
 <tr><td>Semantic (split where topic shifts)</td><td>Transcripts, long unstructured text</td><td>Extra embedding cost at ingest</td></tr>
 <tr><td>Late chunking</td><td>Chunks that depend on the whole document</td><td>Needs a long-context embedding model</td></tr>
 </tbody></table>
-{{listing:chunking.py:chunk|Listing 19.1|Structure-aware chunking}}
+{{listing:ch19-rag/src/spoke_rag/chunking.py:chunk|Listing 19.1|Structure-aware chunking}}
 <ol class="callnotes">
 <li>Each heading starts a section, so no chunk mixes “Returns” with “Warranty”.</li>
 <li>Blocks are separated by blank lines, so a Markdown table arrives as one block.</li>
@@ -92,7 +92,7 @@
 <tr><td><b>MRR</b></td><td>Average of 1 / rank of the first correct chunk</td><td>“How high did it land?”</td></tr>
 <tr><td><b>nDCG@10</b></td><td>Rewards many relevant chunks near the top, with graded relevance</td><td>Comparing rankers when several chunks help</td></tr>
 </tbody></table>
-{{listing:metrics.py:recall|Listing 19.2|Recall@k in eight lines}}
+{{listing:ch19-rag/src/spoke_rag/metrics.py:recall|Listing 19.2|Recall@k in eight lines}}
 <div class="callout insight"><div class="callout-h">Insider insight · Don’t let a model write your test questions</div>
 <p>Asking an LLM to “write a question for each chunk” gives questions that reuse the chunk’s wording, so keyword search finds them and recall looks great. Customers write “my chain keeps falling off”, not “derailleur adjustment”. Take questions from real tickets or site-search logs, label the right article by hand, and add 10 questions the docs cannot answer. Fifty honest questions beat five hundred generated ones.</p></div>
 
@@ -100,15 +100,26 @@
 <p>Vector search matches meaning; keyword search (BM25) matches exact strings like the part number <code>SC-DR-11</code>. Each misses what the other catches, so production systems run both in parallel, merge the lists, and let a reranker read the shortlist closely.</p>
 <figure><img src="figures/fig-seq.png" class="w90"/><figcaption><b>Figure 19.4</b> One question, as a sequence diagram. Both searches run in parallel (the <code>par</code> frame), fusion happens in the API, and only 50 chunks reach the reranker. Brackets on the right are the three latency phases you budget in 19.8.</figcaption></figure>
 <p>The two lists have scores on different scales, so <b>reciprocal rank fusion</b> (RRF) ignores scores and uses ranks: each chunk earns 1 / (60 + rank) from every list. A chunk ranked well by both rises to the top.</p>
-{{listing:hybrid.py:rrf|Listing 19.3|Reciprocal rank fusion}}
+{{listing:ch19-rag/src/spoke_rag/hybrid.py:rrf|Listing 19.3|Reciprocal rank fusion}}
 <p class="realworld"><b>In the wild:</b> RRF comes from a 2009 SIGIR paper by Cormack, Clarke and Büttcher, and the constant 60 is theirs. Azure AI Search and Elasticsearch both use RRF for hybrid search, so Listing 19.3 is the same idea those products run.</p>
+<p>Listing 19.4 puts the query path together: permission filter, both searches, fusion and an optional reranker, writing a trace as it goes.</p>
+{{listing:ch19-rag/src/spoke_rag/retrieve.py:retrieve|Listing 19.4|The query path, with a trace}}
+<ol class="callnotes">
+<li>The permission filter is applied to the scores before ranking, so a shopper’s top 50 is drawn only from public chunks.</li>
+<li>Hybrid by default; <code>--search vector</code> or <code>keyword</code> switch it for the lab’s comparisons.</li>
+<li>The reranker reads the question and each shortlisted chunk together and re-orders them.</li>
+<li>Overlapping chunks can be near-copies; the model needs only one of them.</li>
+</ol>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Rerank a shortlist</div>
 <p>A cross-encoder reranker reads the question and each chunk together. That is far more accurate than comparing embeddings, and its cost grows with every candidate. Fuse first, rerank the top 50, keep 5, and log rerank time as its own span.</p></div>
 
 <h2><span class="sn">19.7</span>Grounded answers</h2>
 <p>Treat the answer step as a small state machine, not one prompt. The model answers only when the evidence is strong, gets one chance to rewrite a weak query, and otherwise abstains on purpose.</p>
 <figure><img src="figures/fig-state.png" class="w100"/><figcaption><b>Figure 19.5</b> The answer step. “Assess” uses the reranker’s top score against a threshold tuned on your question set. “Verify” checks that every cited source exists and contains the quoted claim; a failure falls back to abstaining.</figcaption></figure>
-{{listing:answer.py:answer|Listing 19.4|Grounded answer with citations}}
+{{listing:ch19-rag/src/spoke_rag/answer.py:answer|Listing 19.5|Grounded answer with citations}}
+<p>Listing 19.6 wraps it in the state machine from Figure 19.5. Read it next to the figure: each comment names a state.</p>
+{{listing:ch19-rag/src/spoke_rag/answer.py:flow|Listing 19.6|Retrieve, assess, rewrite once, answer, verify}}
+<p><code>verify()</code> is deliberately simple: every cited sentence must point at a real source and share most of its key words with it. It catches invented citations and claims stitched from nowhere. Chapter 39 adds a calibrated model judge on top for the cases word overlap cannot see.</p>
 <p>Order matters inside the context. Models use information at the start and end of a long context better than the middle (<a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>). Newer long-context models show the effect less, but ordering costs nothing. Put the best chunk first, keep it to five, and drop near-duplicates.</p>
 <div class="callout security"><div class="callout-h">Security · Filter inside the search, and distrust the sources</div>
 <p>Put the user’s access groups into the index query as a filter. Filtering <i>after</i> the top 5 can leave a shopper with zero results, and the gap itself leaks that hidden notes exist. Retrieved text can also carry instructions, which is why sources sit in <code>&lt;source&gt;</code> tags and the system prompt says they are data.</p></div>
@@ -130,25 +141,25 @@
 <div class="callout repo"><div class="callout-h">In the repo · What every trace records</div>
 <p><code>question_id, tenant, query, rewritten_query, bm25_ids, vector_ids, fused_ids, rerank_scores, context_ids, model, input_tokens, output_tokens, cost_usd, latency_ms{retrieve, rerank, ttft, total}, citations, verdict, feedback</code></p></div>
 
-<h2><span class="sn">19.9</span>Lab: Spoke answers from the help centre</h2>
+<h2><span class="sn">19.9</span>Lab: Spoke answers from the help center</h2>
 <div class="lab">
-<div class="lab-h"><span>Hands-on lab</span><span>3 hours · free tiers are enough</span></div>
+<div class="lab-h"><span>Hands-on lab</span><span>3 hours · offline first, then one model key</span></div>
 <ol class="steps">
-<li><b>Start.</b> <code>git checkout ch19-start &amp;&amp; uv sync</code>; copy <code>.env.example</code> to <code>.env</code> and add one model key.</li>
-<li><b>Baseline.</b> <code>uv run spoke-rag eval --chunker fixed --search vector</code>. Record recall@5, recall@50 and MRR.</li>
-<li><b>Chunk by structure</b> and add heading paths. Re-index, re-run, record.</li>
-<li><b>Go hybrid</b> with <code>--search hybrid</code>, then add <code>--rerank</code>. Re-run after each step so you know which change earned what.</li>
-<li><b>Tune the abstain threshold</b> on the 10 out-of-scope questions, then run <code>--answers</code> to score citations.</li>
-<li><b>Lock the door.</b> <code>uv run pytest tests/test_permissions.py</code>.</li>
+<li><b>Baseline to best, offline.</b> <code>uv run spoke-rag eval --all</code> runs the four setups below with the offline embedder and an overlap reranker. Read the table before you change anything.</li>
+<li><b>Real models.</b> <code>uv sync --all-packages --extra local</code>, then <code>uv run spoke-rag eval --all --embedder local --rerank cross</code> runs an open-weights embedder and a real cross-encoder on your CPU. Record the same table.</li>
+<li><b>Read the gaps.</b> For each row compare recall@5 with recall@50 (Section 19.3). Decide which stage your next hour should go to.</li>
+<li><b>Ask one question end to end.</b> Add a model key to <code>.env</code>, then <code>uv run spoke-rag ask "how long do I have to return a bike?"</code>. Check the citation by opening the source.</li>
+<li><b>Tune the abstain threshold</b> in <code>grounded_answer</code> so all 10 out-of-scope questions abstain without losing in-scope answers. Chapter 26’s capstone report checks both.</li>
+<li><b>Lock the door.</b> <code>uv run pytest chapters/ch19-rag</code>. The permission tests probe staff-only topics as a shopper.</li>
 </ol>
-<p class="lab-sub">Your report has this shape (numbers are yours to fill):</p>
-<pre class="out">setup                      recall@5  recall@50  mrr   p95_ms  $/answer
-fixed + vector             …         …          …     …       …
-structure + vector         …         …          …     …       …
-structure + hybrid         …         …          …     …       …
-structure + hybrid + rr    …         …          …     …       …
-answers: cited …/40   no_answer …/10   permission test …</pre>
-<div class="lab-pass"><b>Pass bar:</b> recall@5 ≥ 0.80 · 40/40 answers with supporting citations · 10/10 abstentions · permission test green · traces complete.</div>
+<p class="lab-sub">The offline run is deterministic (latency is from one laptop):</p>
+<pre class="out">setup                          recall@5 recall@50   mrr  p95_ms
+fixed + vector                     0.88      0.96  0.76     1.6
+structure + vector                 0.92      0.96  0.75     1.8
+structure + hybrid                 0.88      0.98  0.81     1.7
+structure + hybrid + overlap       0.90      0.98  0.82     3.8</pre>
+<p>Look closely at that table, because it teaches the chapter’s main habit. Structure-aware chunking helped. Hybrid search <i>lowered</i> recall@5 on this corpus while raising recall@50 and MRR, and the crude offline reranker won back only part of it. No step is good in general; each one is good on your data or it is not. Run your real-model table and keep only what earns its place.</p>
+<div class="lab-pass"><b>Pass bar:</b> recall@5 ≥ 0.80 · every answered in-scope question cited and verified · 10/10 abstentions · permission tests green · a trace for every request.</div>
 </div>
 
 <h2><span class="sn">19.10</span>Pitfalls and tools</h2>
@@ -173,9 +184,9 @@ answers: cited …/40   no_answer …/10   permission test …</pre>
 <div class="qa"><div class="q">“Answers got worse after we re-indexed. How do you debug it?”</div>
 <div class="a">Separate stages first: compare recall@5 and recall@50 before and after. Check the embedding model version, chunking config and parser output. Only then look at the prompt.</div></div>
 <div class="qa"><div class="q">“When would you <i>not</i> use RAG?”</div>
-<div class="a">Small, stable knowledge (under about 200K tokens) fits in the context with prompt caching. Behaviour or format problems call for prompting or fine-tuning, not retrieval.</div></div>
+<div class="a">Small, stable knowledge (under about 200K tokens) fits in the context with prompt caching. Behavior or format problems call for prompting or fine-tuning, not retrieval.</div></div>
 <div class="qa"><div class="q">“Design document search for 10,000 employees with permissions.”</div>
-<div class="a">ACL as index metadata filtered at query time, incremental ingestion keyed by content hash, hybrid retrieval with reranking, citation checks, per-tenant traces, and a labelled question set gating releases.</div></div>
+<div class="a">ACL as index metadata filtered at query time, incremental ingestion keyed by content hash, hybrid retrieval with reranking, citation checks, per-tenant traces, and a labeled question set gating releases.</div></div>
 <div class="qa"><div class="q">“How do you evaluate without labels?”</div>
 <div class="a">Bootstrap 50 labels from real queries by hand, use an LLM judge only after calibrating it against those labels, and watch abstention and feedback rates online.</div></div>
 

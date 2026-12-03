@@ -1,4 +1,5 @@
 """Graded judgment lists and the click data you might be tempted to use instead."""
+
 from __future__ import annotations
 import numpy as np
 from spoke_embed.corpus import load_questions
@@ -17,17 +18,23 @@ def judgment_list() -> dict[str, dict[str, int]]:
 
 
 # --8<-- [start:clicks]
-def simulate_clicks(true_rel: np.ndarray, n_sessions: int, eta: float = 1.0, seed: int = 0):
+def simulate_clicks(
+    true_rel: np.ndarray, n_sessions: int, eta: float = 1.0, seed: int = 0
+):
     """Users only click what they look at, and they look at the top far more.
     P(examine rank r) = 1 / r**eta;  P(click | examined) = relevance."""
     rng = np.random.default_rng(seed)
     ranks = np.arange(1, len(true_rel) + 1)
-    examine = 1 / ranks ** eta
+    examine = 1 / ranks**eta
     clicks = rng.random((n_sessions, len(true_rel))) < examine * true_rel
     return clicks.sum(axis=0), examine
 
 
-def ipw_relevance(clicks: np.ndarray, examine: np.ndarray, n_sessions: int) -> np.ndarray:
-    """Inverse propensity weighting: a click at rank 8 counts 8x a click at rank 1."""
+def ipw_relevance(
+    clicks: np.ndarray, examine: np.ndarray, n_sessions: int
+) -> np.ndarray:
+    """Inverse propensity weighting: rare looks make a click count more."""
     return clicks / (examine * n_sessions)
+
+
 # --8<-- [end:clicks]

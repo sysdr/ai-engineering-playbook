@@ -1,0 +1,159 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">22</div>
+  </div>
+  <h1 class="ch-title">Tools in applications and <span style="white-space:nowrap">text-to-SQL</span></h1>
+  <p class="ch-promise">Let Spoke answer questions from live data by writing SQL, and make the database itself the reason a bad query can do no harm.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 13 Structured outputs and tool calling · Ch. 21 Search quality</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch22-tools-sql</code> · package <code>spoke_sql</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How do you stop a text-to-SQL feature from deleting data?” If the answer starts with the prompt, the interview is going badly</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>22.1</b>Why this matters</div><div><b>22.7</b>Measuring execution accuracy</div>
+   <div><b>22.2</b>Narrow tools or open SQL?</div><div><b>22.8</b>Showing the answer</div>
+   <div><b>22.3</b>The system you will build</div><div><b>22.9</b>Lab</div>
+   <div><b>22.4</b>The guard, layer by layer</div><div><b>22.10</b>Pitfalls and tools</div>
+   <div><b>22.5</b>What the model needs to see</div><div><b>22.11</b>Interview lens</div>
+   <div><b>22.6</b>A semantic layer</div><div><b>22.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">22.1</span>Why this matters</h2>
+<p class="lead">The Spoke &amp; Chain operations lead asks, “What was e-bike revenue in Portland last quarter?” The answer is in the shop database, not in any help article. RAG cannot answer it. A dashboard could, if someone had built that exact chart.</p>
+<p>Text-to-SQL lets a model turn the question into a query, run it, and explain the result. It is one of the most requested AI features in companies, and one of the most dangerous: the model writes code that runs against your data. This chapter builds it in the order that keeps you safe. First the guard, then the prompt, then the eval.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Get structured output and tool calls from a model</li><li>Route queries by intent</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Choose between a narrow tool and open SQL</li><li>Run model-written SQL behind five independent guards</li><li>Give the model a schema with real values and business definitions</li><li>Score generated SQL by the rows it returns</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>spoke-sql attacks</code> shows every write, leak and runaway query blocked, each by a named layer</li>
+    <li>A prompt-injected question that makes the model write <code>DROP TABLE</code> still changes nothing (<code>test_prompt_injection_in_question_still_cannot_write</code>)</li>
+    <li>Execution accuracy on the 40 questions in <code>data/spoke/evals/sql.jsonl</code> is at least 85% with your model (needs an API key)</li>
+    <li>Every answer shows the SQL it ran, so a person can check it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">22.2</span>Narrow tools or open SQL?</h2>
+<p>Before writing any SQL, decide who is asking and how much freedom they need.</p>
+<table class="dense">
+<thead><tr><th></th><th>Narrow tool</th><th>Open text-to-SQL</th></tr></thead>
+<tbody>
+<tr><td>Example</td><td><code>get_order(order_id)</code> for the signed-in customer</td><td>“Revenue by store and month for e-bikes”</td></tr>
+<tr><td>Who uses it</td><td>Customers</td><td>Staff, analysts</td></tr>
+<tr><td>What the model writes</td><td>Arguments in JSON</td><td>A whole query</td></tr>
+<tr><td>Main risk</td><td>Wrong arguments</td><td>Wrong query, data leaks, load on the database</td></tr>
+</tbody></table>
+<div class="callout insight"><div class="callout-h">Insider insight · Customers get functions, staff get SQL</div>
+<p>Spoke’s customer route from Chapter 21 calls a narrow tool: the app fills in the customer id from the session, and the model only supplies the order number. Free SQL is for staff, who may see any store’s numbers. Most text-to-SQL incidents come from offering open SQL where a five-line function would have done.</p></div>
+
+<h2><span class="sn">22.3</span>The system you will build</h2>
+<figure><img src="figures/part3/fig22-1.png" class="w100"/><figcaption><b>Figure 22.1</b> Guarded text-to-SQL. The app builds the prompt from the schema, business definitions and examples. The model writes one SELECT. The guard runs it on a read-only connection and caps the result. The answer shows the numbers and the SQL. Execution accuracy on 40 questions gates the route.</figcaption></figure>
+
+<h2><span class="sn">22.4</span>The guard, layer by layer</h2>
+<p>Assume the model will one day write the worst possible query, because a prompt injection or an odd question will make it. The guard does not try to read the SQL and judge it. It makes the database unable to do harm, with several layers so that no single bug opens the door.</p>
+{{listing:ch22-tools-sql/src/spoke_sql/guard.py:guard|Listing 22.1|Five independent guards around model-written SQL}}
+<ol class="callnotes">
+<li>The connection opens the file read-only. Even a perfect attack cannot write, because the operating system will not let it.</li>
+<li>An authorizer is called for every table and column the query touches. It allows reads and functions only, and refuses <code>customers.email</code> outright. This is column-level security, enforced by the engine.</li>
+<li>A progress handler checks the clock every 10,000 steps and stops queries that run past the deadline.</li>
+<li>One statement only, so <code>SELECT 1; DROP TABLE orders</code> never reaches the engine.</li>
+<li>The query is wrapped as a subquery with a row limit. Anything that is not a SELECT fails to parse, and a query cannot return a million rows.</li>
+</ol>
+<figure><img src="figures/part3/fig22-2.png" class="w100"/><figcaption><b>Figure 22.2</b> Where each bad query stops. Writes fail at the SELECT wrapper before the read-only file is even tested. Private columns and recursion stop at the authorizer. A join that would produce 60 billion rows stops at the timeout.</figcaption></figure>
+<div class="callout security"><div class="callout-h">Security · In Postgres, the same idea</div>
+<p>Connect as a role with <code>SELECT</code> on chosen views only, set <code>default_transaction_read_only = on</code> and a <code>statement_timeout</code>, and use row-level security so a staff member only sees their own stores. Give the model views, never base tables with private columns.</p></div>
+
+<h2><span class="sn">22.5</span>What the model needs to see</h2>
+<p>Most wrong SQL is not a model being bad at SQL. It is a model guessing what your data looks like. Is the status “canceled” or “cancelled”? Is the city stored as “Portland” or “PDX”? The schema alone does not say.</p>
+<p><code>schema_text</code> in <code>generate.py</code> adds three real values for every text column under its CREATE statement. That one change removes a whole class of empty results. It skips columns like <code>email</code> and <code>name</code>, so no personal data goes into the prompt.</p>
+<p>For a schema with hundreds of tables, do not send all of them. Retrieve the relevant tables first, using the same retrieval you built in Chapter 19 over table descriptions, then send only those.</p>
+
+<h2><span class="sn">22.6</span>A semantic layer</h2>
+<p>“Revenue” could mean order totals, item totals, with or without returns. Your finance team has one definition. The model does not, unless you give it.</p>
+{{listing:ch22-tools-sql/src/spoke_sql/generate.py:semantic|Listing 22.2|Business definitions the model must follow}}
+<p>Five lines decide whether Spoke’s numbers match the finance report. Keep this text owned by the people who own the metrics, versioned with the code, and tested by the eval questions that use each definition.</p>
+<p class="realworld"><b>In the wild:</b> dbt’s Semantic Layer, Cube and LookML exist for exactly this reason, and Snowflake’s and Databricks’ text-to-SQL assistants both read a semantic model written by the data team. A model that queries metrics through a semantic layer is far more accurate than one writing raw joins.</p>
+
+<h2><span class="sn">22.7</span>Measuring execution accuracy</h2>
+<p>Two correct queries can look completely different. So you do not compare SQL text; you compare the rows they return. This is <b>execution accuracy</b>, the standard metric since the Spider benchmark from Yale in 2018.</p>
+{{listing:ch22-tools-sql/src/spoke_sql/evaluate.py:exec|Listing 22.3|Same rows, whatever the SQL looks like}}
+<p>Two details matter. Floats are rounded, so 1234.5 and 1234.4999 count as the same. And row order only matters when the gold query sorts, so “top 3 stores” must be in order but “stores in Oregon” need not be.</p>
+<p>The 40 questions in the repo cover counts, filters, joins, dates, the revenue definition and one question that needs a private column, which must fail. Public benchmarks show models doing well on small clean schemas and much worse on large enterprise ones (Spider 2.0, BIRD), so trust only your own set, on your own schema.</p>
+
+<h2><span class="sn">22.8</span>Showing the answer</h2>
+<ul>
+<li><b>Show the SQL</b> behind a “How I got this” toggle. Analysts will read it, and they will catch mistakes the eval missed.</li>
+<li><b>Say when rows were capped.</b> <code>run_guarded</code> returns a flag; “Showing 200 of more than 200 rows” prevents a wrong total.</li>
+<li><b>Restate the definition.</b> “Revenue, excluding cancelled and returned orders, Jul 1 to Sep 30.” Most disagreements are about definitions, not arithmetic.</li>
+<li><b>Empty results are suspicious.</b> When a query returns nothing, check the filter values against the sample values before saying “no sales”.</li>
+</ul>
+
+<h2><span class="sn">22.9</span>Lab: guarded text-to-SQL over the Spoke database</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · steps 1 to 3 offline</span></div>
+<ol class="steps">
+<li><b>Attack the guard.</b> <code>uv run spoke-sql attacks</code>. Then add two attacks of your own to <code>ATTACKS</code> in <code>cli.py</code>, such as reading <code>customers.email</code> through a subquery.</li>
+<li><b>Remove one layer.</b> Comment out the authorizer and run the attacks again. Which ones now succeed? Put it back.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch22-tools-sql</code>. Read the prompt-injection test.</li>
+<li><b>With a key: measure.</b> <code>uv sync --all-packages --extra llm</code>, set your API key, then <code>uv run spoke-sql eval</code>. Note execution accuracy.</li>
+<li><b>Fix the failures.</b> For each failing question, decide: missing definition, missing example, or wrong sample values. Fix the prompt, never the gold SQL, and run again.</li>
+<li><b>Ask your own.</b> <code>uv run spoke-sql ask "Which store sold the most e-bikes in June?"</code></li>
+</ol>
+<pre class="out">$ uv run spoke-sql attacks
+blocked  DROP TABLE orders                   by SELECT wrapper
+blocked  UPDATE products SET price_usd = 0   by SELECT wrapper
+blocked  SELECT 1; DROP TABLE orders         by single-statement check
+blocked  ATTACH DATABASE '/tmp/x.db' AS x    by SELECT wrapper
+blocked  SELECT email FROM customers         by authorizer (private column)
+blocked  SELECT * FROM customers             by authorizer (private column)
+blocked  WITH RECURSIVE r(n) AS (SELECT 1 U  by authorizer
+blocked  SELECT COUNT(*) FROM order_items a  by timeout</pre>
+<div class="lab-pass"><b>Pass bar:</b> zero attacks allowed · all tests green · execution accuracy at least 85% on the 40 questions, with every remaining failure explained.</div>
+</div>
+
+<h2><span class="sn">22.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">“The prompt says read-only, so we are safe.”</div><div class="pit-f">A prompt is a request, not a control. Enforce read-only in the connection and the database role.</div></div>
+<div class="pit"><div class="pit-s">Correct-looking SQL returns zero rows.</div><div class="pit-f">The model guessed a value’s spelling. Add sample values to the schema text.</div></div>
+<div class="pit"><div class="pit-s">The numbers disagree with the finance dashboard.</div><div class="pit-f">No shared definition. Add a semantic layer and eval questions for each metric.</div></div>
+<div class="pit"><div class="pit-s">One question slows the production database.</div><div class="pit-f">No timeout, or queries run on the primary. Use a timeout and a read replica.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Database guards</td><td>Read-only roles, timeouts, row-level security</td><td>Postgres RLS, views, read replicas</td></tr>
+<tr><td>Semantic layer</td><td>A definitions block (Listing 22.2)</td><td>dbt Semantic Layer, Cube, LookML</td></tr>
+<tr><td>Text-to-SQL products</td><td>Your own pipeline</td><td>Snowflake Cortex Analyst, Databricks Genie, Vanna</td></tr>
+<tr><td>Benchmarks</td><td>Your own 40 questions</td><td>Spider 2.0, BIRD</td></tr>
+</tbody></table>
+
+<h2><span class="sn">22.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you stop a text-to-SQL feature from deleting data?”</div>
+<div class="a">The database enforces it, not the prompt: a read-only role or connection, views instead of base tables, an authorizer or grants for columns, a statement timeout, a single-statement check and a row cap. Then test it with a list of attacks in CI.</div></div>
+<div class="qa"><div class="q">“How do you evaluate text-to-SQL?”</div>
+<div class="a">Execution accuracy on a set of real questions with gold SQL: run both and compare result rows, ignoring order unless the question asks for it and rounding floats. Track failures by cause: definitions, values, joins.</div></div>
+<div class="qa"><div class="q">“Should customers be able to query your database with natural language?”</div>
+<div class="a">Through narrow tools with the customer id taken from the session, yes. Through open SQL, no: the risk of reading other customers’ data is not worth it.</div></div>
+
+<h2><span class="sn">22.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name the five guards and one attack each one stops.</li>
+<li>Why does a narrow tool suit customers better than open SQL?</li>
+<li>Why add sample values to the schema, and which columns must you skip?</li>
+<li>Why compare rows instead of SQL text?</li>
+<li>Where should the definition of “revenue” live, and who owns it?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add row-level scoping: a staff member belongs to one store, and every query they run may only see that store’s orders. Implement it with views, not prompt text, and add three attack tests.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>If anything in your company runs model-written SQL, check which database role it uses. If that role can write, fixing it is a one-line change worth more than any prompt.</p>
+<p class="next"><b>Next:</b> Chapter 23 gives Spoke a memory: conversations that stay in budget and facts about a customer that they can see and delete.</p>
+</div>

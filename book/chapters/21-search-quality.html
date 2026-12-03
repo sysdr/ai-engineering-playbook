@@ -1,0 +1,162 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">21</div>
+  </div>
+  <h1 class="ch-title">Search quality: query understanding and ranking</h1>
+  <p class="ch-promise">Treat Spoke’s search like a search engineer would: understand the query, grade results on a scale instead of right or wrong, and learn the ranking from data without being fooled by clicks.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 19 RAG · Ch. 20 Advanced retrieval</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch21-search-quality</code> · package <code>spoke_rank</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Can we just train the ranker on clicks?” is a standard search-team interview question, and the right answer starts with “not directly”</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>21.1</b>Why this matters</div><div><b>21.7</b>Learning to rank</div>
+   <div><b>21.2</b>The system you will build</div><div><b>21.8</b>Online checks</div>
+   <div><b>21.3</b>Routing by intent</div><div><b>21.9</b>Lab</div>
+   <div><b>21.4</b>Spelling and synonyms</div><div><b>21.10</b>Pitfalls and tools</div>
+   <div><b>21.5</b>Graded judgments and nDCG</div><div><b>21.11</b>Interview lens</div>
+   <div><b>21.6</b>Clicks lie about position</div><div><b>21.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">21.1</span>Why this matters</h2>
+<p class="lead">Search “SC-DR-12” in Spoke’s help widget and the top result is an article about derailleur adjustment. Close, but the customer typed a part number. They wanted the part page, its price and which bikes it fits, and they leave to search on a competitor’s site.</p>
+<p>Recall@5 from Chapter 19 asks whether the right page is somewhere near the top. Real users care about <i>order</i>: the first result gets most of the attention, and a page that is “related” is not the same as one that answers. Web search teams have worked on this for 25 years. Their three best tools, query understanding, graded evaluation and learned ranking, carry straight over to RAG, because the model can only answer from what you rank first.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run hybrid search and a reranker</li><li>Measure recall@5 and MRR</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Route a query by intent before searching</li><li>Fix spelling with the help center’s own words</li><li>Score rankings with graded judgments and nDCG@10</li><li>Explain and correct position bias in clicks</li><li>Train a pairwise ranker and check it on held-out queries</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Part numbers route to exact lookup, order questions to the order tool, and everything else to retrieval (<code>test_router</code> passes)</li>
+    <li>Your learned ranker beats hybrid search on nDCG@10 for queries it was <b>not</b> trained on (the repo measures 0.843 to 0.852)</li>
+    <li>You can show, with the click simulation, why raw clicks crown the top result and how weighting fixes it</li>
+    <li>Every ranking change you ship has an offline number and a plan for an online check</li>
+  </ul>
+</div>
+
+<h2><span class="sn">21.2</span>The system you will build</h2>
+<figure><img src="figures/part3/fig21-1.png" class="w100"/><figcaption><b>Figure 21.1</b> Query understanding in front of ranking. The query is cleaned and expanded, then routed: part numbers go to exact lookup, questions about an order go to a tool, and everything else goes to hybrid search with a learned ranker.</figcaption></figure>
+<p>Each box is small. Together they decide what happens to a query before a single vector is compared, which is where most search quality is won or lost.</p>
+
+<h2><span class="sn">21.3</span>Routing by intent</h2>
+<p>Search engineers sort queries into three kinds. <b>Navigational</b>: the user wants one specific thing (“SC-DR-12”). <b>Transactional</b>: they want to act on something of theirs (“where is my order 4411”). <b>Informational</b>: they want to learn (“why does my chain skip”). Each kind wants a different system.</p>
+{{listing:ch21-search-quality/src/spoke_rank/understand.py:route|Listing 21.1|Three routes, three systems}}
+<ol class="callnotes">
+<li>A part number has one right answer. Keyword lookup finds it instantly; a model adds only cost and risk.</li>
+<li>“My order” is about private data. Retrieval over help articles cannot answer it; a guarded tool can (Chapter 22).</li>
+<li>Everything else goes to retrieval and the answer step.</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · Rules first, a classifier later</div>
+<p>Two regular expressions route most of Spoke’s traffic correctly and never time out. Add a small model as a classifier only for the queries the rules leave in the default bucket, and log every route so you can see which rule fired. A router you cannot read is a router you cannot debug.</p></div>
+
+<h2><span class="sn">21.4</span>Spelling and synonyms</h2>
+<p>About one search query in ten has a typo, and customers use their own words. Two cheap steps help.</p>
+<ul>
+<li><b>Spell fix from your own corpus.</b> Peter Norvig’s classic corrector proposes every word one edit away and picks the most frequent one. Train it on the help center, not a dictionary, so “derailer” becomes “derailleur” and not “derailed”. It lives in <code>understand.py</code> as <code>Speller</code>.</li>
+<li><b>Synonyms from search logs.</b> When people search “send back” and then click the returns article, “send back” means “return”. Mine those pairs from logs and add the help-center word to the query.</li>
+</ul>
+<p>Now the honest part. Spoke’s 50 eval questions are written cleanly, so the lab shows these steps slightly <i>lowering</i> nDCG@10 (0.843 to 0.830 for hybrid). Expansion adds words to queries that did not need them. These steps pay off on real, messy traffic, so test them on a sample of real queries with typos, and apply them only when the original query finds little.</p>
+<div class="callout security"><div class="callout-h">Security · Never spell-correct identifiers</div>
+<p>A corrector that turns order “4411” into “4441”, or one customer’s email into another’s, is a privacy bug. Skip anything with digits, and anything shorter than four letters, as the <code>Speller</code> does.</p></div>
+
+<h2><span class="sn">21.5</span>Graded judgments and nDCG</h2>
+<p>A <b>judgment list</b> says, for each test query, how good each document is: 3 perfect, 2 good, 1 related, 0 bad. Spoke’s list marks the gold article as perfect and the articles a support agent would also link as related. <b>nDCG@10</b> turns a ranking into one number: good documents count more, and every position down counts less.</p>
+{{listing:ch16-embeddings/src/spoke_embed/metrics.py:ndcg|Listing 21.2|nDCG@10 in nine lines}}
+<p>The <code>2<sup>grade</sup> − 1</code> makes a perfect result worth seven related ones. The logarithm makes position 1 worth about three times position 10. Dividing by the ideal ranking scales the result to 0 to 1, so queries with many good answers and queries with one are comparable.</p>
+<p class="realworld"><b>In the wild:</b> nDCG was introduced by Järvelin and Kekäläinen in 2002 and is the standard metric in search competitions and in tools like Elasticsearch’s ranking evaluation API. Large search teams pay trained raters to grade results against written guidelines; a few hundred graded queries beat thousands of clicks for offline evaluation.</p>
+
+<h2><span class="sn">21.6</span>Clicks lie about position</h2>
+<p>Judgments are expensive, clicks are free, so it is tempting to train on clicks. The trap: people click what they <i>see</i>, and they see the top far more than anything else. A mediocre page at rank 1 gets more clicks than a perfect page at rank 4.</p>
+<figure><img src="figures/part3/fig21-2.png" class="w100"/><figcaption><b>Figure 21.2</b> Position bias in a simulation where the best page sits at rank 4. Raw clicks crown rank 1. Dividing each click count by how often that rank is looked at recovers the truth.</figcaption></figure>
+{{listing:ch21-search-quality/src/spoke_rank/judgments.py:clicks|Listing 21.3|Simulated clicks and inverse propensity weighting}}
+<p>The fix is <b>inverse propensity weighting</b>: a click at a rank people rarely look at counts for more. The hard part in practice is knowing how often each rank is looked at. Teams estimate it by occasionally swapping two results for a small share of traffic and comparing their clicks.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Clicks measure the snippet, not the answer</div>
+<p>A click means the title looked promising. A quick return to the results page means it was not. Use “clicked and did not come back within 30 seconds” as the signal, and in a RAG product use the thumbs and follow-up questions you log in Chapter 24 instead of raw clicks.</p></div>
+
+<h2><span class="sn">21.7</span>Learning to rank</h2>
+<p>Hybrid search mixes two scores with a fixed rule. A <b>learned ranker</b> mixes many signals with weights learned from judgments. Spoke uses six features per document: its fused rank, vector score, BM25 score, how many query words are in the title, whether it is a product page, and whether that matches the query type.</p>
+{{listing:ch21-search-quality/src/spoke_rank/ltr.py:pairwise|Listing 21.4|A pairwise ranker in 20 lines}}
+<ol class="callnotes">
+<li>Training uses pairs, not single documents: for every pair where one is graded higher, the model should score it higher. Ranking is about order, so learn order.</li>
+<li>The logistic function turns a score difference into the probability that the pair is in the right order.</li>
+<li>A small penalty keeps weights from growing without limit on a tiny training set.</li>
+</ol>
+<p>The CLI trains on half the questions and tests on the other half, then swaps. Never report nDCG on the queries you trained on: with six features and 25 queries, a model can memorize them. On held-out queries the learned ranker moves nDCG@10 from 0.843 to 0.852. The learned weights are readable too: BM25 and fused rank carry the most weight, and being a product page counts against a document unless the query looks like a lookup.</p>
+<p class="realworld"><b>In the wild:</b> this is the RankNet idea from Microsoft Research (2005). LambdaMART, its tree-based successor, still powers ranking in Elasticsearch’s and OpenSearch’s learning-to-rank plugins, and in Vespa.</p>
+
+<h2><span class="sn">21.8</span>Online checks</h2>
+<p>An offline gain is a hypothesis. Confirm it with users before you call it a win.</p>
+<table class="dense">
+<thead><tr><th>Method</th><th>What it tells you</th><th>Traffic needed</th></tr></thead>
+<tbody>
+<tr><td>A/B test</td><td>Effect on business metrics such as deflected tickets</td><td>Large, days to weeks</td></tr>
+<tr><td>Interleaving</td><td>Which ranker users prefer, by mixing both lists in one result page</td><td>10 to 100 times less than A/B</td></tr>
+<tr><td>Side-by-side rating</td><td>Which list raters prefer, for a fixed query sample</td><td>No live traffic</td></tr>
+</tbody></table>
+<p>Interleaving is the search team’s secret weapon: each user sees one list made of both rankers’ results, and clicks vote directly. Chapter 46 covers online experiments for AI features in depth.</p>
+
+<h2><span class="sn">21.9</span>Lab: from recall to nDCG to a learned ranker</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline</span></div>
+<ol class="steps">
+<li><b>Baseline and ranker.</b> <code>uv run spoke-rank eval</code>. Note both nDCG@10 numbers and the weights.</li>
+<li><b>Add understanding.</b> <code>uv run spoke-rank eval --understand</code>. Explain in two sentences why it does not help on this eval set.</li>
+<li><b>Write a messy set.</b> Rewrite 10 questions the way customers type them, with typos and slang, and compare both modes on that set.</li>
+<li><b>Break the clicks.</b> In a Python shell, run <code>simulate_clicks</code> with the best page at rank 6 and <code>eta=2</code>. Does weighting still find it? How many sessions does it need?</li>
+<li><b>Add a feature.</b> Add article freshness (days since <code>updated</code>) to <code>features</code>, retrain, and keep it only if held-out nDCG improves.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch21-search-quality</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-rank eval
+nDCG@10  hybrid 0.843   learned ranker 0.852   (held-out folds)
+weights: rrf_rank=+1.39  vector=+1.09  bm25=+1.50  title_overlap=+0.37
+         is_product=-0.66  type_match=+0.43
+$ uv run spoke-rank eval --understand
+nDCG@10  hybrid 0.830   learned ranker 0.846   (held-out folds)</pre>
+<div class="lab-pass"><b>Pass bar:</b> learned ranker above hybrid on held-out folds · router test green · a written decision on query understanding backed by your messy set.</div>
+</div>
+
+<h2><span class="sn">21.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The new ranker is great offline and flat online.</div><div class="pit-f">You evaluated on training queries, or the eval set does not look like real traffic. Hold out queries, and sample the eval set from logs.</div></div>
+<div class="pit"><div class="pit-s">The ranker learns to put whatever was on top before on top again.</div><div class="pit-f">Trained on raw clicks. Correct for position, or train on judgments.</div></div>
+<div class="pit"><div class="pit-s">Synonyms make some queries worse.</div><div class="pit-f">Expansion runs on every query. Apply it when results are thin, and keep a list of pairs that must never expand.</div></div>
+<div class="pit"><div class="pit-s">Part-number searches return how-to articles.</div><div class="pit-f">No routing. Send exact identifiers to exact lookup first.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Ranking evaluation</td><td>nDCG on a judgment list</td><td>ranx, pytrec_eval, Elasticsearch rank eval API, Quepid</td></tr>
+<tr><td>Learning to rank</td><td>Pairwise logistic (Listing 21.4)</td><td>LightGBM LambdaMART, XGBoost rank, OpenSearch LTR, Vespa</td></tr>
+<tr><td>Query understanding</td><td>Rules and a corpus speller</td><td>SymSpell, small-model intent classifiers</td></tr>
+<tr><td>Online comparison</td><td>Interleaving</td><td>GrowthBook, Statsig, Optimizely</td></tr>
+</tbody></table>
+
+<h2><span class="sn">21.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“Can we just train the ranker on clicks?”</div>
+<div class="a">Not directly, because clicks are biased toward whatever was already ranked high. Correct with inverse propensity weighting, estimating examination probability with small randomized swaps, use dwell time rather than raw clicks, and validate against a graded judgment list.</div></div>
+<div class="qa"><div class="q">“Why nDCG instead of recall?”</div>
+<div class="a">It uses graded relevance and discounts by position, so it rewards putting the best answer first. Recall only checks whether a relevant document appears in the top k.</div></div>
+<div class="qa"><div class="q">“How would you handle part-number queries in a semantic search system?”</div>
+<div class="a">Detect them with a pattern and route to exact keyword lookup. Embeddings blur near-identical codes, and the user wants one exact item.</div></div>
+
+<h2><span class="sn">21.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name the three query intents and Spoke’s route for each.</li>
+<li>Why is a perfect result worth seven related ones in nDCG?</li>
+<li>Why do raw clicks favor rank 1, and how does weighting correct it?</li>
+<li>Why must the learned ranker be evaluated on held-out queries?</li>
+<li>When does interleaving beat an A/B test?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Build a 20-query side-by-side tool: show hybrid and learned results next to each other with the order hidden, record which side a colleague prefers, and report the win rate.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pull your 50 most frequent search queries and grade the top 5 results for each on a 0 to 3 scale. It takes an afternoon and gives you the first trustworthy ranking metric your team has had.</p>
+<p class="next"><b>Next:</b> Chapter 22 builds the order route: a model that writes SQL, behind guards that make a bad query harmless.</p>
+</div>

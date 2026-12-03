@@ -7,6 +7,7 @@
 
 Every embedder exposes `fingerprint`, which is stored beside the vectors.
 """
+
 from __future__ import annotations
 import hashlib
 import math
@@ -18,6 +19,7 @@ from .text import tokens
 
 class Embedder(Protocol):
     fingerprint: str
+
     def embed(self, texts: list[str]) -> np.ndarray: ...
 
 
@@ -26,6 +28,8 @@ def normalize(v: np.ndarray) -> np.ndarray:
     """Scale every row to length 1, so a dot product IS cosine similarity."""
     n = np.linalg.norm(v, axis=1, keepdims=True)
     return v / np.where(n == 0, 1, n)
+
+
 # --8<-- [end:normalize]
 
 
@@ -39,11 +43,13 @@ class LsaEmbedder:
         df = Counter(t for doc in corpus for t in set(tokens(doc)))
         self.vocab = {t: i for i, t in enumerate(sorted(df))}
         n = len(corpus)
-        self.idf = np.array([math.log((1 + n) / (1 + df[t])) + 1 for t in sorted(df)])
+        self.idf = np.array(
+            [math.log((1 + n) / (1 + df[t])) + 1 for t in sorted(df)]
+        )
         X = self._tfidf(corpus)
         _, s, vt = np.linalg.svd(X, full_matrices=False)
         k = min(self.dim, len(s))
-        self.proj = vt[:k].T / s[:k]          # term space -> concept space
+        self.proj = vt[:k].T / s[:k]  # term space -> concept space
         digest = hashlib.sha256("\n".join(corpus).encode()).hexdigest()[:12]
         self.fingerprint = f"lsa-{k}d-{digest}"
         return self
@@ -66,6 +72,7 @@ class LocalEmbedder:
 
     def __init__(self, model: str = "BAAI/bge-small-en-v1.5"):
         from fastembed import TextEmbedding
+
         self._m = TextEmbedding(model)
         self.fingerprint = f"fastembed:{model}"
 
@@ -74,16 +81,21 @@ class LocalEmbedder:
 
 
 class ApiEmbedder:
-    def __init__(self, model: str = "text-embedding-3-small", dimensions: int | None = None):
+    def __init__(
+        self, model: str = "text-embedding-3-small", dimensions: int | None = None
+    ):
         self.model, self.dimensions = model, dimensions
         self.fingerprint = f"api:{model}:{dimensions or 'native'}"
 
     def embed(self, texts: list[str]) -> np.ndarray:
         import litellm
+
         kw = {"dimensions": self.dimensions} if self.dimensions else {}
         out = []
-        for i in range(0, len(texts), 128):            # stay under batch limits
-            r = litellm.embedding(model=self.model, input=texts[i:i + 128], **kw)
+        for i in range(0, len(texts), 128):  # stay under batch limits
+            r = litellm.embedding(
+                model=self.model, input=texts[i : i + 128], **kw
+            )
             out += [d["embedding"] for d in r.data]
         return normalize(np.array(out))
 

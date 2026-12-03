@@ -1,0 +1,130 @@
+"""Build one part of the book as a PDF: part opener, part map, then every chapter.
+
+    book/render_figures.sh                       # SVG figures -> PNG (needs Chrome)
+    uv run --group book python book/build_part.py III
+
+Chapters live in book/chapters/<NN>-<slug>.html. Code listings are pulled from the
+tested chapter packages at build time with
+
+    {{listing:<chapter-folder>/<path>:<tag>|Listing 16.1|Caption}}
+
+so the book can never drift from code that passes CI.
+"""
+from __future__ import annotations
+import html
+import pathlib
+import re
+import sys
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_for_filename
+
+BOOK = pathlib.Path(__file__).resolve().parent
+ROOT = BOOK.parent
+sys.path.insert(0, str(BOOK))
+from chapters import PARTS, numbered, page_starts  # noqa: E402
+
+PART_TEXT = {
+    "III": {
+        "sub": "Level 2 · Chapters 16 to 26",
+        "lead": "Part II taught you to call a model well. Part III turns those calls into features people use: "
+                "search over your own data, answers with sources, tools that touch a real database, memory, "
+                "a streaming interface and a voice. By the end, Spoke answers from the Spoke &amp; Chain help center "
+                "with citations, in a web app a stranger can use.",
+        "cap": "<b>Part capstone · Chat with your documents.</b> Recall@5 of at least 0.80 on 50 real questions, "
+               "with a measured before-and-after for one improvement; every answer cited; out-of-scope questions "
+               "abstain; users only retrieve what they may see; a streaming UI with sources and feedback. "
+               "One command, <code>spoke-capstone report</code>, checks all of it.",
+        "tag": "v0.3",
+    },
+}
+
+
+def snippet(path: pathlib.Path, tag: str) -> str:
+    txt = path.read_text()
+    m = re.search(rf"(?:#|<!--|--) --8<-- \[start:{tag}\][^\n]*\n(.*?)\n[^\n]*--8<-- \[end:{tag}\]", txt, re.S)
+    if not m:
+        raise SystemExit(f"missing snippet {tag!r} in {path}")
+    return m.group(1).rstrip("\n")
+
+
+def listing(m: re.Match) -> str:
+    rel, tag, num, cap = m.group(1), m.group(2), m.group(3), m.group(4)
+    path = ROOT / "chapters" / rel
+    code = snippet(path, tag)
+    for line in code.splitlines():
+        if len(re.sub(r"\s*#\s*\(\d\).*$", "  #(n)", line)) > 84:
+            print(f"warning: {rel}:{tag} has a line over 84 columns")
+    out = highlight(code, get_lexer_for_filename(path.name), HtmlFormatter(nowrap=True, style="friendly"))
+    out = re.sub(r'<span class="c1">#\s*\((\d)\)[^<]*</span>',
+                 lambda k: f'<span class="cm">{k.group(1)}</span>' + _rest(k.group(0)), out)
+    lines = out.rstrip("\n").split("\n")
+    body = "".join(f'<span class="ln">{i + 1}</span>{l}\n' for i, l in enumerate(lines))
+    return (f'<div class="listing"><div class="lst-h"><span><b>{num}</b> {cap}</span>'
+            f'<span class="path">chapters/{rel}</span></div><pre class="code">{body}</pre></div>')
+
+
+def _rest(span: str) -> str:
+    """Words after a callout number are dropped: the numbered note below the listing says it."""
+    return ""
+
+
+def chapter_html(n: int, title: str) -> str:
+    files = sorted((BOOK / "chapters").glob(f"{n:02d}-*.html"))
+    if not files:
+        print(f"warning: chapter {n} not written yet, skipped")
+        return ""
+    ch = files[0].read_text()
+    ch = re.sub(r"\{\{listing:([^:]+):(\w+)\|([^|]+)\|([^}]+)\}\}", listing, ch)
+    ch = ch.replace('<h1 class="ch-title">',
+                    f'<h1 class="ch-title" style="string-set: chhead &quot;{n} · {html.escape(title)}&quot;">', 1)
+    return f'<article class="chapter">\n{ch}\n</article>'
+
+
+def build(part_id: str) -> pathlib.Path:
+    part = next(p for p in PARTS if p[0] == part_id)
+    _, ptitle, level, color, _ = part
+    chs = [(n, t, lab) for n, pid, _, _, _, t, _, lab, _ in numbered() if pid == part_id]
+    starts, _, _ = page_starts()
+    meta = PART_TEXT[part_id]
+    rows = "".join(f'<div class="pm-row"><div class="pm-n">{n}</div><div><b>{html.escape(t)}</b>'
+                   f'<span class="pm-lab">Lab: {html.escape(lab)}</span></div></div>' for n, t, lab in chs)
+    body = "\n".join(chapter_html(n, t) for n, t, _ in chs)
+    doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>AI Engineering Playbook · Part {part_id}: {ptitle}</title>
+<link rel="stylesheet" href="theme/book.css">
+<style>
+@page partopen {{ counter-reset: page {starts[part_id]}; }}
+@page chopen {{ counter-reset: none; }}
+.part-open h1 {{ string-set: parthead "Part {part_id} · {ptitle}"; }}
+</style></head><body>
+<section class="part-open" style="--c:{color}">
+  <div class="po-art"><img src="figures/part3.png"/></div>
+  <div class="po-num">PART {part_id}</div>
+  <h1>{ptitle}</h1>
+  <p class="po-sub">{meta['sub']} · Spoke tag {meta['tag']}</p>
+  <p class="po-lead">{meta['lead']}</p>
+  <div class="po-cap">{meta['cap']}</div>
+</section>
+<section class="part-map">
+  <h2 style="margin-top:0">What you will build in Part {part_id}</h2>
+  <p>Each chapter adds one capability to Spoke and ends with a lab you can pass or fail. The code for every
+  chapter is a tested package in <code>chapters/</code> of the companion repo, and every command in the labs runs
+  offline first, then with real models once you add a key.</p>
+  <div class="pm-list">{rows}</div>
+</section>
+{body}
+</body></html>"""
+    out = BOOK / f"part{part_id}.html"
+    out.write_text(doc)
+    return out
+
+
+if __name__ == "__main__":
+    pid = sys.argv[1] if len(sys.argv) > 1 else "III"
+    src = build(pid)
+    if "--html" not in sys.argv:
+        import weasyprint
+        pdf = BOOK / f"AI-Engineering-Playbook-Part-{pid}.pdf"
+        weasyprint.HTML(filename=str(src), base_url=str(BOOK) + "/").write_pdf(pdf)
+        print("pdf", pdf)

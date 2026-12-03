@@ -2788,14 +2788,20 @@ version = "0.1.0"
 source = { editable = "chapters/ch26-prototyping" }
 dependencies = [
     { name = "playbook" },
+    { name = "spoke-memory" },
     { name = "spoke-rag" },
+    { name = "spoke-sql" },
+    { name = "spoke-voice" },
     { name = "spoke-web" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-memory", editable = "chapters/ch23-memory" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
+    { name = "spoke-sql", editable = "chapters/ch22-tools-sql" },
+    { name = "spoke-voice", editable = "chapters/ch25-voice" },
     { name = "spoke-web", editable = "chapters/ch24-ui" },
 ]
 

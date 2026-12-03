@@ -1,4 +1,5 @@
 """Load the Spoke & Chain help center and catalog as documents."""
+
 from __future__ import annotations
 import json
 import pathlib
@@ -29,18 +30,34 @@ def parse_markdown(raw: str) -> tuple[dict, str]:
     return fm, body.lstrip("\n")
 
 
-def load_corpus(root: pathlib.Path | None = None, folders=("help", "products")) -> list[Doc]:
+def load_corpus(
+    root: pathlib.Path | None = None, folders=("help", "products")
+) -> list[Doc]:
     root = root or spoke_data()
     docs = []
     for folder in folders:
         for p in sorted((root / folder).glob("*.md")):
             fm, body = parse_markdown(p.read_text())
-            docs.append(Doc(fm["id"], fm["title"], body, fm.get("section", ""),
-                            fm.get("audience", "public"), fm.get("updated", "")))
+            docs.append(
+                Doc(
+                    fm["id"],
+                    fm["title"],
+                    body,
+                    fm.get("section", ""),
+                    fm.get("audience", "public"),
+                    fm.get("updated", ""),
+                )
+            )
     return docs
 
 
-def load_questions(root: pathlib.Path | None = None, in_scope_only: bool = True) -> list[dict]:
+def load_questions(
+    root: pathlib.Path | None = None, in_scope_only: bool = True
+) -> list[dict]:
     root = root or spoke_data()
-    qs = [json.loads(l) for l in (root / "evals/questions.jsonl").read_text().splitlines() if l.strip()]
+    qs = [
+        json.loads(l)
+        for l in (root / "evals/questions.jsonl").read_text().splitlines()
+        if l.strip()
+    ]
     return [q for q in qs if q["gold"]] if in_scope_only else qs

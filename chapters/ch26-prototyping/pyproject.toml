@@ -2,7 +2,7 @@
 name = "spoke-capstone"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["playbook", "spoke-rag", "spoke-web"]
+dependencies = ["playbook", "spoke-rag", "spoke-web", "spoke-sql", "spoke-memory", "spoke-voice"]
 
 [project.scripts]
 spoke-capstone = "spoke_capstone.cli:main"
@@ -11,6 +11,9 @@ spoke-capstone = "spoke_capstone.cli:main"
 playbook = { workspace = true }
 spoke-rag = { workspace = true }
 spoke-web = { workspace = true }
+spoke-sql = { workspace = true }
+spoke-memory = { workspace = true }
+spoke-voice = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

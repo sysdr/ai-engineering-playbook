@@ -1,11 +1,12 @@
 """Shrink vectors: int8 scalar quantization, binary codes, Matryoshka truncation."""
+
 from __future__ import annotations
 import numpy as np
 
 
 # --8<-- [start:quant]
 def to_int8(v: np.ndarray) -> tuple[np.ndarray, float]:
-    """4x smaller: map each float in [-scale, scale] to a whole number in [-127, 127]."""
+    """4x smaller: each float in [-scale, scale] becomes an int in [-127, 127]."""
     scale = float(np.abs(v).max())
     return np.round(v / scale * 127).astype(np.int8), scale
 
@@ -15,13 +16,24 @@ def to_binary(v: np.ndarray) -> np.ndarray:
     return np.packbits(v > 0, axis=-1)
 
 
-def binary_search_rescored(q: np.ndarray, codes: np.ndarray, full: np.ndarray,
-                           k: int = 10, oversample: int = 4) -> np.ndarray:
+def binary_search_rescored(
+    q: np.ndarray,
+    codes: np.ndarray,
+    full: np.ndarray,
+    k: int = 10,
+    oversample: int = 4,
+) -> np.ndarray:
     qb = to_binary(q[None, :])[0]
-    hamming = np.unpackbits(codes ^ qb, axis=1).sum(axis=1)   # (1) cheap: count differing bits
-    shortlist = np.argsort(hamming)[: k * oversample]         # (2) keep 4x more than needed
-    exact = full[shortlist] @ q                               # (3) rescore with full vectors
+    hamming = np.unpackbits(codes ^ qb, axis=1).sum(
+        axis=1
+    )  # (1) cheap: count differing bits
+    shortlist = np.argsort(hamming)[
+        : k * oversample
+    ]  # (2) keep 4x more than needed
+    exact = full[shortlist] @ q  # (3) rescore with full vectors
     return shortlist[np.argsort(-exact)[:k]]
+
+
 # --8<-- [end:quant]
 
 

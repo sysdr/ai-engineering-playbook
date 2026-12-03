@@ -4,6 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = ["playbook", "spoke-embed"]
 
+[project.scripts]
+spoke-memory = "spoke_memory.demo:main"
+
 [tool.uv.sources]
 playbook = { workspace = true }
 spoke-embed = { workspace = true }

@@ -1,0 +1,166 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">18</div>
+  </div>
+  <h1 class="ch-title">Data pipelines for AI</h1>
+  <p class="ch-promise">Keep Spoke’s knowledge fresh: re-index only what changed, never pay twice for the same chunk, and carry permissions from the source all the way into the index.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 5 Data foundations · Ch. 17 Retrieval stores</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch18-data-pipelines</code> · package <code>spoke_ingest</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How do you keep a RAG index in sync with a changing wiki?” separates people who shipped RAG from people who demoed it</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>18.1</b>Why this matters</div><div><b>18.7</b>Permissions that travel</div>
+   <div><b>18.2</b>The system you will build</div><div><b>18.8</b>Freshness and orchestration</div>
+   <div><b>18.3</b>Parsing without losing tables</div><div><b>18.9</b>Lab</div>
+   <div><b>18.4</b>Change detection</div><div><b>18.10</b>Pitfalls and tools</div>
+   <div><b>18.5</b>Stable chunk ids</div><div><b>18.11</b>Interview lens</div>
+   <div><b>18.6</b>Near-duplicates</div><div><b>18.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">18.1</span>Why this matters</h2>
+<p class="lead">The bike-freight return fee goes from $59 to $69 on Monday. The help article is edited at 9:00. At 11:00 Spoke is still quoting $59, because the nightly re-index has not run. A customer screenshots the answer and asks for the difference back.</p>
+<p>A RAG system is only as current as its last ingestion. Re-embedding everything every night is slow and costs money for every unchanged paragraph. This chapter builds an ingestion pipeline that notices what changed, embeds only that, and proves how quickly an edit becomes searchable.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Embed text and store vectors with a payload</li><li>Filter by audience inside the index</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Parse HTML into clean, table-preserving Markdown</li><li>Detect new, changed, unchanged and deleted documents</li><li>Give chunks ids that survive re-ingestion</li><li>Find near-duplicates without comparing every pair</li><li>Set and check a freshness SLA</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Running <code>spoke-ingest run</code> a second time on an unchanged corpus makes <b>zero</b> embedding calls</li>
+    <li>Editing one section of one article re-embeds exactly one chunk (the test <code>test_one_edit_reembeds_only_the_changed_section</code> passes)</li>
+    <li>Changing an article’s audience counts as a change, and a deleted article’s chunks are gone from the store</li>
+    <li>An edited article is searchable within your SLA, checked by <code>Ingestor.freshness</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">18.2</span>The system you will build</h2>
+<figure><img src="figures/part3/fig18-1.png" class="w100"/><figcaption><b>Figure 18.1</b> Incremental ingestion. Every document is hashed and compared with a manifest. Unchanged documents cost nothing, changed ones re-embed only their new chunks, and deletions remove chunks from the index.</figcaption></figure>
+<p>The <b>manifest</b> is a small table that remembers, for every document, its content hash, its audience and when it was indexed. It is the pipeline’s memory, and it is what makes the second run free.</p>
+
+<h2><span class="sn">18.3</span>Parsing without losing tables</h2>
+<p>Most failures that look like “the model got the price wrong” start here: a table flattened into a run of words, or navigation menus mixed into the text. Spoke’s help center is Markdown already, but the same articles also exist as web pages, so the pipeline converts HTML into the same shape.</p>
+<ul>
+<li><b>Keep structure.</b> Headings stay headings and tables stay tables, so the chunker in Chapter 19 can respect them.</li>
+<li><b>Drop chrome.</b> Navigation, footers and scripts are removed before anything is embedded.</li>
+<li><b>Test with a diff.</b> For 10 sample pages, compare parsed text with the page by eye. Parsing bugs are silent; only a look catches them.</li>
+</ul>
+<div class="callout insight"><div class="callout-h">Insider insight · Hash after parsing, not before</div>
+<p>Websites change their HTML all the time without changing the content: a new tracking script, a reordered menu, a date in the footer. Hash the raw HTML and every page looks “changed” every night. Hash the parsed, normalized text instead, and only real edits trigger work.</p></div>
+
+<h2><span class="sn">18.4</span>Change detection</h2>
+<p>Each document moves through a small state machine. The pipeline only does work on the arrows that need it.</p>
+<figure><img src="figures/part3/fig18-2.png" class="w100"/><figcaption><b>Figure 18.2</b> A document’s life in the index. “Same hash” is the common case and costs nothing. “Changed” re-embeds only the chunks whose text changed. “Gone at source” removes every chunk of the document.</figcaption></figure>
+{{listing:ch18-data-pipelines/src/spoke_ingest/pipeline.py:sync|Listing 18.1|One sync pass over every source document}}
+<ol class="callnotes">
+<li>The hash covers the text <i>and</i> the audience. If a document moves from public to staff-only, that is a change, and its chunks must be rewritten with the new permission.</li>
+<li>Unchanged documents are skipped before any parsing, chunking or API call.</li>
+<li>Documents in the manifest but missing from the source were deleted. A pipeline that only looks at what exists can never notice a deletion.</li>
+</ol>
+
+<h2><span class="sn">18.5</span>Stable chunk ids</h2>
+<p>When one paragraph of an article changes, the other paragraphs’ chunks should keep their ids and their vectors. That only works if a chunk’s id comes from what it is, not from when it was made.</p>
+{{listing:ch18-data-pipelines/src/spoke_ingest/ids.py:chunkid|Listing 18.2|Chunk ids that survive re-ingestion}}
+<p>Three things depend on this. Updates touch only changed chunks. Citations in old conversations still resolve. And the labels in your eval set, which point at chunks, stay valid after the docs team edits an article.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · What the second run costs</div>
+<p>The first run over the help center embeds 194 chunks in 105 calls. The second run, with nothing changed, makes zero calls. Change one section and it makes one call for one chunk. That is the whole business case for incremental ingestion, and the lab’s pass bar.</p></div>
+
+<h2><span class="sn">18.6</span>Near-duplicates, found cheaply</h2>
+<p>Copies creep in: the same article in two folders, a ticket macro pasted into an FAQ. Duplicates waste tokens and crowd the top 5 with one answer. Comparing every pair of documents is too slow past a few thousand, so search engines use <b>MinHash</b>: a short fingerprint where similar texts share most of the numbers.</p>
+{{listing:ch18-data-pipelines/src/spoke_ingest/dedup.py:minhash|Listing 18.3|MinHash with banding: find similar pairs without comparing all pairs}}
+<ol class="callnotes">
+<li>Signatures are cut into bands. Two documents that agree on any whole band land in the same bucket and become candidates.</li>
+<li>Only candidates get the full comparison, which turns millions of pairs into a handful.</li>
+</ol>
+<p class="realworld"><b>In the wild:</b> MinHash was invented by Andrei Broder at AltaVista in 1997 to find near-duplicate web pages. The same idea, with shingles and banding, is how large language-model training sets are deduplicated today.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Not every near-duplicate is a mistake</div>
+<p>Run <code>spoke-ingest dupes --threshold 0.5</code> and you will see the three Drift builds and the three Switchback builds flagged as similar. They are, on purpose: one template, different specs. Deleting them would lose real answers. Deduplicate copies of the <i>same</i> document; keep variants, and let the reranker pick the right one.</p></div>
+
+<h2><span class="sn">18.7</span>Permissions that travel with the data</h2>
+<p>The source system knows who may read a document. The index does not, unless the pipeline copies that permission into every chunk’s payload at ingest time. Chapter 17’s in-index filter can only filter on what is there.</p>
+<ul>
+<li>Copy the access list (here, <code>audience</code>) onto every chunk, every time.</li>
+<li>Treat a permission change as a content change (Listing 18.1, note 1).</li>
+<li>When permissions come from groups, store group ids, not user ids, so one membership change does not rewrite millions of chunks.</li>
+</ul>
+<div class="callout security"><div class="callout-h">Security · The 24-hour window</div>
+<p>If permissions sync nightly, a document restricted at 9:00 stays visible to everyone until the next run. For sensitive sources, run the permission sync more often than the content sync, or check permissions again at query time against the source of truth.</p></div>
+
+<h2><span class="sn">18.8</span>Freshness and orchestration</h2>
+<p>A freshness SLA is a promise like “an edit is searchable within 15 minutes”. You can only keep a promise you measure, so the pipeline checks it every run.</p>
+{{listing:ch18-data-pipelines/src/spoke_ingest/pipeline.py:sla|Listing 18.4|Which documents are late?}}
+<p>For orchestration, start simple: a scheduler (cron, a cloud scheduler or a GitHub Action) runs <code>spoke-ingest run</code> every few minutes, with a lock so two runs never overlap. Move to an orchestrator such as Airflow, Dagster or Prefect when you have many sources with dependencies, retries and backfills to manage.</p>
+<table class="dense">
+<thead><tr><th>Source</th><th>How to notice change</th><th>Typical SLA</th></tr></thead>
+<tbody>
+<tr><td>Help center or wiki</td><td>Webhook on publish, or poll with hashes</td><td>5 to 15 minutes</td></tr>
+<tr><td>Support tickets</td><td>Incremental export by updated time</td><td>1 hour</td></tr>
+<tr><td>Product catalog</td><td>Change data capture from the database</td><td>Minutes, prices are risky</td></tr>
+<tr><td>PDF manuals</td><td>File hash in object storage</td><td>1 day</td></tr>
+</tbody></table>
+
+<h2><span class="sn">18.9</span>Lab: incremental ingestion with an SLA</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline</span></div>
+<ol class="steps">
+<li><b>First run.</b> <code>uv run spoke-ingest run</code>. Note chunks embedded and calls.</li>
+<li><b>Second run.</b> Run it again. Calls must be zero.</li>
+<li><b>Edit one section.</b> Change “$59” to “$69” in <code>data/spoke/help/returns-policy.md</code>, run again, and confirm one changed document and one embedded chunk. Then undo the edit.</li>
+<li><b>Change a permission.</b> Set <code>audience: staff</code> on one article and confirm it shows as changed.</li>
+<li><b>Find near-duplicates.</b> <code>uv run spoke-ingest dupes --threshold 0.5</code>. Decide, for two pairs, whether to merge them or keep both.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch18-data-pipelines</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-ingest run
+new 105  changed 0  unchanged 0  deleted 0
+chunks embedded 194  reused 0  embedding calls 105
+$ uv run spoke-ingest run
+new 0  changed 0  unchanged 105  deleted 0
+chunks embedded 0  reused 0  embedding calls 0</pre>
+<div class="lab-pass"><b>Pass bar:</b> zero embedding calls on an unchanged corpus · one chunk re-embedded for a one-section edit · deletion and permission tests green · freshness check reports no late documents.</div>
+</div>
+
+<h2><span class="sn">18.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Every document is “changed” on every run.</div><div class="pit-f">You hash something that always changes: raw HTML, a timestamp, a random id. Hash normalized parsed text plus permissions.</div></div>
+<div class="pit"><div class="pit-s">Deleted pages keep appearing in answers.</div><div class="pit-f">The pipeline never compares the manifest with the source, so it cannot see deletions.</div></div>
+<div class="pit"><div class="pit-s">Eval labels stop matching after a docs edit.</div><div class="pit-f">Chunk ids are counters or UUIDs. Derive them from document, heading and text.</div></div>
+<div class="pit"><div class="pit-s">A big backfill blocks fresh edits for hours.</div><div class="pit-f">Run backfills in a separate queue with lower priority than live changes.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Parsing PDFs and Office files</td><td>Docling</td><td>Unstructured, LlamaParse, Apache Tika, vision-model parsing</td></tr>
+<tr><td>Scheduling</td><td>cron or a cloud scheduler</td><td>Airflow, Dagster, Prefect, Temporal</td></tr>
+<tr><td>Change data capture</td><td>Updated-at columns</td><td>Debezium, Fivetran, Airbyte</td></tr>
+<tr><td>Deduplication</td><td>MinHash (Listing 18.3)</td><td>datasketch, text-dedup</td></tr>
+</tbody></table>
+
+<h2><span class="sn">18.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you keep a RAG index in sync with a changing wiki?”</div>
+<div class="a">A manifest of content hashes per document, stable chunk ids derived from content, re-embedding only changed chunks, explicit handling of deletions, and a freshness SLA measured on every run. Trigger on publish webhooks where possible and poll as a fallback.</div></div>
+<div class="qa"><div class="q">“How do you enforce document permissions in retrieval?”</div>
+<div class="a">Copy the source’s access list into every chunk at ingest, filter inside the index at query time, treat permission changes as content changes, and sync permissions faster than content for sensitive sources.</div></div>
+<div class="qa"><div class="q">“Why not just re-embed everything nightly?”</div>
+<div class="a">It costs money for unchanged text, makes freshness at least a day, and with random ids it breaks citations and eval labels on every run.</div></div>
+
+<h2><span class="sn">18.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the content hash include the audience field?</li>
+<li>What three things break if chunk ids are random?</li>
+<li>How does MinHash avoid comparing every pair of documents?</li>
+<li>Name a near-duplicate you should <i>not</i> remove, and why.</li>
+<li>Your SLA is 15 minutes and the pipeline runs every 30. What happens, and what do you change?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add a second source: export 20 articles as HTML pages, parse them with <code>html_to_markdown</code>, and make the pipeline detect that they duplicate the Markdown originals.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Count how many embedding calls your nightly job made last night and how many documents actually changed. If the first number is much larger, a manifest of hashes pays for itself this week.</p>
+<p class="next"><b>Next:</b> Chapter 19 builds the full RAG pipeline on top of this index: structure-aware chunks, hybrid search, reranking and answers with citations.</p>
+</div>

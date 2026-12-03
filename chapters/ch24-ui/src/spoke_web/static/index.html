@@ -9,6 +9,7 @@
  button{padding:.6rem .9rem;font:inherit;cursor:pointer}
  .card{border:1px solid #c9d1db;border-radius:8px;padding:1rem;margin-top:1rem}
  .sources a{display:inline-block;margin:.25rem .4rem 0 0;padding:.1rem .5rem;border:1px solid #2563eb;border-radius:99px;text-decoration:none;color:#1d4ed8;font-size:.85rem}
+ #answer{margin-top:.75rem} .sources a.uncited{opacity:.45}
  .muted{color:#5b6675} .err{color:#b91c1c}
  [hidden]{display:none}
  :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
@@ -87,6 +88,8 @@ function handle(raw) {
   }
   if (ev === "token") { $("status").textContent = ""; $("answer").append(data); }
   if (ev === "done") {
+    const cited = new Set([...$("answer").textContent.matchAll(/\[(\d+)\]/g)].map(m => m[1]));
+    $("sources").querySelectorAll("a").forEach((a, i) => a.classList.toggle("uncited", !cited.has(String(i + 1))));
     if ($("answer").textContent.trim() === "NO_ANSWER")
       $("answer").textContent = "I couldn't find this in the help center. A person from our team can help: support@example.com.";
   }
@@ -104,6 +107,8 @@ $("retry").onclick = () => ask(lastQ);
 $("edit").onclick = () => { $("q").value = lastQ; $("q").focus(); };
 $("up").onclick = () => vote(1);
 $("down").onclick = () => { $("fix").hidden = false; $("correction").focus(); };
+const shared = new URLSearchParams(location.search).get("q");   // shareable links
+if (shared) { $("q").value = shared; ask(shared); }
 $("fix").onsubmit = (e) => { e.preventDefault(); vote(-1, $("correction").value); $("fix").hidden = true; };
 </script>
 </body>

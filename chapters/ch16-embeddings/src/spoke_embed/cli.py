@@ -1,4 +1,5 @@
 """`spoke-embed eval`: embed the help center and score search on 50 labeled questions."""
+
 from __future__ import annotations
 import argparse
 import time
@@ -33,10 +34,17 @@ def run(embedder: str = "lsa", k: int = 10, public_only: bool = True) -> dict:
         sub = {q["id"]: gold[q["id"]] for q in qs if q["type"] == t}
         by_type[t] = (recall_at_k(sem, sub, k), recall_at_k(kw, sub, k))
     ivf = IVFIndex(index.vectors, ids, n_lists=8)
-    return {"embedder": emb.fingerprint, "docs": len(docs), "index_s": t_index,
-            "recall_sem": recall_at_k(sem, gold, k), "mrr_sem": mrr(sem, gold),
-            "recall_kw": recall_at_k(kw, gold, k), "mrr_kw": mrr(kw, gold), "by_type": by_type,
-            "ann": {p: ann_recall(index, ivf, qv, k, p) for p in (1, 2, 4, 8)}}
+    return {
+        "embedder": emb.fingerprint,
+        "docs": len(docs),
+        "index_s": t_index,
+        "recall_sem": recall_at_k(sem, gold, k),
+        "mrr_sem": mrr(sem, gold),
+        "recall_kw": recall_at_k(kw, gold, k),
+        "mrr_kw": mrr(kw, gold),
+        "by_type": by_type,
+        "ann": {p: ann_recall(index, ivf, qv, k, p) for p in (1, 2, 4, 8)},
+    }
 
 
 def main(argv=None):
@@ -46,14 +54,22 @@ def main(argv=None):
     ap.add_argument("-k", type=int, default=10)
     a = ap.parse_args(argv)
     r = run(a.embedder, a.k)
-    print(f"embedder {r['embedder']}  docs {r['docs']}  indexed in {r['index_s']*1000:.0f} ms")
-    print(f"{'search':<10}{'recall@'+str(a.k):>11}{'mrr':>8}")
+    print(
+        f"embedder {r['embedder']}  docs {r['docs']}  indexed in {r['index_s'] * 1000:.0f} ms"
+    )
+    print(f"{'search':<10}{'recall@' + str(a.k):>11}{'mrr':>8}")
     print(f"{'semantic':<10}{r['recall_sem']:>11.2f}{r['mrr_sem']:>8.2f}")
     print(f"{'keyword':<10}{r['recall_kw']:>11.2f}{r['mrr_kw']:>8.2f}")
     print("by query type (semantic / keyword):")
     for t, (s, kw) in r["by_type"].items():
         print(f"  {t:<10}{s:>6.2f} / {kw:.2f}")
-    print("IVF recall vs exact, by nprobe: " + "  ".join(f"{p}:{v:.2f}" for p, v in r["ann"].items()))
+    print(
+        "IVF recall vs exact, by nprobe: "
+        + "  ".join(f"{p}:{v:.2f}" for p, v in r["ann"].items())
+    )
     passed = r["recall_sem"] >= 0.75
-    print("PASS" if passed else "NOT YET", f"(pass bar: semantic recall@{a.k} >= 0.75)")
+    print(
+        "PASS" if passed else "NOT YET",
+        f"(pass bar: semantic recall@{a.k} >= 0.75)",
+    )
     return 0 if passed else 1

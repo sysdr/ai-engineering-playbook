@@ -1,0 +1,175 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART III · LEVEL 2 · BUILDING AI APPLICATIONS</div>
+    <div class="co-num">16</div>
+  </div>
+  <h1 class="ch-title">Embeddings and semantic search</h1>
+  <p class="ch-promise">Turn the Spoke &amp; Chain help center into vectors, search it by meaning, and learn exactly where meaning search goes blind.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 to 5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 4 The math you actually need · Ch. 12 Model APIs in real code</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch16-embeddings</code> · package <code>spoke_embed</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Why did semantic search miss this?” is one of the most common RAG interview follow-ups</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>16.1</b>Why this matters</div><div><b>16.7</b>Picking a model on your data</div>
+   <div><b>16.2</b>The system you will build</div><div><b>16.8</b>Re-embedding without downtime</div>
+   <div><b>16.3</b>From words to vectors</div><div><b>16.9</b>Lab</div>
+   <div><b>16.4</b>Exact search</div><div><b>16.10</b>Pitfalls and tools</div>
+   <div><b>16.5</b>Approximate search</div><div><b>16.11</b>Interview lens</div>
+   <div><b>16.6</b>Where embeddings fail</div><div><b>16.12</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">16.1</span>Why this matters</h2>
+<p class="lead">A customer types “my chain keeps falling off”. The help article that fixes it is called “Limit screws out of adjustment”. Not one word matches. A search box that only matches words returns nothing, and the customer opens a ticket.</p>
+<p>Embeddings fix that by comparing meaning instead of spelling. They are also the first stage of every RAG system you will build in this part, so the habits you form here (measure on real questions, record which model made each vector) carry through to Chapter 26.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Call a model API from Python</li><li>Compute a dot product and cosine similarity</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Embed a document collection and search it by meaning</li><li>Explain exact versus approximate search, and tune the trade-off</li><li>Predict which queries meaning search will miss</li><li>Choose an embedding model with your own numbers</li><li>Swap models without breaking search</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-embed eval</code> prints <b>PASS</b>: semantic recall@10 of 0.75 or higher on the 50 labeled questions</li>
+    <li>You can name the query type where keyword search beat meaning search in your run, and say why</li>
+    <li>Searching an index with vectors from a different model raises an error instead of returning nonsense</li>
+  </ul>
+</div>
+
+<h2><span class="sn">16.2</span>The system you will build</h2>
+<p>Two moments matter. At <b>index time</b>, an embedding model turns every article into a list of numbers and the index stores them. At <b>query time</b>, the <i>same</i> model turns the question into numbers, and the index returns the closest articles.</p>
+<figure><img src="figures/part3/fig16-1.png" class="w100"/><figcaption><b>Figure 16.1</b> Semantic search inside Spoke. Blue is this chapter. The fingerprint check stops a query from one model being compared with vectors from another, a bug that returns plausible-looking garbage instead of an error.</figcaption></figure>
+<p>The corpus lives in <code>data/spoke/</code>: 40 help articles, 6 staff-only notes and 59 catalog pages, plus 50 real-style customer questions, each labeled with the article that answers it, and 10 the help center cannot answer.</p>
+
+<h2><span class="sn">16.3</span>From words to vectors</h2>
+<p>Picture a map where every sentence has a spot. Sentences about broken chains sit in one neighborhood, sentences about refunds in another. An embedding is the coordinates of that spot, with a few hundred directions instead of two.</p>
+<figure><img src="figures/part3/fig16-2.png" class="w100"/><figcaption><b>Figure 16.2</b> Left: the question lands near the drivetrain articles even though it shares no words with “derailleur adjustment”. Right: the cases where nearby is not the same as correct.</figcaption></figure>
+<p>“Close” is measured with cosine similarity: the angle between two arrows, ignoring their length. If you scale every vector to length 1 first, cosine similarity is a plain dot product, which is why every vector store normalizes on the way in.</p>
+{{listing:ch16-embeddings/src/spoke_embed/embedders.py:normalize|Listing 16.1|Normalize once, then a dot product is cosine}}
+
+<div class="callout insight"><div class="callout-h">Insider insight · Similarity scores are not probabilities</div>
+<p>A cosine of 0.82 does not mean “82% relevant”. Each model spreads its scores differently: one puts unrelated text at 0.1, another at 0.6. Never hard-code a cutoff copied from a blog post. If you need a threshold, set it from your own labeled questions, and set it again whenever you change models.</p></div>
+
+<h2><span class="sn">16.4</span>Exact search</h2>
+<p>The simplest index compares the question with every stored vector and sorts. It is called flat or brute-force search, and it is perfectly accurate. Under about 100,000 vectors it is also fast enough: one matrix multiply.</p>
+{{listing:ch16-embeddings/src/spoke_embed/index.py:flat|Listing 16.2|Exact search that knows which model made its vectors}}
+<ol class="callnotes">
+<li>The index stores a fingerprint: model name, version and dimensions.</li>
+<li>A query from a different model is refused. Vectors from two models live in unrelated spaces, so comparing them returns confident nonsense.</li>
+<li>Because rows are unit length, one matrix product scores every document at once.</li>
+</ol>
+
+<h2><span class="sn">16.5</span>Approximate search, in plain words</h2>
+<p>At millions of vectors, comparing against every one is too slow. Approximate nearest neighbor (ANN) indexes look at a small, promising part of the collection and accept that they will sometimes miss a true neighbor. The miss rate is a dial you control.</p>
+<p><b>IVF</b> (inverted file) groups vectors into clusters ahead of time. A query checks the cluster centers, then scans only the closest few clusters. <code>nprobe</code> is how many it scans.</p>
+<figure><img src="figures/part3/fig16-3.png" class="w100"/><figcaption><b>Figure 16.3</b> IVF on the help center with 8 clusters. Scanning 2 clusters finds about half of the true top 10; scanning all 8 is exact search again. These are the numbers <code>spoke-embed eval</code> prints.</figcaption></figure>
+{{listing:ch16-embeddings/src/spoke_embed/index.py:ivf|Listing 16.3|An IVF index in 25 lines}}
+<p><b>HNSW</b> (hierarchical navigable small world), the index in pgvector, Qdrant, Elasticsearch and most vector databases, works like a road network. Each vector links to a few close neighbors, and upper layers hold long-distance “highways”. A search starts on the highway and walks downhill toward the query. Its dial is <code>ef_search</code>: how many candidates to keep while walking.</p>
+<p class="realworld"><b>In the wild:</b> Spotify replaced its Annoy library with Voyager, an HNSW-based library it open-sourced in 2023 for nearest-neighbor search in recommendations (<a href="https://engineering.atspotify.com/introducing-voyager-spotifys-new-nearest-neighbor-search-library">Spotify Engineering</a>). Meta’s FAISS offers both IVF and HNSW, which is where most of the vocabulary in this section comes from.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Measure ANN recall separately</div>
+<p>Two different “recalls” hide in every search system. <i>Retrieval recall</i> asks whether the right article came back. <i>ANN recall</i> asks whether the approximate index returned the same top 10 as exact search would. Measure the second one on its own, so you never spend a week tuning prompts for a miss caused by <code>nprobe=1</code>.</p></div>
+
+<h2><span class="sn">16.6</span>Where embeddings fail: codes, names and negation</h2>
+<p>Embedding models compress meaning, and compression loses detail. Four kinds of query suffer:</p>
+<table class="dense">
+<thead><tr><th>Query type</th><th>Example</th><th>Why meaning search struggles</th></tr></thead>
+<tbody>
+<tr><td>Part numbers and codes</td><td><code>SC-DR-12</code></td><td>SC-DR-11 and SC-DR-12 mean almost the same thing to a model</td></tr>
+<tr><td>Rare names</td><td>“Hawthorne store”</td><td>Rare words get vague vectors near similar-sounding words</td></tr>
+<tr><td>Negation</td><td>“bikes with <i>no</i> battery”</td><td>“with” and “without” land close together</td></tr>
+<tr><td>Exact numbers</td><td>“47 cm frame”</td><td>Numbers are tokens, not quantities, to the model</td></tr>
+</tbody></table>
+<p>Keyword search with BM25 is the classic partner. It scores rare exact words highly and does not care about meaning at all, which is exactly what codes and names need.</p>
+{{listing:ch16-embeddings/src/spoke_embed/keyword.py:bm25|Listing 16.4|BM25, the keyword baseline every search system still runs}}
+<div class="callout insight"><div class="callout-h">Insider insight · Split your eval by query type</div>
+<p>One overall recall number hides the failure that matters. Tag every labeled question with a type (lookup, how-to, policy) and report recall per type. In the lab, the offline embedder ties keyword search on lookups and how-tos, and loses on policy questions. That one table tells you where to spend the next week.</p></div>
+
+<h2><span class="sn">16.7</span>Picking an embedding model on your data</h2>
+<p>Public leaderboards such as MTEB rank models across dozens of tasks. Use them to pick three candidates, never to pick the winner. Your corpus, your customers’ words and your languages decide that.</p>
+<table class="dense">
+<thead><tr><th>Question</th><th>What to check</th></tr></thead>
+<tbody>
+<tr><td>Does it find the right article?</td><td>Recall@10 and MRR on your 50 labeled questions, per query type</td></tr>
+<tr><td>What does it cost?</td><td>Price per million tokens × corpus size × how often you re-embed</td></tr>
+<tr><td>How big are the vectors?</td><td>Dimensions × 4 bytes × chunk count is your memory bill (Chapter 17 shrinks it)</td></tr>
+<tr><td>Which languages?</td><td>Ask the same 10 questions in each customer language against English articles</td></tr>
+<tr><td>Can you run it yourself?</td><td>Open-weights models run on a CPU for small corpora, with no data leaving your network</td></tr>
+</tbody></table>
+<p><b>Multilingual queries.</b> A multilingual embedding model maps “¿cuánto cuesta devolver una bici?” close to the English returns article, so one index can serve many languages. Check it with translated questions; do not assume it from the model card.</p>
+
+<h2><span class="sn">16.8</span>Re-embedding without downtime</h2>
+<p>A new model means a new space. Every stored vector must be recomputed, because old and new vectors cannot be compared. Plan this from day one:</p>
+<ol>
+<li>Store the model fingerprint with every vector (Listing 16.2 does).</li>
+<li>Build the new index alongside the old one, from the same chunks.</li>
+<li>Run your labeled questions against both. Switch only if the new one wins.</li>
+<li>Flip queries to the new index in one release, keep the old one for a quick rollback, then delete it.</li>
+</ol>
+<p>Teams call this a blue-green re-index. It costs one extra copy of the index for a few days, which is cheap next to a search outage.</p>
+
+<h2><span class="sn">16.9</span>Lab: search the help center by meaning</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>90 minutes · offline first, then a real model</span></div>
+<ol class="steps">
+<li><b>Set up.</b> From the repo root: <code>uv sync --all-packages</code>. No key is needed for the first run.</li>
+<li><b>Run the offline embedder.</b> <code>uv run spoke-embed eval</code>. It learns word co-occurrence from the help center itself (latent semantic analysis), so it is free and deterministic.</li>
+<li><b>Read the per-type table.</b> Find the type where keyword search wins. Open two of those questions in <code>data/spoke/evals/questions.jsonl</code> and the articles they should match.</li>
+<li><b>Try a real model.</b> <code>uv sync --all-packages --extra local</code>, then <code>uv run spoke-embed eval --embedder local</code> to run an open-weights model on your CPU. Or add a key to <code>.env</code> and use <code>--embedder api:text-embedding-3-small</code>.</li>
+<li><b>Break it on purpose.</b> In a Python shell, build an index with one embedder and query it with another. Confirm you get a <code>ValueError</code>.</li>
+</ol>
+<p class="lab-sub">The offline run is deterministic, so yours will match this:</p>
+<pre class="out">embedder lsa-64d-b81405def1cb  docs 99  indexed in 5 ms
+search      recall@10     mrr
+semantic         0.90    0.78
+keyword          0.94    0.84
+by query type (semantic / keyword):
+  how-to      1.00 / 1.00
+  lookup      1.00 / 1.00
+  policy      0.79 / 0.88
+IVF recall vs exact, by nprobe: 1:0.27  2:0.49  4:0.75  8:1.00
+PASS (pass bar: semantic recall@10 >= 0.75)</pre>
+<div class="lab-pass"><b>Pass bar:</b> semantic recall@10 ≥ 0.75 · a one-line note on which query type each search wins · the fingerprint mismatch raises an error. Then record the same table for one real model; Chapter 19 uses it.</div>
+</div>
+
+<h2><span class="sn">16.10</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Search quality fell overnight, with no code change.</div><div class="pit-f">Someone upgraded the embedding model or its provider changed the default version. Pin the model id and compare fingerprints.</div></div>
+<div class="pit"><div class="pit-s">Exact part numbers return the wrong part.</div><div class="pit-f">Meaning search blurs codes (Figure 16.2). Route code-shaped queries to keyword search, or run both (Chapter 19).</div></div>
+<div class="pit"><div class="pit-s">Queries embed badly, documents look fine.</div><div class="pit-f">Some models expect a prefix such as “query:” or a separate query mode. Read the model card; a missing prefix can cost several points of recall.</div></div>
+<div class="pit"><div class="pit-s">Recall is great in testing and poor in production.</div><div class="pit-f">Your test questions were written by someone who had read the articles. Rebuild the set from real search logs.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Hosted embeddings</td><td>One provider’s small model</td><td>OpenAI text-embedding-3, Voyage, Cohere Embed, Gemini embedding</td></tr>
+<tr><td>Open-weights embeddings</td><td>BGE small via fastembed</td><td>E5, Nomic Embed, Qwen3-Embedding, Jina embeddings</td></tr>
+<tr><td>ANN libraries</td><td>FAISS</td><td>hnswlib, Spotify Voyager, ScaNN, USearch</td></tr>
+<tr><td>Benchmarks</td><td>Your 50 questions</td><td>MTEB leaderboard (to shortlist only)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">16.11</span>Interview lens</h2>
+<div class="qa"><div class="q">“How does approximate nearest neighbor search trade accuracy for speed?”</div>
+<div class="a">It only examines part of the collection: the closest clusters (IVF) or a greedy walk through a neighbor graph (HNSW). A knob (<code>nprobe</code>, <code>ef_search</code>) sets how much it examines. Measure recall against exact search on a sample of real queries and choose the smallest setting that meets your target.</div></div>
+<div class="qa"><div class="q">“A user searches a part number and gets nothing useful. Why?”</div>
+<div class="a">Embeddings capture meaning, not exact strings, so near-identical codes collapse together. Add keyword search for code-shaped queries or fuse both rankings, and add the failing query to the eval set.</div></div>
+<div class="qa"><div class="q">“We want to switch embedding models. What is your plan?”</div>
+<div class="a">Fingerprint every vector, build the new index in parallel, compare both on the labeled set per query type, switch reads in one release, keep the old index for rollback, then delete it.</div></div>
+
+<h2><span class="sn">16.12</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does normalizing vectors let you use a dot product instead of cosine similarity?</li>
+<li>Your ANN recall is 0.99 but retrieval recall is 0.60. Is the index the problem?</li>
+<li>Give two query types where BM25 beats an embedding model, with an example each.</li>
+<li>What breaks if you embed questions with model B and search an index built with model A?</li>
+<li>Why is a similarity cutoff of 0.75 copied from a tutorial a bad idea?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Translate 10 of the labeled questions into a second language and measure recall@10 with the local model. Then try a multilingual model and compare.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add an <code>embedding_model</code> column next to every stored vector in your system, and a check that refuses mixed queries. It takes an hour, and it turns the next model upgrade from a silent quality drop into a planned migration.</p>
+<p class="next"><b>Next:</b> Chapter 17 puts these vectors into real stores, pgvector and Qdrant, and shows why filtering is where most vector search bugs hide.</p>
+</div>

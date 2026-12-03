@@ -1,4 +1,5 @@
 """Question -> SQL with a compact schema, a semantic layer and a few examples."""
+
 from __future__ import annotations
 import re
 import sqlite3
@@ -24,11 +25,20 @@ def schema_text(path: str) -> str:
     Built by the app on its own connection; the model's queries never get PRAGMA access."""
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     out = []
-    for (name, ddl) in con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'"):
+    for name, ddl in con.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
+    ):
         out.append(ddl)
-        for col, typ in [(r[1], r[2]) for r in con.execute(f"PRAGMA table_info({name})")]:
+        for col, typ in [
+            (r[1], r[2]) for r in con.execute(f"PRAGMA table_info({name})")
+        ]:
             if typ == "TEXT" and col not in ("email", "name"):
-                vals = [v[0] for v in con.execute(f"SELECT DISTINCT {col} FROM {name} LIMIT 3")]
+                vals = [
+                    v[0]
+                    for v in con.execute(
+                        f"SELECT DISTINCT {col} FROM {name} LIMIT 3"
+                    )
+                ]
                 out.append(f"-- {name}.{col} examples: {vals}")
     return "\n".join(out)
 
