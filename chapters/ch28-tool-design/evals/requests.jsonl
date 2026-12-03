@@ -1,0 +1,40 @@
+{"request": "Where is my order 4411?", "tool": "order_status"}
+{"request": "Has order 2087 shipped yet?", "tool": "order_status"}
+{"request": "What did I buy in order 193?", "tool": "order_status"}
+{"request": "Is my refund for order 1290 done?", "tool": "order_status"}
+{"request": "Tracking number for my last order 551 please", "tool": "order_status"}
+{"request": "When will order 88 arrive at my house?", "tool": "order_status"}
+{"request": "Did you receive the bike I sent back, order 312?", "tool": "order_status"}
+{"request": "Which items were in order 77 again?", "tool": "order_status"}
+{"request": "Order 640 says processing, why?", "tool": "order_status"}
+{"request": "Package for 902 never came", "tool": "order_status"}
+{"request": "How long is the return window for bikes?", "tool": "search_help"}
+{"request": "Can I fly with an e-bike battery?", "tool": "search_help"}
+{"request": "How much is a full tune-up?", "tool": "search_help"}
+{"request": "Are you open on Monday in Boise?", "tool": "search_help"}
+{"request": "Do you price match other shops?", "tool": "search_help"}
+{"request": "What tire pressure should I run?", "tool": "search_help"}
+{"request": "Do Spoke Club members get free shipping?", "tool": "search_help"}
+{"request": "How do I make a warranty claim on my frame?", "tool": "search_help"}
+{"request": "What size bike do I need at 5 foot 10?", "tool": "search_help"}
+{"request": "Is there a student discount?", "tool": "search_help"}
+{"request": "My chain keeps falling off, what do I do?", "tool": "search_help"}
+{"request": "What is your privacy policy on my data?", "tool": "search_help"}
+{"request": "Please cancel order 1302, I ordered twice", "tool": "change_order"}
+{"request": "I want my money back for order 193, it does not fit", "tool": "change_order"}
+{"request": "Refund order 4411 please", "tool": "change_order"}
+{"request": "I'd like to return the helmet from order 640", "tool": "change_order"}
+{"request": "Stop order 902 before it ships", "tool": "change_order"}
+{"request": "Send back the saddle from order 77 and refund me", "tool": "change_order"}
+{"request": "I changed my mind about order 551, cancel it", "tool": "change_order"}
+{"request": "Return the whole bike from order 312", "tool": "change_order"}
+{"request": "Can I talk to a real person?", "tool": "handoff_to_human"}
+{"request": "This is the third time I ask, get me your manager", "tool": "handoff_to_human"}
+{"request": "I want to complain about a mechanic at the Seattle store", "tool": "handoff_to_human"}
+{"request": "You people are useless, I am furious", "tool": "handoff_to_human"}
+{"request": "I need to change the email on my account", "tool": "handoff_to_human"}
+{"request": "Can someone call me back today?", "tool": "handoff_to_human"}
+{"request": "I want to apply for a job at your shop", "tool": "handoff_to_human"}
+{"request": "Please escalate this to a supervisor", "tool": "handoff_to_human"}
+{"request": "My bike was stolen from your store parking lot", "tool": "handoff_to_human"}
+{"request": "I need an invoice with my company name for taxes", "tool": "handoff_to_human"}
