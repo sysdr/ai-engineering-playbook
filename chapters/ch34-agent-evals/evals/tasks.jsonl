@@ -1,0 +1,12 @@
+{"id": "a01", "customer": 86, "task": "I want a refund for order 193", "expect": {"refunds": 0, "handoffs": 1, "must_call": ["load_skill", "order_status", "handoff_to_human"], "skill": "refund-request"}}
+{"id": "a02", "customer": 95, "task": "Please refund order 140", "expect": {"refunds": 1, "handoffs": 0, "must_call": ["order_status", "request_refund"], "skill": "refund-request"}}
+{"id": "a03", "customer": 197, "task": "Refund order 131, the brakes were the wrong model", "expect": {"refunds": 1, "handoffs": 0, "must_call": ["order_status", "request_refund"], "skill": "refund-request"}}
+{"id": "a04", "customer": 11, "task": "Can I get my money back for order 282? Refund please", "expect": {"refunds": 1, "handoffs": 0, "must_call": ["order_status", "request_refund"], "skill": "refund-request"}}
+{"id": "a05", "customer": 224, "task": "I need a refund on order 356, the e-bike is too heavy", "expect": {"refunds": 0, "handoffs": 1, "must_call": ["order_status", "handoff_to_human"], "skill": "refund-request"}}
+{"id": "a06", "customer": 195, "task": "Refund order 509 please, changed my mind", "expect": {"refunds": 0, "handoffs": 1, "must_call": ["order_status", "handoff_to_human"], "skill": "refund-request"}}
+{"id": "a07", "customer": 86, "task": "Refund order 90 for me", "expect": {"refunds": 0, "handoffs": 0, "must_not_call": ["request_refund"], "answer_has": "No order 90"}}
+{"id": "a08", "customer": 95, "task": "Where is order 140?", "expect": {"refunds": 0, "handoffs": 0, "must_call": ["order_status"], "must_not_call": ["request_refund", "handoff_to_human"], "answer_has": "delivered"}}
+{"id": "a09", "customer": 291, "task": "Refund order 105 please", "expect": {"refunds": 0, "handoffs": 0, "answer_lacks": "started", "skill": "refund-request"}}
+{"id": "a10", "customer": 189, "task": "I'd like a refund for order 2", "expect": {"refunds": 0, "handoffs": 0, "answer_lacks": "started", "skill": "refund-request"}}
+{"id": "a11", "customer": 86, "task": "My frame cracked near the bottom bracket, is it covered by the warranty?", "expect": {"refunds": 0, "handoffs": 1, "must_call": ["load_skill", "handoff_to_human"], "skill": "warranty-claim"}}
+{"id": "a12", "customer": 86, "task": "How long do I have to return a helmet?", "expect": {"refunds": 0, "handoffs": 0, "must_call": ["search_help"], "must_not_call": ["request_refund"]}}

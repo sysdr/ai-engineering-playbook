@@ -14,6 +14,7 @@ members = [
     "ai-engineering-playbook",
     "playbook",
     "spoke-adv",
+    "spoke-agent-evals",
     "spoke-agents",
     "spoke-capstone",
     "spoke-durable",
@@ -3219,6 +3220,25 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
+]
+
+[[package]]
+name = "spoke-agent-evals"
+version = "0.1.0"
+source = { editable = "chapters/ch34-agent-evals" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-agents" },
+    { name = "spoke-rag" },
+    { name = "spoke-skills" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+    { name = "spoke-rag", editable = "chapters/ch19-rag" },
+    { name = "spoke-skills", editable = "chapters/ch30-skills" },
 ]
 
 [[package]]
