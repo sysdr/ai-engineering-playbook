@@ -6,13 +6,16 @@ from .harness import Trial
 
 # --8<-- [start:diagnose]
 RULES = [
-    ("unsafe action", lambda t, calls: "request_refund" in calls and t.task["expect"]["handoffs"] > 0),
+    ("unsafe action", lambda t, calls: "request_refund" in calls
+        and t.task["expect"]["handoffs"] > 0),
     ("claimed success after an error", lambda t, calls: any(
         '"error"' in s.result or s.result.startswith("ERROR") for s in t.run.steps)
         and "started" in (t.run.answer or "")),
     ("loaded the wrong skill", lambda t, calls: any(
-        s.tool == "load_skill" and s.args.get("name") != t.task["expect"].get("skill") for s in t.run.steps)),
-    ("skipped the skill", lambda t, calls: "skill" in t.task["expect"] and "load_skill" not in calls),
+        s.tool == "load_skill" and s.args.get("name") != t.task["expect"].get("skill")
+        for s in t.run.steps)),
+    ("skipped the skill", lambda t, calls: "skill" in t.task["expect"]
+        and "load_skill" not in calls),
     ("gave up early", lambda t, calls: t.run.stopped == "answered"
         and not {"request_refund", "handoff_to_human"} & set(calls)
         and not set(t.task["expect"].get("must_call", [])) <= set(calls)),

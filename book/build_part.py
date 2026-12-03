@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 import pathlib
 import re
+import textwrap
 import sys
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
@@ -37,7 +38,21 @@ PART_TEXT = {
                "One command, <code>spoke-capstone report</code>, checks all of it.",
         "tag": "v0.3",
     },
+    "IV": {
+        "sub": "Level 3 · Chapters 27 to 37",
+        "lead": "Part III built features that answer. Part IV builds agents that act: they pick tools, follow "
+                "skills, work for hours, write code and use websites, and change real data in the shop. Every chapter "
+                "measures what the agent did, not what it said, and puts something other than the model between "
+                "its mistakes and your customers.",
+        "cap": "<b>Part capstone · An agent you can let act.</b> Tools that pass a linter; refunds refused without "
+               "a signed-in user; a skill that passes the spec; payments that survive a crash; memory across "
+               "sessions; pass^k reported honestly; coding and browser agents behind gates; refunds above $100 "
+               "approved by the right role; a tamper-evident audit log. One command, "
+               "<code>spoke-hitl report</code>, checks all of it.",
+        "tag": "v0.4",
+    },
 }
+ART = {"III": "figures/part3.png", "IV": "figures/part4.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:
@@ -47,23 +62,27 @@ def snippet(path: pathlib.Path, tag: str) -> str:
     m = re.search(rf"(?:#|<!--|--) --8<-- \[start:{tag}\][^\n]*\n(.*?)\n[^\n]*--8<-- \[end:{tag}\]", txt, re.S)
     if not m:
         raise SystemExit(f"missing snippet {tag!r} in {path}")
-    return m.group(1).rstrip("\n")
+    return textwrap.dedent(m.group(1)).rstrip("\n")
 
 
 def listing(m: re.Match) -> str:
     rel, tag, num, cap = m.group(1), m.group(2), m.group(3), m.group(4)
     path = ROOT / "chapters" / rel
-    code = snippet(path, tag)
-    for line in code.splitlines():
-        if len(re.sub(r"\s*#\s*\(\d\).*$", "  #(n)", line)) > 84:
-            print(f"warning: {rel}:{tag} has a line over 84 columns")
+    code = re.sub(r"\s*# fmt: (skip|off|on)$", "", snippet(path, tag), flags=re.M)  # tooling noise
+    prose = path.suffix == ".md"  # markdown wraps like text; code must fit
+    width = max(len(re.sub(r"\s*#\s*\(\d\).*$", "  #(n)", l)) for l in code.splitlines())
+    style = ""
+    if not prose and width > 84:
+        if width > 92:
+            print(f"warning: {rel}:{tag} is {width} columns; it will be clipped")
+        style = f' style="font-size:{max(6.8, 7.5 * 84 / width):.2f}pt"'
     out = highlight(code, get_lexer_for_filename(path.name), HtmlFormatter(nowrap=True, style="friendly"))
     out = re.sub(r'<span class="c1">#\s*\((\d)\)[^<]*</span>',
                  lambda k: f'<span class="cm">{k.group(1)}</span>' + _rest(k.group(0)), out)
     lines = out.rstrip("\n").split("\n")
     body = "".join(f'<span class="ln">{i + 1}</span>{l}\n' for i, l in enumerate(lines))
     return (f'<div class="listing"><div class="lst-h"><span><b>{num}</b> {cap}</span>'
-            f'<span class="path">{path.resolve().relative_to(ROOT)}</span></div><pre class="code">{body}</pre></div>')
+            f'<span class="path">{path.resolve().relative_to(ROOT)}</span></div><pre class="code{' prose' if prose else ''}"{style}>{body}</pre></div>')
 
 
 def _rest(span: str) -> str:
@@ -99,9 +118,12 @@ def build(part_id: str) -> pathlib.Path:
 @page partopen {{ counter-reset: page {starts[part_id]}; }}
 @page chopen {{ counter-reset: none; }}
 .part-open h1 {{ string-set: parthead "Part {part_id} · {ptitle}"; }}
+@page chapter:right {{ @right-middle {{ content: "{level}"; background: {color}; }} }}
+@page chapter:left {{ @left-middle {{ content: "{level}"; background: {color}; }} }}
+pre.code.prose {{ white-space: pre-wrap; }}
 </style></head><body>
 <section class="part-open" style="--c:{color}">
-  <div class="po-art"><img src="figures/part3.png"/></div>
+  <div class="po-art"><img src="{ART[part_id]}"/></div>
   <div class="po-num">PART {part_id}</div>
   <h1>{ptitle}</h1>
   <p class="po-sub">{meta['sub']} · Spoke tag {meta['tag']}</p>

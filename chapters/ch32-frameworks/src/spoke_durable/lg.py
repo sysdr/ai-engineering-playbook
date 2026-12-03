@@ -30,7 +30,8 @@ def build(world: Outside, checkpointer, crashes: list[str], order: dict = ORDER)
         pid = pay(order["total"], key=f"refund-{order_id}").result()
         if crashes and crashes.pop(0) == "pay":
             raise Crash("pod evicted")
-        email(order["customer"], f"Refund {pid} for ${order['total']:.2f} is on its way.").result()
+        note = f"Refund {pid} for ${order['total']:.2f} is on its way."
+        email(order["customer"], note).result()
         return pid
 
     return refund

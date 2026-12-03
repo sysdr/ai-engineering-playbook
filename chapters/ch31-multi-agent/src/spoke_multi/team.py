@@ -58,8 +58,10 @@ def run_team(message: str, tools: dict, max_workers: int = 4) -> TeamRun:
     calls = [plan, final]
     return TeamRun(
         final.text, briefs, workers,
-        tokens=sum(w.tokens for w in workers) + sum(c.input_tokens + c.output_tokens for c in calls),
-        peak_context=max([w.peak_context for w in workers] + [c.input_tokens for c in calls]),
+        tokens=sum(w.tokens for w in workers)
+        + sum(c.input_tokens + c.output_tokens for c in calls),
+        peak_context=max([w.peak_context for w in workers]
+                         + [c.input_tokens for c in calls]),
         seconds=time.perf_counter() - t0,
     )  # fmt: skip
 

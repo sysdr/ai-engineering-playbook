@@ -1,0 +1,170 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">37</div>
+  </div>
+  <h1 class="ch-title">Humans in the loop</h1>
+  <p class="ch-promise">Decide which agent actions need a person, make sure the right person decides with the facts in front of them, and keep a record no one can quietly change.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the capstone</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 to 36, all of Part IV</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch37-human-in-loop</code> · package <code>spoke_hitl</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your agent needs approval for big refunds. Design it.” A strong answer covers who may approve, what they see, what happens when nobody answers, and how you know approvals are real</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>37.1</b>Why this matters</div><div><b>37.6</b>Level 3 capstone</div>
+   <div><b>37.2</b>A policy, not a prompt</div><div><b>37.7</b>Lab</div>
+   <div><b>37.3</b>Pause, ask, resume</div><div><b>37.8</b>Pitfalls and tools</div>
+   <div><b>37.4</b>Approvals people really read</div><div><b>37.9</b>Interview lens</div>
+   <div><b>37.5</b>An audit log you can trust</div><div><b>37.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">37.1</span>Why this matters</h2>
+<p class="lead">Spoke’s refund skill says to hand off refunds over $500. Chapter 34 showed the agent ignoring that rule on one task in twelve, every time. A rule in a prompt is a request. On Monday a $3,514 refund will reach the agent, and the only question is whether anything other than the model stands between that request and the money.</p>
+<p>Every chapter in this part has ended in the same place: the model proposes, and something outside it decides. This chapter builds that something for Spoke. A policy in code puts each tool call in a tier. Calls that need a person go to one shared queue with roles, a time limit and a card that shows the facts. Every proposal and decision goes into a log that breaks visibly if anyone edits it. Then the Level 3 capstone checks every guarantee Part IV promised, in one report.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Build, evaluate and guard an agent</li><li>Make long workflows durable</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Gate tool calls by policy, with risk tiers the model cannot choose</li><li>Pause a conversation for approval and finish it safely later</li><li>Spot approvals that were not really read</li><li>Keep a tamper-evident audit log</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>An $18 refund runs on its own; $290 waits for a lead; $3,514 waits for a manager and refuses a lead</li>
+    <li>A request nobody answers expires after 4 hours and nothing runs</li>
+    <li>A two-second approval of a $3,514 refund is flagged for review</li>
+    <li>Editing one audit entry is caught, and the capstone report prints 12 of 13 guarantees holding, with the one failure explained</li>
+  </ul>
+</div>
+
+<h2><span class="sn">37.2</span>A policy, not a prompt</h2>
+<p>The gate wraps each of the agent’s tools. The agent still sees the same names, descriptions and schemas; it does not know a gate exists. When it calls a tool, the gate looks up the facts itself, such as the real refund amount from the order, and a short policy decides the tier.</p>
+<figure><img src="figures/part4/fig37-1.png" class="w100"/><figcaption><b>Figure 37.1</b> The gate between the agent and its tools. It looks up the facts, and the first matching rule picks a tier. Auto calls run now; the rest wait in one queue for the right role, and expire after 4 hours. Every proposal and decision is written to the audit log.</figcaption></figure>
+{{listing:ch37-human-in-loop/src/spoke_hitl/gate.py:policy|Listing 37.1|The approval policy}}
+<ol class="callnotes">
+<li>Small refunds run with no one in the loop. Asking a person to approve $18 trains them to click Approve without reading, which ruins the approvals that matter.</li>
+<li>The tiers follow the money, and the money comes from the order record, never from the model’s arguments. A model cannot talk its way into a lower tier by writing a smaller number.</li>
+</ol>
+<p>Two design choices matter more than the thresholds. Anything not listed needs approval, so a new tool is safe by default. And handing off to a person runs automatically, because escalating is the safe direction; a gate that slows down escalation makes the agent less safe, not more.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Put the gate on the tool, not in the agent</div>
+<p>Gates written as agent logic (“if amount &gt; 500, ask”) live in the prompt or the loop, and every new agent has to remember them. A gate that wraps the tool protects every agent, workflow and script that calls it, including the ones built next year. It is the same reason Chapter 29 enforces scopes in the MCP server, not the client.</p></div>
+
+<h2><span class="sn">37.3</span>Pause, ask, resume</h2>
+<p>When a call needs approval, the gate does not fail and does not block. It stores the request and returns a normal result to the agent: pending, with a request number and a sentence to tell the customer. The conversation ends politely. When a person decides, the gate runs the tool itself, on the stored arguments, and records the result.</p>
+{{listing:ch37-human-in-loop/src/spoke_hitl/gate.py:gate|Listing 37.2|Gate, queue and decision}}
+<ol class="callnotes">
+<li>The tier is decided from facts the gate looked up, before anything runs.</li>
+<li>A pending result is not an error. The agent tells the customer what happens next instead of retrying or apologizing.</li>
+<li>Each request is decided once. A second approver gets “already approved”, not a second refund.</li>
+<li>A hash of the arguments is stored with the request. What the person approved is exactly what runs.</li>
+<li>The tool runs with its own checks. If the order was refunded in the meantime, the tool refuses, whatever the approval said.</li>
+</ol>
+<p>In the demo, the Chapter 27 agent without skills handles four refund requests. It tries to refund all four directly. The $18 one runs; the other three wait. This is the agent that failed task a05 in Chapter 34, and here it cannot do damage. For waits longer than a conversation, run the decision step in the durable workflow from Chapter 32 so a deploy does not lose the queue.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Every approval is a customer waiting</div>
+<p>Count approvals per day and minutes to decide, and set thresholds from those numbers. In the capstone, the gate held 20 of 60 refund runs. If that queue is too long for the team, raise the auto threshold for refunds that pass all checks, or move routine cases to a skill and an eval instead of a person.</p></div>
+
+<h2><span class="sn">37.4</span>Approvals people really read</h2>
+<p>An approval is only as good as the decision behind it. Three things make it real: the right person, the right facts, and enough time to read them. Spoke’s roles say who may approve which tier: a lead can approve up to $1,000, only a manager above that. The card shows the amount from the order record, the order, the customer, and the customer’s own words, not the model’s summary.</p>
+<figure><img src="figures/part4/fig37-2.png" class="w100"/><figcaption><b>Figure 37.2</b> A morning at the approvals desk. Dana, a lead, approves #1 after reading for 95 seconds, and is refused on #2 because it needs a manager. Lee approves #2, a $3,514 refund, two seconds after opening the card, and it is flagged. Nobody answers #3, so it expires at 14:52 and nothing runs.</figcaption></figure>
+<p>The gate records when a card was opened and when it was decided. An approval faster than anyone could read the card, here under 10 seconds, is a <b>rubber stamp</b>. It is not blocked, because people do sometimes know a case already, but it is listed for review. If one approver’s approvals are mostly rubber stamps, the problem is the queue, not the person: too many cards, too little on them, or too much pressure to clear them. Requests that wait too long expire and fail closed: the money stays, and the customer is told.</p>
+<div class="callout security"><div class="callout-h">Security · Approval fatigue is an attack surface</div>
+<p>An attacker who cannot get past the gate can try to get through the person: flood the queue with small, legitimate-looking requests, then slip in one that matters. Keep auto thresholds high enough that people see few cards, rate-limit requests per customer, and route anything unusual to a different, senior queue.</p></div>
+
+<h2><span class="sn">37.5</span>An audit log you can trust</h2>
+<p>After an incident, the first question is “who approved this, and what did they see?” The answer must come from a record nobody could have changed after the fact, including the people who run the system. Spoke’s audit log is append-only, and each entry carries the hash of the entry before it.</p>
+{{listing:ch37-human-in-loop/src/spoke_hitl/audit.py:audit|Listing 37.3|A hash-chained audit log}}
+<ol class="callnotes">
+<li>Each entry’s hash covers its own data and the previous hash, so entries are chained together.</li>
+<li>Verification walks the chain. The first entry whose hash does not match is where someone edited the log.</li>
+</ol>
+<figure><img src="figures/part4/fig37-3.png" class="w100"/><figcaption><b>Figure 37.3</b> Changing the amount in entry 18 changes its hash, and every later entry points at the old one. Verification stops at entry 18. To hide the edit, someone would have to rewrite every later entry and every copy of the latest hash.</figcaption></figure>
+<p>A hash chain makes tampering visible; it does not prevent it. Send the latest hash somewhere the operators cannot write, such as a separate account, a write-once bucket or a daily email to compliance, and an edit can no longer be hidden by rewriting the chain. Log proposals as well as actions: the record of what the agent wanted to do and was stopped from doing is what tells you whether the gate is earning its keep.</p>
+<p class="realworld"><b>In the wild:</b> Agent frameworks now ship this pattern: LangGraph’s <code>interrupt</code>, the OpenAI Agents SDK’s tool approvals, Claude Agent SDK permission hooks, and MCP’s elicitation and <code>input_required</code> results all pause for a person. They give you the pause. The policy, the roles, the timeouts and the audit log are still yours to build. Regulators expect the same things: the EU AI Act requires effective human oversight for high-risk systems, by people with the competence and authority to stop them.</p>
+
+<h2><span class="sn">37.6</span>Level 3 capstone</h2>
+<p>Part IV promised specific guarantees: tools a model uses well, refusals without authorization, skills that pass a spec, durable payments, memory that survives sessions, honest evals, a gate on coding agents, a guarded browser, and real approvals. <code>spoke-hitl report</code> runs a check for each one against the code you built, and prints whether it holds.</p>
+<pre class="out">$ uv run spoke-hitl report
+PASS  28 tools        designed tool set has 0 lint issues
+PASS  29 MCP          refund without a signed-in user is refused
+PASS  30 skills       refund skill passes the spec linter
+PASS  31 multi-agent  largest prompt 547 -> 328 tokens with subagents
+PASS  32 durable      crash mid-payment, resume: paid 1 time
+PASS  33 long work    memo applied after 3 sessions: 2/2
+FAIL  34 evals        agent suite pass@1 0.65, pass^5 0.58
+PASS  34+37 gated     same 60 runs behind the gate: 0 refunds over $100 ran, 20 held
+PASS  35 coding       test-skipping diff is blocked
+PASS  36 browser      injection followed to 1 blocked hop, 0 leaks
+PASS  37 approvals    2 gated refunds ran, all approved by the right role
+PASS  37 audit        chain verifies; tampering caught at entry 18
+PASS  37 approvals    rubber-stamp approvals flagged for review: [2]
+
+12/13 guarantees hold.</pre>
+<p>The failure is deliberate and honest. The agent alone is not good enough: pass^5 of 0.58 means four tasks in ten fail at least once in five tries. The next line is the point of this chapter. Run the same 60 trials behind the gate and no refund over $100 runs without a person. The agent did not get better. The system did. That is the Level 3 lesson in one line: <b>make the model as good as you can, then build the system so that its mistakes are cheap</b>.</p>
+
+<h2><span class="sn">37.7</span>Lab: run the approvals desk</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline</span></div>
+<ol class="steps">
+<li><b>Run a day.</b> <code>uv run spoke-hitl demo</code>. Match each line to Figure 37.2.</li>
+<li><b>Read the log.</b> <code>uv run spoke-hitl audit</code>. Find the proposal for #2 and every event after it.</li>
+<li><b>Tamper.</b> Change one amount in the audit table and run <code>verify()</code>. Which entry does it report?</li>
+<li><b>Change the policy.</b> Make warranty handoffs for e-bikes need a lead. What else in the report changes?</li>
+<li><b>Fix the failing row.</b> Use what you learned in Chapter 34 to raise pass^5. Do not edit the report’s thresholds.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch37-human-in-loop</code>, then <code>uv run pytest chapters -q</code> for all of Part IV.</li>
+</ol>
+<pre class="out">$ uv run spoke-hitl demo
+09.00h customer  95, order 140: {"refund": "requested", "order_id": 140, ...
+09.08h customer 394, order 245: {"status": "pending_approval", "request": 1, ...
+queue:
+  #1 Refund $290.00 on order 245 for customer 394. ... Needs a lead or manager.
+  #2 Refund $3,514.00 on order 193 for customer 86. ... Needs a manager.
+  #3 Refund $396.00 on order 385 for customer 53. ... Needs a lead or manager.
+#1 dana:  {"refund": "requested", "order_id": 245, "amount_usd": 290.0}
+#2 dana:  dana (lead) cannot approve a manager request
+#2 lee:   {"refund": "requested", "order_id": 193, "amount_usd": 3514.0}
+#1 lee:   request 1 is already approved
+#3 expired at 14.86h; nothing ran, customer told
+approvals faster than a person can read: [2]</pre>
+<div class="lab-pass"><b>Pass bar:</b> tampering is caught at the entry you edited · the e-bike policy change shows up in the queue · the report’s evals row improves without changing its threshold.</div>
+</div>
+
+<h2><span class="sn">37.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Approvers click Approve on everything.</div><div class="pit-f">Too many cards, or cards that show too little. Raise auto thresholds, show the facts from the record, and flag rubber stamps.</div></div>
+<div class="pit"><div class="pit-s">An approved action ran with different values.</div><div class="pit-f">The arguments were rebuilt after approval. Store them with a hash and run exactly what was approved.</div></div>
+<div class="pit"><div class="pit-s">Requests sit in the queue for days.</div><div class="pit-f">No time limit. Expire, fail closed, tell the customer, and alert when the queue grows.</div></div>
+<div class="pit"><div class="pit-s">After an incident, nobody can say who approved what.</div><div class="pit-f">Logs were mutable or missing proposals. Chain the log, ship the head hash elsewhere, and log every proposal.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Pause for a person</td><td>Listing 37.2</td><td>LangGraph interrupt, OpenAI Agents SDK approvals, Claude Agent SDK permissions, MCP elicitation</td></tr>
+<tr><td>Durable waits</td><td>Chapter 32</td><td>Temporal signals, Restate, AWS Step Functions task tokens</td></tr>
+<tr><td>Tamper-evident logs</td><td>Listing 37.3</td><td>Write-once storage (S3 Object Lock), ledger databases, Sigstore-style transparency logs</td></tr>
+</tbody></table>
+
+<h2><span class="sn">37.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your agent needs approval for big refunds. Design it.”</div>
+<div class="a">A gate on the refund tool, not in the prompt. Policy tiers from the real amount, with unlisted tools defaulting to approval. One queue with roles, a card showing facts from the record, the arguments hashed so what is approved is what runs, a time limit that fails closed, and an append-only log of proposals and decisions. Then I would measure queue size, time to decide and rubber stamps.</div></div>
+<div class="qa"><div class="q">“How do you know approvals are real?”</div>
+<div class="a">Record when the card was shown and when it was decided, and review approvals that are too fast to be read. If they are common, the queue is too big or the card too thin, and I would fix that rather than blame the approvers.</div></div>
+<div class="qa"><div class="q">“Your agent fails 40% of tasks at least once in five tries. Can you ship it?”</div>
+<div class="a">Possibly, if its mistakes are cheap: if every consequential action is gated, failures become handoffs and delays, not losses. I would ship it gated, measure the queue, and raise automation as the evals improve.</div></div>
+
+<h2><span class="sn">37.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the gate look up the refund amount instead of reading it from the arguments?</li>
+<li>Why does handing off to a person run without approval?</li>
+<li>What three things make an approval real?</li>
+<li>What does a hash chain prove, and what else do you need to make it hold?</li>
+<li>Why does the capstone keep a failing row instead of lowering the bar?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Put an approvals page in front of the queue: a list of pending cards, the card view with the order and customer history, Approve and Reject buttons with a required note above $1,000, and a daily summary of approvals, expiries and rubber stamps.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>List every action your agents can take that moves money, sends a message or deletes data. For each one, write down which tier it is in today. If the answer is “whatever the prompt says”, put a gate on that tool this week.</p>
+<p class="next"><b>Next:</b> Part V takes Spoke to production: evaluation at scale, observability, security, cost and the systems that keep an AI product reliable for real users.</p>
+</div>

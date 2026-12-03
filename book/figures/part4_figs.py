@@ -684,6 +684,104 @@ def f36_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 37
+@fig("fig37-1")
+def f37_1():
+    W, H = 1000, 450
+    o = head(W, H)
+    o += node(20, 150, 150, 70, "Agent", "same tools as before", accent=True)
+    o += path([(170, 185), (214, 185)])
+    o += tag(192, 140, "call", INK, 9)
+    o += group(220, 20, 260, 330, "GATE · policy, not the model")
+    o += node(240, 64, 220, 56, "Look up the facts", "amount from the order", size=11)
+    o += path([(350, 120), (350, 150)])
+    o += diamond(350, 190, 150, 70, "tier_for()", accent=True)
+    o += text(350, 290, "first matching rule wins;", 9.5, 500, MUTED)
+    o += text(350, 308, "unlisted tools need approval", 9.5, 500, MUTED)
+    tiers = [("auto", "reads, handoff, refund up to $100", "runs now", 50),
+             ("approve", "refund up to $1,000", "lead or manager", 150),
+             ("manager", "refund over $1,000", "manager only", 250)]
+    for i, (t, a, b, y) in enumerate(tiers):
+        o += node(540, y, 220, 64, t, a, accent=(i == 0), size=12)
+        o += text(780, y + 36, b, 10, 600, INK, anchor="start")
+    o += path([(425, 190), (500, 190), (500, 82), (534, 82)], muted=True)
+    o += path([(425, 190), (534, 190)], muted=True)
+    o += path([(500, 190), (500, 282), (534, 282)], muted=True)
+    o += f'<rect x="530" y="140" width="440" height="184" rx="8" fill="none" stroke="{WARN}" stroke-width="1.2" stroke-dasharray="5 4"/>'
+    o += text(750, 342, "held in one queue · expire after 4 hours · nothing runs", 9.5, 600, WARN)
+    o += store(240, 370, 220, 64, "Audit log", "every proposal and decision")
+    o += path([(350, 350), (350, 364)], muted=True)
+    return o + "</svg>"
+
+
+@fig("fig37-2")
+def f37_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    x0, x1 = 80, 960
+    def X(h):
+        return x0 + (h - 9) / (15 - 9) * (x1 - x0)
+    o += f'<line x1="{x0}" y1="320" x2="{x1}" y2="320" stroke="{INK}" stroke-width="1.2"/>'
+    for h in range(9, 16):
+        o += f'<line x1="{X(h)}" y1="316" x2="{X(h)}" y2="324" stroke="{INK}" stroke-width="1.2"/>'
+        o += text(X(h), 342, f"{h:02d}:00", 9, 500, MUTED, family=MONO)
+    rows = [("order 140 · $18", 9.0, 9.0, "ran by policy", INK, None),
+            ("#1 · $290 · lead", 9.14, 9.86, "dana approves after 95 s", ACCENT, None),
+            ("#2 · $3,514 · manager", 9.28, 9.86, "dana refused · lee approves in 2 s", WARN, "rubber stamp"),
+            ("#3 · $396 · lead", 9.42, 14.86, "expired at 14:52 · nothing ran", MUTED, None)]
+    for i, (lab, a, b, note_, col, flag) in enumerate(rows):
+        y = 50 + i * 64
+        o += text(x0 - 10, y - 14, lab, 10, 600, INK, anchor="start")
+        if a == b:
+            o += dot(X(a), y + 6, 6, INK)
+        else:
+            o += f'<line x1="{X(a)}" y1="{y+6}" x2="{X(b)}" y2="{y+6}" stroke="{col}" stroke-width="3"/>'
+            o += dot(X(a), y + 6, 5, col) + dot(X(b), y + 6, 6, col)
+        tx = X(b) + 14 if X(b) < 700 else X(b) - 14
+        o += text(tx, y + (10 if X(b) < 700 else -8), note_, 9.5, 500, col if col != MUTED else MUTED, anchor="start" if X(b) < 700 else "end")
+        if flag:
+            o += tag(X(b) + 14 + 300, y + 7, flag, WARN, 9)
+    o += text(520, 372, "line = how long the customer waited for an answer", 9, 400, MUTED)
+    return o + "</svg>"
+
+
+@fig("fig37-3")
+def f37_3():
+    W, H = 1000, 300
+    o = head(W, H)
+    ents = [("16", "dana refused", "0f1f"), ("17", "lee approved #2", "55a9"),
+            ("18", "system ran #2", "06f3"), ("19", "expired #3", "889a")]
+    for i, (n, ev, h) in enumerate(ents):
+        x = 30 + i * 240
+        bad = i >= 2
+        tampered = i == 2
+        o += node(x, 60, 200, 110, "", accent=False, dashed=tampered)
+        o += text(x + 14, 86, f"entry {n}", 10, 700, INK, anchor="start")
+        o += text(x + 14, 110, ev if not tampered else "amount 3514 -> 351", 9.5, 500, WARN if tampered else INK, anchor="start")
+        o += text(x + 14, 134, f"prev  {ents[i-1][2] if i else 'b39f'}...", 9, 500, MUTED, anchor="start", family=MONO)
+        o += text(x + 14, 154, f"hash  {h}...", 9, 600, WARN if bad else ACCENT, anchor="start", family=MONO)
+        if i < 3:
+            o += path([(x + 200, 115), (x + 234, 115)], muted=not bad, accent=False)
+    o += tag(610, 195, "edited", WARN, 9)
+    o += text(500, 240, "each hash covers the entry and the hash before it:", 10, 500, INK)
+    o += text(500, 262, "change entry 18 and every hash from 18 on stops matching", 10, 600, WARN)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Part opener
+@fig("open")
+def f_open():
+    W, H = 760, 150
+    o = head(W, H).replace(f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', "")
+    o += node(10, 44, 110, 52, "Task", accent=True) + path([(120, 70), (160, 70)], accent=True)
+    o += node(166, 44, 110, 52, "Agent", accent=True) + path([(276, 70), (320, 70)], accent=True)
+    o += node(326, 44, 110, 52, "Tools", accent=True) + path([(436, 70), (480, 70)], accent=True)
+    o += diamond(530, 70, 90, 60, "Gate", accent=True) + path([(575, 70), (615, 70)], accent=True)
+    o += node(621, 44, 130, 52, "Done, logged", accent=True)
+    o += path([(381, 96), (381, 124), (221, 124), (221, 102)], accent=True)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

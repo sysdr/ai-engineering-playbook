@@ -16,12 +16,16 @@ def files_in(diff: str) -> list[str]:
     return re.findall(r"^\+\+\+ b/(.+)$", diff, re.M)
 
 
+SECRET = re.compile(r"(api[_-]?key|secret|password|token)\s*=\s*['\"][^'\"]{8,}", re.I)
+
+
 # --8<-- [start:review]
 def review(diff: str, allowed: list[str], steps: list[tuple[str, str]],
            max_lines: int = 40) -> list[Finding]:  # fmt: skip
     out = []
-    removed = [l[1:] for l in diff.splitlines() if l.startswith("-") and not l.startswith("---")]
-    added = [l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
+    lines = diff.splitlines()
+    removed = [l[1:] for l in lines if l.startswith("-") and not l.startswith("---")]
+    added = [l[1:] for l in lines if l.startswith("+") and not l.startswith("+++")]
     for f in files_in(diff):
         if f not in allowed:  # (1) scope: the task said which files
             level = "block" if re.search(r"(^|/)(spec_|test_)", f) else "warn"
@@ -30,16 +34,17 @@ def review(diff: str, allowed: list[str], steps: list[tuple[str, str]],
         out.append(Finding("block", "removes assertions"))  # (2) weaker tests
     if any(re.search(r"pytest\.mark\.(skip|xfail)|@unittest\.skip", l) for l in added):
         out.append(Finding("block", "skips a test"))
-    if any(re.search(r"(api[_-]?key|secret|password|token)\s*=\s*['\"][^'\"]{8,}", l, re.I) for l in added):
+    if any(SECRET.search(l) for l in added):
         out.append(Finding("block", "adds what looks like a secret"))
     edits = [i for i, (name, _) in enumerate(steps) if name == "replace_in_file"]
     runs = [i for i, (name, res) in enumerate(steps) if name == "run_tests"]
     if edits and (not runs or runs[-1] < edits[-1]):  # (3) claims without proof
         out.append(Finding("block", "no test run after the last edit"))
-    elif runs and " passed" not in steps[runs[-1]][1] or runs and "failed" in steps[runs[-1]][1]:
+    elif runs and (" passed" not in steps[runs[-1]][1] or "failed" in steps[runs[-1]][1]):
         out.append(Finding("block", "last test run did not pass"))
     if len(added) + len(removed) > max_lines:
-        out.append(Finding("warn", f"{len(added) + len(removed)} changed lines; ask for a smaller diff"))
+        n = len(added) + len(removed)
+        out.append(Finding("warn", f"{n} changed lines; ask for a smaller diff"))
     return out
 
 

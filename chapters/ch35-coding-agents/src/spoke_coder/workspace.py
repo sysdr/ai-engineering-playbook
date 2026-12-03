@@ -31,7 +31,8 @@ class Workspace:
         @tool
         def list_files() -> list:
             """List the files in the repository."""
-            return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file())
+            files = [p for p in self.root.rglob("*") if p.is_file()]
+            return sorted(str(p.relative_to(self.root)) for p in files)
 
         @tool
         def read_file(path: str) -> str:
@@ -53,7 +54,8 @@ class Workspace:
         @tool
         def run_tests() -> str:
             """Run the spec. Do this after every edit."""
-            r = subprocess.run(TEST_CMD, cwd=self.root, capture_output=True, text=True, timeout=60)
+            r = subprocess.run(TEST_CMD, cwd=self.root, capture_output=True,
+                               text=True, timeout=60)
             return r.stdout[-1500:]  # (2) the tail holds the summary and failures
 
         return {t.name: t for t in (list_files, read_file, replace_in_file, run_tests)}

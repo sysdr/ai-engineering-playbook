@@ -54,7 +54,8 @@ def clear_old_results(messages: list, keep: int) -> list:
 def compact(messages: list) -> list:
     """Swap the history for a summary written by the model itself."""
     summary = llm.complete("fast", COMPACT, json.dumps(messages)).text  # (2)
-    return [messages[0], {"role": "user", "content": f"Summary of earlier work:\n{summary}"}]
+    recap = {"role": "user", "content": f"Summary of earlier work:\n{summary}"}
+    return [messages[0], recap]
 
 
 # --8<-- [end:manage]

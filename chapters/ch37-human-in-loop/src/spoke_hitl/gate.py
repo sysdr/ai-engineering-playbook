@@ -77,16 +77,19 @@ class Approvals:
                            {"tool": name, "args": args, "tier": tier})  # fmt: skip
             if tier == "auto":
                 out = run_tool(tools, name, args)
-                self.audit.add(self.clock(), "policy", "ran", {"tool": name, "result": out[:200]})
+                self.audit.add(self.clock(), "policy", "ran",
+                               {"tool": name, "result": out[:200]})  # fmt: skip
                 return out
-            card = {"tool": name, "args": args, "amount_usd": amount, "customer": customer, "tier": tier}
+            card = {"tool": name, "args": args, "amount_usd": amount,
+                    "customer": customer, "tier": tier}  # fmt: skip
             cur = self.db.execute(
                 "INSERT INTO pending(at, tool, args, digest, tier, card, status)"
                 " VALUES (?,?,?,?,?,?,'pending')",
-                (self.clock(), name, json.dumps(args), _hash(name, args), tier, json.dumps(card)))
+                (self.clock(), name, json.dumps(args), _hash(name, args), tier,
+                 json.dumps(card)))  # fmt: skip
             self._tools[cur.lastrowid] = tools
             return {"status": "pending_approval", "request": cur.lastrowid,  # (2) not an error
-                    "tell_customer": "A team member will confirm this within 4 business hours."}
+                    "tell_customer": "A team member will confirm this within 4 hours."}
 
         g = copy.copy(original)  # same name, description and schema as before
         g.fn = call
@@ -94,7 +97,8 @@ class Approvals:
 
     def decide(self, request: int, who: str, role: str, approve: bool, note: str = "") -> str:
         name, args, digest, tier, status = self.db.execute(
-            "SELECT tool, args, digest, tier, status FROM pending WHERE id=?", (request,)).fetchone()
+            "SELECT tool, args, digest, tier, status FROM pending WHERE id=?",
+            (request,)).fetchone()  # fmt: skip
         if status != "pending":
             return f"request {request} is already {status}"  # (3) decide once
         if role not in ROLES[tier]:
@@ -110,7 +114,8 @@ class Approvals:
         if not approve:
             return "rejected"
         out = run_tool(self._tools[request], name, args)  # (5) rules re-checked now
-        self.audit.add(self.clock(), "system", "ran", {"request": request, "result": out[:200]})
+        self.audit.add(self.clock(), "system", "ran",
+                       {"request": request, "result": out[:200]})  # fmt: skip
         return out
 
     # --8<-- [end:gate]

@@ -43,7 +43,8 @@ def check(md: pathlib.Path, root: pathlib.Path = ROOT) -> list[str]:
     scripts = _scripts(root)
     for line in "\n".join(blocks).splitlines():
         cmd = line.split("#")[0].split()
-        if cmd[:2] == ["uv", "run"] and len(cmd) > 2 and cmd[2] not in {"pytest", "python", "--group"}:
+        known = {"pytest", "python", "--group"}
+        if cmd[:2] == ["uv", "run"] and len(cmd) > 2 and cmd[2] not in known:
             if cmd[2] not in scripts:  # (2) a renamed script breaks silently
                 out.append(f"`{cmd[2]}` is not a script in this workspace")
         for tok in cmd:

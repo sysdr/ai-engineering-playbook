@@ -19,14 +19,16 @@ class Audit:
         prev = row[0] if row else "genesis"
         body = json.dumps([at, actor, event, data, prev], sort_keys=True)
         h = hashlib.sha256(body.encode()).hexdigest()  # (1) covers prev too
-        self.db.execute("INSERT INTO audit(at, actor, event, data, prev, hash) VALUES (?,?,?,?,?,?)",
-                        (at, actor, event, json.dumps(data, sort_keys=True), prev, h))  # fmt: skip
+        self.db.execute(
+            "INSERT INTO audit(at, actor, event, data, prev, hash) VALUES (?,?,?,?,?,?)",
+            (at, actor, event, json.dumps(data, sort_keys=True), prev, h))  # fmt: skip
         return h
 
     def verify(self) -> int | None:
         """Return the first entry that does not check out, or None."""
         prev = "genesis"
-        for n, at, actor, event, data, p, h in self.db.execute("SELECT * FROM audit ORDER BY n"):
+        rows = self.db.execute("SELECT * FROM audit ORDER BY n")
+        for n, at, actor, event, data, p, h in rows:
             body = json.dumps([at, actor, event, json.loads(data), prev], sort_keys=True)
             if p != prev or hashlib.sha256(body.encode()).hexdigest() != h:
                 return n  # (2) the chain breaks here

@@ -60,7 +60,8 @@ def handle(message: dict) -> dict:
         "id": str(uuid.uuid4()), "contextId": str(uuid.uuid4()),
         "history": [], "artifacts": [], "facts": {},
     }  # fmt: skip
-    if task.get("status", {}).get("state", "").endswith(("COMPLETED", "FAILED", "CANCELED", "REJECTED")):
+    done = ("COMPLETED", "FAILED", "CANCELED", "REJECTED")
+    if task.get("status", {}).get("state", "").endswith(done):
         raise ValueError("UnsupportedOperationError: task is already finished")
     task["history"].append(message)
     text = _text(message)
@@ -70,9 +71,11 @@ def handle(message: dict) -> dict:
         task["facts"]["serial"] = m.group(0)
     missing = [k for k in ("order", "serial") if k not in task["facts"]]
     if missing:  # (1) ask, don't guess: the task waits for the caller
-        state, say = "TASK_STATE_INPUT_REQUIRED", f"Please send the {' and '.join(missing)}."
+        say = f"Please send the {' and '.join(missing)}."
+        state = "TASK_STATE_INPUT_REQUIRED"
     else:
-        state, say = "TASK_STATE_COMPLETED", "Claim opened; service replies in 2 business days."
+        say = "Claim opened; service replies in 2 business days."
+        state = "TASK_STATE_COMPLETED"
         claim = {"claim": f"WC-{task['facts']['order']}", **task["facts"]}
         task["artifacts"] = [{"artifactId": str(uuid.uuid4()), "name": "claim",
                               "parts": [{"data": claim}]}]  # (2) the result
