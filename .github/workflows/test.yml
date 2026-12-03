@@ -14,8 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --all-packages --group dev --extra qdrant --extra pg
-      - name: Part III chapters (offline, no model keys needed)
+      - run: uv sync --all-packages --group dev --extra qdrant --extra pg --extra langgraph
+      - name: All chapters (offline, no model keys needed)
         run: uv run pytest chapters -q
       - name: Data is reproducible
         run: |
