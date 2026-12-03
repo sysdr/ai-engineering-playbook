@@ -1,0 +1,153 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">32</div>
+  </div>
+  <h1 class="ch-title">Agent frameworks and durable execution</h1>
+  <p class="ch-promise">Choose a framework for what it saves you, not for its demo, and make agent work survive crashes and deploys so a refund is paid exactly once.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>4 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent fundamentals · Ch. 31 Multi-agent systems</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch32-frameworks</code> · package <code>spoke_durable</code> · optional extra <code>langgraph</code></td></tr>
+    <tr><td>Hiring signal</td><td>“The worker died after charging the card but before saving that it did. What happens on retry?” Most candidates have never thought about that gap</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>32.1</b>Why this matters</div><div><b>32.6</b>The same workflow in LangGraph</div>
+   <div><b>32.2</b>What a framework gives you</div><div><b>32.7</b>Lab</div>
+   <div><b>32.3</b>Choosing one</div><div><b>32.8</b>Pitfalls and tools</div>
+   <div><b>32.4</b>Durable execution</div><div><b>32.9</b>Interview lens</div>
+   <div><b>32.5</b>The gap a journal cannot close</div><div><b>32.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">32.1</span>Why this matters</h2>
+<p class="lead">Spoke’s refund flow looks up the order, pays the refund, and emails the customer. One Tuesday a deploy restarts the worker right after the payment. The job queue retries the whole flow. The customer is refunded twice, and gets one email.</p>
+<p>Agents make this worse than ordinary jobs. A run can last minutes or days, waits on people and on slow APIs, and every model call costs money. If a crash means “start again from the top”, you pay for every model call twice and repeat every action. This chapter does two things. It sorts the crowded framework market by what each tool actually saves you. Then it builds durable execution by hand, in about 60 lines, so you understand what Temporal, LangGraph’s checkpointer and similar tools do for you, and the one gap none of them close on their own.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Write an agent loop and multi-agent teams by hand</li><li>Keep business rules in tools</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Pick a framework against a short list of needs</li><li>Journal workflow steps so a resume skips finished work</li><li>Make side effects safe to retry with idempotency keys</li><li>Run the same workflow, with a human pause, in LangGraph</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Without a journal, a crash after paying leads to two payments ($36.00 for an $18.00 refund)</li>
+    <li>With a journal, resuming after the same crash pays once and sends one email</li>
+    <li>A crash <i>between</i> the payment and the journal write still pays once, because of the idempotency key</li>
+    <li>The durable agent resumes after a crash at turn 2 with one new model call instead of three</li>
+    <li>The LangGraph version passes the same test and pauses for approval on large refunds</li>
+  </ul>
+</div>
+
+<h2><span class="sn">32.2</span>What a framework gives you</h2>
+<p>You have written the agent loop, tools, subagents and a skill loader by hand. A framework packages those, and usually adds five things that are tedious to build well: <b>tracing</b> of every model and tool call, <b>state</b> that survives between turns and processes, <b>human pauses</b> that wait for an approval and resume, <b>streaming</b> of partial output to a UI, and <b>integrations</b> with models, vector stores and MCP. That list is the whole value. If a framework does not save you real work on at least two of them, the plain loop from Chapter 27 is easier to debug.</p>
+<figure><img src="figures/part4/fig32-1.png" class="w100"/><figcaption><b>Figure 32.1</b> Where frameworks sit. Agent SDKs give you the loop, tools, handoffs and tracing. Graph frameworks add explicit state and checkpoints. Durable execution engines make any code survive crashes. Most production agents combine an SDK or graph with a durable layer, on top of your own tools and gates.</figcaption></figure>
+
+<h2><span class="sn">32.3</span>Choosing one</h2>
+<p>Agent frameworks change monthly, so choose by shape, not by feature list. Ask four questions, in this order.</p>
+<ol>
+<li><b>Which model provider?</b> Provider SDKs (the Claude Agent SDK, the OpenAI Agents SDK, Google’s ADK) get new model features first, such as tool search, computer use or server-side memory. Neutral frameworks (LangGraph, Pydantic AI, Microsoft Agent Framework) make switching providers easier.</li>
+<li><b>Is the path fixed or open?</b> A graph framework fits when you want to draw the states and edges yourself. An agent SDK fits when the model drives and you mostly supply tools and guardrails.</li>
+<li><b>How long does a run last?</b> Seconds: anything works. Minutes to days, or waits on people: you need durable state, either from the framework’s checkpointer or from an engine such as Temporal, Restate, DBOS or Inngest.</li>
+<li><b>What does your team already run?</b> A framework you can trace in your existing observability stack and deploy on your existing platform beats a better one you cannot operate.</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · Keep your tools framework-free</div>
+<p>Write tools as plain functions with plain types, as Spoke does, and wrap them for whichever framework you use. Frameworks come and go; tools that hold your business rules should not have to be rewritten each time. The same functions already serve the Chapter 27 loop, the MCP server and LangGraph in this book.</p></div>
+
+<h2><span class="sn">32.4</span>Durable execution</h2>
+<p>The idea fits in one sentence: write down the result of every step before you take the next one, and on a restart, return saved results instead of running finished steps again. The record is called a <b>journal</b> (or event history, or checkpoint). The workflow code is then re-run from the top with the same run id; finished steps replay instantly from the journal, and the first unfinished step runs for real.</p>
+{{listing:ch32-frameworks/src/spoke_durable/journal.py:journal|Listing 32.1|A step journal in SQLite}}
+<ol class="callnotes">
+<li>Steps are matched by their order. That only works if the workflow is deterministic: the same code, given the same step results, must call the same steps in the same order. No random choices, no reading the clock, outside a step.</li>
+<li>If step 2 was “lookup” in the journal and is “pay” in today’s code, someone deployed a change under a running workflow. Fail loudly; replaying the wrong result into the wrong step is worse.</li>
+<li>The step runs, <i>then</i> its result is saved. A crash between the two means the step runs again on resume. Section 32.5 deals with that.</li>
+</ol>
+{{listing:ch32-frameworks/src/spoke_durable/refund.py:workflow|Listing 32.2|The refund workflow, made durable}}
+<ol class="callnotes">
+<li>The idempotency key is derived from the run id and the step number, so it is the same on every attempt of this step. The payment provider uses it to refuse a duplicate.</li>
+</ol>
+<figure><img src="figures/part4/fig32-2.png" class="w100"/><figcaption><b>Figure 32.2</b> A crash after paying. Without a journal, the retry runs every step again and pays twice. With a journal, the resume replays lookup and pay from saved results and runs only the email. Blue steps ran for real; gray steps were replayed.</figcaption></figure>
+<p>The same journal makes the agent loop durable. Each model call and each tool call becomes a step. After a crash at turn 2, the resume replays four saved steps, makes one new model call, and records exactly one refund. For a long agent run, that is the difference between paying for the run once and paying for it after every deploy.</p>
+{{listing:ch32-frameworks/src/spoke_durable/agent.py:agent|Listing 32.3|The agent loop with every call journaled}}
+<ol class="callnotes">
+<li>A model reply that was already paid for comes back from the journal on resume. Because the replies are replayed exactly, the loop takes the same path, which is what makes the replay deterministic even though the model is not.</li>
+</ol>
+
+<h2><span class="sn">32.5</span>The gap a journal cannot close</h2>
+<p>There is always a moment after a side effect happens and before the journal records it. Kill the worker there and the resume will run the step again. No framework can make that moment disappear, because the payment provider and your journal are two systems and you cannot write to both at once. What you can do is make the step safe to repeat.</p>
+<p>The fix is an <b>idempotency key</b>: a value that is the same every time this step is attempted, sent along with the request, so the other system can recognize a repeat. Stripe, Adyen, most payment APIs and many internal APIs accept one. Spoke’s demo kills the worker inside the payment step: <code>pay()</code> is called twice, the provider sees the same key, and the customer is paid once. For APIs without idempotency keys, check before you act (“is there already a refund for this order?”) and accept that the check-then-act window is small, not zero.</p>
+<div class="callout security"><div class="callout-h">Security · Retries are actions too</div>
+<p>Every automatic retry of a write is an action nobody approved separately. Make writes idempotent, cap retries, and log each attempt with its key. An agent that retries a failed transfer five times, each with a new key, has made five transfers.</p></div>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Journal writes are cheap; model calls are not</div>
+<p>A journal write is one small database insert per step, a few milliseconds. A replayed model call saves its full price and latency. For long agent runs, durable execution usually pays for itself the first time a deploy restarts workers mid-run.</p></div>
+
+<h2><span class="sn">32.6</span>The same workflow in LangGraph</h2>
+<p>LangGraph’s functional API maps onto the same ideas: <code>@task</code> is a journaled step, the checkpointer is the journal, and <code>interrupt()</code> pauses the run until a person answers, which is how human approval works without holding a process open.</p>
+{{listing:ch32-frameworks/src/spoke_durable/lg.py:langgraph|Listing 32.4|Refund workflow in LangGraph}}
+<ol class="callnotes">
+<li>With a checkpointer, each task’s result is saved under the thread id. Invoking the workflow again with the same thread id and no input resumes it; finished tasks are not run again (the test checks <code>pay()</code> was called once).</li>
+<li>For a large refund, <code>interrupt()</code> stores the state and returns. Hours later, <code>Command(resume=True)</code> continues from that line. Nothing waits in memory meanwhile.</li>
+</ol>
+<p>Use an in-memory checkpointer in tests and a database-backed one (SQLite or Postgres) in production. LangGraph also lets you trade safety for speed with its durability setting: save after every step, in the background, or only at exit. For anything that moves money, save after every step.</p>
+<p class="realworld"><b>In the wild:</b> Temporal’s integration with the OpenAI Agents SDK runs each model call and tool call as a Temporal activity, which is Listing 32.3 at industrial scale. Coding agents that run for hours keep their progress in git commits and progress files for the same reason (Chapter 33).</p>
+
+<h2><span class="sn">32.7</span>Lab: crash it on purpose</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>2 hours · offline</span></div>
+<ol class="steps">
+<li><b>Crash three ways.</b> <code>uv run spoke-durable crash</code>. Explain each line, especially why <code>pay()</code> was called twice in the last one.</li>
+<li><b>Crash the agent.</b> <code>uv run spoke-durable agent</code>. Change <code>crash_at_turn</code> to 1 and 3 and count new model calls on resume.</li>
+<li><b>Break determinism.</b> Add <code>if random.random() &lt; 0.5: run.step("audit", …)</code> before the payment and resume a crashed run. Read the error, then move the random choice inside a step.</li>
+<li><b>Remove the key.</b> Call <code>world.pay(order["total"])</code> without a key and rerun the inside-the-step crash. Count the payments.</li>
+<li><b>Try LangGraph.</b> <code>uv sync --extra langgraph</code>, run <code>test_langgraph_checkpointer_resumes_and_interrupts</code>, then swap in a SQLite checkpointer and resume from a second Python process.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch32-frameworks</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-durable crash
+no journal     : customer paid 2 times ($36.00), emails 1
+journal, pay       : customer paid 1 time  ($18.00), emails 1, pay() called 1x, resume replayed 2 steps
+journal, pay:inside: customer paid 1 time  ($18.00), emails 1, pay() called 2x, resume replayed 1 steps
+$ uv run spoke-durable agent
+crash at turn 2 (deploy restarted the worker) after 2 model calls
+resume: 4 steps replayed, 1 new model call(s), 1 refund recorded</pre>
+<div class="lab-pass"><b>Pass bar:</b> you can explain all three crash lines · the nondeterministic step is caught · without a key the customer is paid twice · the LangGraph run resumes from a second process.</div>
+</div>
+
+<h2><span class="sn">32.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Duplicate charges, emails or tickets after incidents.</div><div class="pit-f">Retries re-run side effects. Journal steps and send an idempotency key with every write.</div></div>
+<div class="pit"><div class="pit-s">Resumed runs take a different path and fail strangely.</div><div class="pit-f">Nondeterminism outside steps (time, random, a changed prompt). Put it inside a step, and version workflow code.</div></div>
+<div class="pit"><div class="pit-s">Every deploy restarts long agent runs from scratch.</div><div class="pit-f">State lives in memory. Use a durable checkpointer or engine, and drain or version workers on deploy.</div></div>
+<div class="pit"><div class="pit-s">The framework hides what the model saw.</div><div class="pit-f">Turn on its tracing and export to your observability stack (Chapter 40), or use the plain loop.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Agent SDKs</td><td>The Chapter 27 loop</td><td>Claude Agent SDK, OpenAI Agents SDK, Google ADK, Microsoft Agent Framework, Pydantic AI, Strands</td></tr>
+<tr><td>Graphs and state</td><td>Listing 32.4</td><td>LangGraph, LlamaIndex Workflows, CrewAI Flows</td></tr>
+<tr><td>Durable execution</td><td>The journal (Listing 32.1)</td><td>Temporal, Restate, DBOS, Inngest, AWS Step Functions, Cloudflare Workflows</td></tr>
+</tbody></table>
+
+<h2><span class="sn">32.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“The worker died after charging the card but before saving that it did. What happens on retry?”</div>
+<div class="a">With only a journal, the charge step runs again, so the payment call must be idempotent: send a key that is the same on every attempt of that step, derived from the run id and step. Then the provider returns the first result instead of charging twice. Without a key, I would check for an existing charge before acting.</div></div>
+<div class="qa"><div class="q">“Why must durable workflow code be deterministic?”</div>
+<div class="a">On resume, the code re-runs from the top and matches steps to saved results by order. If it takes a different path, saved results are fed to the wrong steps. Randomness, time and external reads go inside steps so their results are saved too.</div></div>
+<div class="qa"><div class="q">“How do you choose an agent framework?”</div>
+<div class="a">By provider fit, fixed versus open paths, run length, and what we can operate and trace. I keep tools framework-free so switching costs stay low, and I add a durable layer when runs are long or wait on people.</div></div>
+
+<h2><span class="sn">32.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What five things does a framework usually add to the plain loop?</li>
+<li>In Listing 32.1, why does a changed step name raise an error instead of running?</li>
+<li>Why can no journal close the gap between a side effect and its record?</li>
+<li>What makes the durable agent’s replay deterministic when the model is not?</li>
+<li>What does <code>interrupt()</code> save, and what resumes it?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Port the refund workflow to a durable engine you can run locally (Temporal’s dev server, Restate or DBOS), kill the worker mid-run with <code>kill -9</code>, and show one payment and one email in the logs.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>List every write your agents or jobs make to an outside system: payments, emails, tickets, records. For each, find out whether a retry can repeat it, and whether the API accepts an idempotency key. Fix the first one that can move money.</p>
+<p class="next"><b>Next:</b> Chapter 33 keeps agents working past the end of one context window, and past the end of one session.</p>
+</div>

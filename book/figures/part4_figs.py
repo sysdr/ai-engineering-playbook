@@ -359,6 +359,113 @@ def f31_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 32
+@fig("fig32-1")
+def f32_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    layers = [("Your app", "UI · channels · approvals (Ch. 37)", False),
+              ("Agent SDK or graph", "loop · handoffs · state · tracing", True),
+              ("Durable execution", "journal · retries · timers · resume", True),
+              ("Your tools", "plain functions holding the rules", False),
+              ("Models and services", "LLM APIs · MCP servers · databases", False)]
+    for i, (a, b, acc) in enumerate(layers):
+        y = 20 + i * 74
+        o += node(40, y, 520, 62, a, b, accent=acc)
+    ex = [("Claude Agent SDK · OpenAI Agents SDK", 1), ("Google ADK · LangGraph · Pydantic AI", 1),
+          ("Temporal · Restate · DBOS · Inngest", 2), ("LangGraph checkpointer", 2),
+          ("Spoke’s shop.py, MCP server", 3)]
+    for t, layer in ex:
+        y = 20 + layer * 74 + 31
+        pass
+    o += text(600, 113, "Claude Agent SDK · OpenAI Agents SDK", 9.5, 500, MUTED, anchor="start")
+    o += text(600, 137, "Google ADK · LangGraph · Pydantic AI", 9.5, 500, MUTED, anchor="start")
+    o += text(600, 187, "Temporal · Restate · DBOS · Inngest", 9.5, 500, MUTED, anchor="start")
+    o += text(600, 211, "or a framework’s checkpointer", 9.5, 500, MUTED, anchor="start")
+    o += text(600, 273, "framework-free: survive a rewrite", 9.5, 500, ACCENT, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig32-2")
+def f32_2():
+    W, H = 1000, 360
+    o = head(W, H)
+    def row(y, title, steps):
+        o = text(30, y - 30, title, 9.5, 600, MUTED, anchor="start", spacing="1.2")
+        x = 30
+        for lab, kind in steps:
+            if kind == "crash":
+                o += f'<path d="M{x+6} {y-14} L{x+30} {y+14} M{x+30} {y-14} L{x+6} {y+14}" stroke="{WARN}" stroke-width="3"/>'
+                o += text(x + 18, y + 34, "crash", 9, 600, WARN)
+                x += 50
+                continue
+            acc = kind == "ran"
+            o += node(x, y - 20, 120, 40, lab, size=10.5, accent=acc, fill=None if acc else GRID, dashed=kind == "replay")
+            x += 132
+        return o
+    o += row(80, "NO JOURNAL: the retry runs everything again",
+             [("lookup", "ran"), ("pay $18", "ran"), ("", "crash"), ("lookup", "ran"), ("pay $18", "ran"), ("email", "ran")])
+    o += tag(860, 80, "paid twice", WARN, 9.5)
+    o += row(230, "JOURNAL: the resume replays finished steps",
+             [("lookup", "ran"), ("pay $18", "ran"), ("", "crash"), ("lookup", "replay"), ("pay $18", "replay"), ("email", "ran")])
+    o += tag(860, 230, "paid once", ACCENT, 9.5)
+    o += text(500, 330, "solid blue = ran for real · dashed gray = returned from the journal", 9.5, 400, MUTED)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 33
+@fig("fig33-1")
+def f33_1():
+    W, H = 1000, 420
+    o = head(W, H)
+    cols = [("CLEAR OLD RESULTS", ["task", "call · search", "[cleared]", "call · reply", "[cleared]", "call · search", "result (kept)"], "keeps the trail, drops output"),
+            ("COMPACT", ["task", "summary:", "  answered t01-t14", "  rule: 45 days", "", "", ""], "keeps what the prompt asks for"),
+            ("NOTES", ["system prompt", "+ NOTES.md:", "  - return window 45 days", "task", "call · search", "result", ""], "survives every reset")]
+    for i, (title, lines, foot) in enumerate(cols):
+        x = 20 + i * 250
+        o += group(x, 20, 230, 300, title)
+        for j, l in enumerate(lines):
+            if not l:
+                continue
+            y = 54 + j * 34
+            cleared = "[cleared]" in l
+            acc = ("45" in l) or ("kept" in l)
+            o += f'<rect x="{x+14}" y="{y}" width="202" height="28" rx="3" fill="{GRID if cleared else ("#EEF4FF" if acc else "#fff")}" stroke="{FAINT if cleared else (ACCENT if acc else INK)}" stroke-width="1.1"/>'
+            o += text(x + 22, y + 14, l.strip(), 8.5, 500, MUTED if cleared else INK, anchor="start", family=MONO)
+        o += text(x + 115, 300, foot, 9, 600, ACCENT if i == 2 else MUTED)
+    o += group(780, 20, 200, 300, "OUTSIDE THE MODEL")
+    o += store(810, 70, 140, 80, "Ticket desk", "which are done", accent=True)
+    o += store(810, 190, 140, 80, "NOTES.md", "facts to keep")
+    o += path([(720, 120), (760, 120), (760, 230), (804, 230)], muted=True, dashed=True)
+    o += text(500, 370, "the context is rebuilt on every call; the record outside it is not", 10, 500, INK)
+    return o + "</svg>"
+
+
+@fig("fig33-2")
+def f33_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    o += text(30, 26, "SESSIONS OF 40 TURNS", 9.5, 600, MUTED, anchor="start", spacing="1.2")
+    for k, (lab, x0, x1) in enumerate([("session 1", 200, 440), ("session 2", 460, 700), ("session 3", 720, 960)]):
+        o += node(x0, 40, x1 - x0, 34, lab, size=10)
+    o += f'<line x1="250" y1="80" x2="250" y2="330" stroke="{ACCENT}" stroke-width="1.2" stroke-dasharray="4 4"/>'
+    o += tag(250, 345, "memo (t02)", ACCENT, 9)
+    o += f'<line x1="900" y1="80" x2="900" y2="330" stroke="{WARN}" stroke-width="1.2" stroke-dasharray="4 4"/>'
+    o += tag(900, 345, "t29, t30", WARN, 9)
+    rows = [("none", 440, "0/2"), ("clear", 440, "0/2"), ("compact", 440, "0/2"), ("clear + notes", 960, "2/2")]
+    for i, (lab, reach, score) in enumerate(rows):
+        y = 110 + i * 56
+        o += text(30, y, lab, 10.5, 600, INK, anchor="start")
+        o += f'<line x1="200" y1="{y}" x2="960" y2="{y}" stroke="{FAINT}" stroke-width="1.2"/>'
+        acc = reach == 960
+        o += f'<line x1="250" y1="{y}" x2="{reach}" y2="{y}" stroke="{ACCENT if acc else MUTED}" stroke-width="{4 if acc else 3}"/>'
+        if not acc:
+            o += f'<path d="M{reach-6} {y-8} L{reach+6} {y+8} M{reach+6} {y-8} L{reach-6} {y+8}" stroke="{MUTED}" stroke-width="2"/>'
+        o += text(985, y, score, 10.5, 700, ACCENT if acc else WARN, anchor="end", family=MONO)
+    o += text(600, 372, "line = how far the memo is still visible", 9, 400, MUTED)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
