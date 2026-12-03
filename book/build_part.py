@@ -121,6 +121,9 @@ def build(part_id: str) -> pathlib.Path:
 @page chapter:right {{ @right-middle {{ content: "{level}"; background: {color}; }} }}
 @page chapter:left {{ @left-middle {{ content: "{level}"; background: {color}; }} }}
 pre.code.prose {{ white-space: pre-wrap; }}
+pre.out {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
+.co-band {{ background: {color}; }}
+h2 .sn, h4, .ch-meta td:first-child, .lst-h b, .ch-toc b, .pm-n, .tools td:nth-child(2), .paths td:nth-child(2), .paths td:nth-child(3) {{ color: {color}; }}
 </style></head><body>
 <section class="part-open" style="--c:{color}">
   <div class="po-art"><img src="{ART[part_id]}"/></div>

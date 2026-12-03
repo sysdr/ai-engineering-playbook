@@ -56,7 +56,7 @@ book/                manuscript, figures, theme and the PDF build
 
 ## Chapters
 
-Status: Chapter 19 has its core code; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
+Status: Chapters 16 to 37 (Parts III and IV) have code, tests and chapter text; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
 
 ### Part I: Foundations (L0)
 
@@ -108,10 +108,10 @@ Status: Chapter 19 has its core code; the other folders are placeholders in writ
 | 29 | Model Context Protocol | MCP server with OAuth for the Spoke order API | [`ch29-mcp`](chapters/ch29-mcp) |
 | 30 | Agent Skills and AGENTS.md | A skill that encodes the refund procedure | [`ch30-skills`](chapters/ch30-skills) |
 | 31 | Multi-agent systems and A2A | Subagent research system with an A2A agent card | [`ch31-multi-agent`](chapters/ch31-multi-agent) |
-| 32 | Agent frameworks and durable execution | One agent in three SDKs, then made durable | [`ch32-frameworks`](chapters/ch32-frameworks) |
+| 32 | Agent frameworks and durable execution | A durable executor, then the same workflow in LangGraph | [`ch32-frameworks`](chapters/ch32-frameworks) |
 | 33 | Memory and long-horizon work | Resumable agent with file-based notes | [`ch33-long-horizon`](chapters/ch33-long-horizon) |
 | 34 | Evaluating and debugging agents | Trajectory evals, tool-call accuracy and replayable agent traces | [`ch34-agent-evals`](chapters/ch34-agent-evals) |
-| 35 | Coding agents and AI-assisted engineering | Ship a feature end to end with a coding agent | [`ch35-coding-agents`](chapters/ch35-coding-agents) |
+| 35 | Coding agents and AI-assisted engineering | Fix a failing spec with a coding agent, then gate its diff | [`ch35-coding-agents`](chapters/ch35-coding-agents) |
 | 36 | Computer use and browser agents | Browser agent that files a warranty claim | [`ch36-computer-use`](chapters/ch36-computer-use) |
 | 37 | Humans in the loop | Approval gates and audit log (L3 capstone) | [`ch37-human-in-loop`](chapters/ch37-human-in-loop) |
 
