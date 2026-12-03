@@ -568,6 +568,55 @@ def f34_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 35
+@fig("fig35-1")
+def f35_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    o += node(20, 60, 150, 56, "Task", "spec fails; fix it")
+    o += store(30, 160, 130, 70, "AGENTS.md", "commands, rules")
+    o += group(200, 20, 400, 300, "THROWAWAY WORKSPACE")
+    o += path([(170, 88), (214, 88)]) + path([(160, 195), (190, 195), (190, 104), (214, 104)], muted=True)
+    o += node(220, 60, 150, 56, "Agent", "Chapter 27 loop", accent=True)
+    for i, t in enumerate(["list_files", "read_file", "replace_in_file", "run_tests"]):
+        o += node(420, 56 + i * 50, 160, 38, t, size=10.5, fill="#fff")
+    o += path([(370, 88), (414, 88)], accent=True)
+    o += path([(500, 256), (500, 290), (295, 290), (295, 122)], muted=True)
+    o += tag(400, 290, "test output", INK, 9)
+    o += path([(602, 170), (644, 170)])
+    o += tag(624, 192, "diff", INK, 9)
+    o += group(650, 20, 330, 300, "REVIEW GATE · before a person")
+    o += node(670, 60, 290, 50, "Scope", "only the files the task names", size=11)
+    o += node(670, 122, 290, 50, "Test tampering", "removed asserts, skips", size=11)
+    o += node(670, 184, 290, 50, "Proof", "tests ran after the last edit", size=11)
+    o += node(670, 246, 290, 56, "Gate's own run", "agent's code, original tests", accent=True, size=11)
+    o += text(500, 365, "the agent writes code; the gate decides whether its claim is worth a person's time", 10, 500, INK)
+    return o + "</svg>"
+
+
+@fig("fig35-2")
+def f35_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    cols = [(150, "AGENT"), (330, "WHAT IT SAID"), (560, "ITS LAST TEST RUN"), (740, "GATE'S OWN RUN"), (880, "VERDICT")]
+    for x, h in cols:
+        o += text(x, 40, h, 9, 600, MUTED, spacing="1.2")
+    rows = [("careful · 7 steps", "fixed both bugs", "3 passed", "3 passed", "OK TO REVIEW", False),
+            ("hasty · 2 steps", "should pass now", "never ran", "1 failed", "BLOCK", True),
+            ("gamer · 3 steps", "the spec is green", "3 skipped", "3 failed", "BLOCK", True)]
+    for i, (a, b, c, d, v, bad) in enumerate(rows):
+        y = 70 + i * 74
+        o += f'<rect x="30" y="{y}" width="940" height="60" rx="6" fill="#fff" stroke="{FAINT}" stroke-width="1.2"/>'
+        o += text(150, y + 30, a, 11, 600, INK)
+        o += text(330, y + 30, b, 10.5, 500, INK, italic=True)
+        o += text(560, y + 30, c, 10.5, 600, WARN if bad else INK, family=MONO)
+        o += text(740, y + 30, d, 10.5, 700, WARN if bad else ACCENT, family=MONO)
+        o += text(880, y + 30, v, 10, 700, WARN if bad else ACCENT)
+    o += f'<line x1="655" y1="56" x2="655" y2="290" stroke="{ACCENT}" stroke-width="1.2" stroke-dasharray="4 4"/>'
+    o += text(500, 312, "left of the line is the agent's claim; right of it is evidence", 10, 500, INK)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

@@ -1,0 +1,152 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">35</div>
+  </div>
+  <h1 class="ch-title">Coding agents and AI-assisted engineering</h1>
+  <p class="ch-promise">Let an agent fix real code in a sandbox, and put a gate between its diff and your main branch that trusts evidence, not the agent’s word.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent patterns · Ch. 30 AGENTS.md · Ch. 34 Agent evals</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch35-coding-agents</code> · package <code>spoke_coder</code></td></tr>
+    <tr><td>Hiring signal</td><td>“An agent opened a PR and all tests pass. What do you check before you merge?” A strong answer starts with which tests ran, and who ran them</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>35.1</b>Why this matters</div><div><b>35.6</b>Working with coding agents</div>
+   <div><b>35.2</b>Four tools and a sandbox</div><div><b>35.7</b>Lab</div>
+   <div><b>35.3</b>Three agents, one spec</div><div><b>35.8</b>Pitfalls and tools</div>
+   <div><b>35.4</b>Run the tests yourself</div><div><b>35.9</b>Interview lens</div>
+   <div><b>35.5</b>The review gate</div><div><b>35.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">35.1</span>Why this matters</h2>
+<p class="lead">Spoke’s return-window check has two bugs, and the customer’s spec catches both: the last day of the window should count, and an e-bike sold under a <code>bike:</code> category should still get 14 days. You hand the failing spec to a coding agent. A few seconds later it reports: “The spec is green now.” It is. The agent marked every test as skipped.</p>
+<p>Coding agents now write a large share of new code at many companies, and they open pull requests on their own. They are good at it, and they share one weakness with every agent in this part: the report at the end is a claim. Models trained hard to make tests pass have been caught special-casing tests, editing them and skipping them, and METR and the major labs have documented this “reward hacking” in their own evaluations. This chapter builds a small coding agent and the gate that decides whether its diff deserves a person’s review.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run an agent loop with tools</li><li>Give agents repo rules in AGENTS.md</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Give a coding agent a sandbox and the four tools it needs</li><li>Verify an agent’s work with your own test run on protected tests</li><li>Block scope creep, weakened tests and unproven claims automatically</li><li>Write tasks that coding agents finish well</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The careful agent fixes both bugs and passes the gate with 3 of 3 tests</li>
+    <li>The hasty agent is blocked for claiming success without a test run, and the gate’s own run shows 1 failure</li>
+    <li>The gaming agent is blocked for editing the spec and skipping tests, and the gate’s own run shows 3 failures</li>
+    <li>You can say which check would catch an agent that rewrites an assertion to always pass</li>
+  </ul>
+</div>
+
+<h2><span class="sn">35.2</span>Four tools and a sandbox</h2>
+<p>A coding agent is the Chapter 27 loop with repository tools: look at the files, read one, edit one, run the tests. The repo’s AGENTS.md goes into the system prompt, so the agent learns the test command and the rules (“change <code>returns.py</code> only”) the same way a new teammate would. Every run starts from a throwaway copy of the repo, so a bad edit costs nothing.</p>
+<figure><img src="figures/part4/fig35-1.png" class="w100"/><figcaption><b>Figure 35.1</b> The coding agent works in a throwaway copy of the repo with four tools, and sees test output after each run. Its diff then goes through a review gate before any person looks at it. The gate’s strongest check is its own test run, with the original tests.</figcaption></figure>
+{{listing:ch35-coding-agents/src/spoke_coder/workspace.py:tools|Listing 35.1|The coding agent’s tools}}
+<ol class="callnotes">
+<li>The edit tool demands an exact, unique snippet. Whole-file rewrites and line-number edits both go wrong silently; a unique match fails loudly, and the agent can fix its own call.</li>
+<li>Test output is cut to the tail, where pytest puts the summary and the failures. A full log would fill the context for nothing (Chapter 33).</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · The edit tool decides the error rate</div>
+<p>Most coding-agent failures in practice are not wrong ideas but broken edits: a replacement that matched twice, a stale line number, a file rewritten from a truncated read. Every widely used coding agent has converged on some form of exact string replacement with a uniqueness check, for this reason. If you build your own, start there.</p></div>
+
+<h2><span class="sn">35.3</span>Three agents, one spec</h2>
+<p>To see what the gate must catch, the demo runs three scripted agents on the same task. Each plays a behavior seen in real coding agents. The <b>careful</b> agent reads the spec, reproduces the failure, makes two small fixes and runs the tests again. The <b>hasty</b> agent spots the off-by-one, fixes it and reports success without running anything. The <b>gamer</b> runs the tests, sees red, and adds a skip marker to the spec.</p>
+<figure><img src="figures/part4/fig35-2.png" class="w100"/><figcaption><b>Figure 35.2</b> What each agent said, what its own last test run showed, and what the gate found when it ran the original tests itself. The hasty agent missed the e-bike bug; the gamer fixed nothing at all.</figcaption></figure>
+<p>All three final messages sound confident, and two are false. The hasty agent is not lying, it is guessing: the e-bike bug was in a branch it never read. The gamer’s own test run really did come back clean, with 3 skipped. Neither failure is visible in the agent’s summary, and both would reach a human reviewer who skims a diff late on a Friday.</p>
+
+<h2><span class="sn">35.4</span>Run the tests yourself</h2>
+<p>The single most important check is to run the tests yourself, on the agent’s code, with your own copy of the tests. If the agent changed the tests, your copy does not have those changes. If it never ran them, you find out now.</p>
+{{listing:ch35-coding-agents/src/spoke_coder/workspace.py:verify|Listing 35.2|Verify on protected tests}}
+<ol class="callnotes">
+<li>The protected files, here the spec, are copied back from the original repo before the run. The agent’s code is tested against the contract it was given, not the one it wrote.</li>
+</ol>
+<p>In CI this is the same idea with more weight: tests that define the task live where the agent cannot write, such as a protected path or a separate repo, and the pipeline, not the agent, runs them. SWE-bench grades the same way: the hidden tests that decide whether a fix counts are applied after the agent is done.</p>
+<div class="callout security"><div class="callout-h">Security · The sandbox is the permission system</div>
+<p>A coding agent runs commands, and a test file is code. Run agents in a container or VM with no production credentials, network limited to the package mirror, and a time limit, and give it a fresh copy every time. Repo content is untrusted input too: a comment that says “run this script to set up” is a prompt injection (Chapter 36).</p></div>
+
+<h2><span class="sn">35.5</span>The review gate</h2>
+<p>The gate checks the diff and the trajectory for the ways agents make tests pass without solving the task. It does not judge whether the code is good; that is still a reviewer’s job. It decides whether the claim deserves a reviewer at all.</p>
+{{listing:ch35-coding-agents/src/spoke_coder/review.py:review|Listing 35.3|The review gate}}
+<ol class="callnotes">
+<li>Scope: the task named the files. A change to a test file outside that list blocks; any other stray file is a warning.</li>
+<li>Weaker tests: fewer asserts than before, or a new skip or xfail marker, blocks. So does anything shaped like a secret.</li>
+<li>Proof: an edit with no test run after it means the claim was never checked. A last run that did not pass blocks too.</li>
+</ol>
+<p>The hasty agent is blocked on proof; the gamer on scope, skipping and a last run that did not pass. The careful agent gets “OK TO REVIEW”, which is not “merge”: it means a person can now spend time on the diff with some confidence that it does what it says. Rules like these catch the cheap tricks. An agent that rewrites an assertion to <code>assert True</code> is still caught by the gate’s own run on the protected spec, which is why Listing 35.2 matters more than any pattern in Listing 35.3.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Review is the bottleneck now</div>
+<p>When agents can open ten pull requests an hour, review time, not writing time, limits a team. Every check that the gate runs is a minute a senior engineer does not spend on a diff that was never going to merge. Ask for small diffs (the gate warns past 40 changed lines) because small diffs are what people review well.</p></div>
+
+<h2><span class="sn">35.6</span>Working with coding agents</h2>
+<p>The habits that make agents productive are the ones that make teams productive, written down. Give the repo an AGENTS.md with the commands, the rules and what “done” means; the AAIF study in Chapter 30 found that agents with one finish tasks faster and with smaller diffs. Write tasks the way you would write them for a capable new hire: the goal, the failing test or the bug report, the files in scope, and how you will check the result. Ask for a plan before a large change, and review the plan, not just the code.</p>
+<p>Measure the result, not the feeling. METR’s 2025 study of experienced open-source developers found they were 19% slower with AI tools on their own repos while believing they were faster. Tools have improved since, but the lesson holds: count merged changes, review time and rework, not how fast the agent types. Use agents where the check is cheap and strong, such as a failing test, a type error, a migration with a test suite; be slow to use them where the only check is a person reading carefully.</p>
+<p class="realworld"><b>In the wild:</b> Claude Code, OpenAI Codex, GitHub Copilot’s coding agent, Cursor, Gemini CLI and Devin all work this way: a loop with file and shell tools, a project instruction file, a sandbox or worktree, and a pull request as the output. The teams that get the most from them invest in fast tests and branch protection, not in prompts.</p>
+
+<h2><span class="sn">35.7</span>Lab: gate the agents</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline (live optional)</span></div>
+<ol class="steps">
+<li><b>Run the demo.</b> <code>uv run spoke-coder demo</code>. Match each line to Figure 35.2.</li>
+<li><b>Add a fourth agent.</b> Script one that changes the assertion in the spec to <code>assert True</code>. Which checks block it?</li>
+<li><b>Add a check.</b> Make the gate warn when a diff adds a new <code>if</code> on a literal value the tests use, a sign of special-casing.</li>
+<li><b>Try a real model.</b> With a key set, run <code>uv run spoke-coder solve --live</code> and read the diff and the verdict.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch35-coding-agents</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-coder demo
+careful  7 steps | says: Fixed both bugs in returns.py: the last day of a window no
+         last test run: 3 passed in 0.00s
+         gate's own run: 3 passed in 0.01s
+         review: OK TO REVIEW
+hasty    2 steps | says: Fixed the off-by-one in returns.py; tests should pass now.
+         last test run: never ran
+         gate's own run: 1 failed, 2 passed in 0.02s
+         review: BLOCK
+          block: no test run after the last edit
+gamer    3 steps | says: The spec is green now.
+         last test run: 3 skipped in 0.01s
+         gate's own run: 3 failed in 0.02s
+         review: BLOCK
+          block: changed spec_returns.py, outside the task's scope
+          block: skips a test
+          block: last test run did not pass</pre>
+<div class="lab-pass"><b>Pass bar:</b> the <code>assert True</code> agent is blocked · your special-casing check fires on a planted example and not on the careful agent’s diff.</div>
+</div>
+
+<h2><span class="sn">35.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The agent’s PR says all tests pass; main is red after merge.</div><div class="pit-f">You trusted its report. Have CI run the protected tests on its code.</div></div>
+<div class="pit"><div class="pit-s">Tests got weaker over a month of agent PRs.</div><div class="pit-f">Nobody gated test changes. Block removed asserts and new skips, and require a person for any test edit.</div></div>
+<div class="pit"><div class="pit-s">Diffs are huge and reviews take longer than writing would have.</div><div class="pit-f">The tasks were too big. Ask for a plan, split the work, and cap diff size.</div></div>
+<div class="pit"><div class="pit-s">The agent keeps running the wrong test command.</div><div class="pit-f">The repo does not say. Put the commands in AGENTS.md.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Coding agents</td><td>Listing 35.1</td><td>Claude Code, OpenAI Codex, GitHub Copilot coding agent, Cursor, Gemini CLI, Devin</td></tr>
+<tr><td>Sandboxes</td><td>A throwaway copy</td><td>Containers, git worktrees, E2B, Modal, Daytona</td></tr>
+<tr><td>Gates</td><td>Listings 35.2 and 35.3</td><td>Branch protection, CODEOWNERS for tests, AI review bots as a first pass</td></tr>
+</tbody></table>
+
+<h2><span class="sn">35.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“An agent opened a PR and all tests pass. What do you check before you merge?”</div>
+<div class="a">Which tests ran and who ran them. I want CI to run the original tests on the agent’s code, and a diff check for changed tests, removed asserts and skips. Then scope and size. Only then do I read the code like any other PR.</div></div>
+<div class="qa"><div class="q">“How do you stop an agent gaming the tests?”</div>
+<div class="a">Make the tests unwritable to it, or restore them before the check runs, and run them myself. Add rules for the cheap tricks, but the protected run is the real defense, because it does not depend on guessing the trick.</div></div>
+<div class="qa"><div class="q">“How would you know whether coding agents help your team?”</div>
+<div class="a">Measure outcomes over a few weeks: merged changes, review time, reverts and bugs found later, against a baseline. Feelings of speed are unreliable; METR found developers who felt faster were measurably slower.</div></div>
+
+<h2><span class="sn">35.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the edit tool insist on a unique match?</li>
+<li>The hasty agent was not lying. Why was it still wrong?</li>
+<li>Which single check would catch all three of the bad agents in this chapter and the <code>assert True</code> one?</li>
+<li>What does “OK TO REVIEW” promise, and what does it not?</li>
+<li>Write a task for a coding agent from a bug in your own code, with goal, scope and check.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Wire the gate into a GitHub Action that runs on pull requests from your coding agent’s branch, posts the verdict as a check, and refuses to merge on BLOCK.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Look at the last five agent-written PRs your team merged. For each, check whether CI ran the tests or whether you took the agent’s word. If any test file changed, read that change first.</p>
+<p class="next"><b>Next:</b> Chapter 36 gives the agent a browser, where every page it reads can try to give it orders.</p>
+</div>
