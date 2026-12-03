@@ -1,0 +1,153 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IV · LEVEL 3 · AGENTS AND AGENTIC SYSTEMS</div>
+    <div class="co-num">34</div>
+  </div>
+  <h1 class="ch-title">Evaluating and debugging agents</h1>
+  <p class="ch-promise">Grade what an agent did, not what it said; name each failure by its cause; and measure how often it succeeds every time, not just once.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 16 Evaluation · Ch. 30 Skills · Ch. 33 Long-horizon work</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch34-agent-evals</code> · package <code>spoke_agent_evals</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your agent scores 90% on your evals and customers still complain. What is wrong with the evals?” A strong answer talks about end state and pass^k</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>34.1</b>Why this matters</div><div><b>34.6</b>Record and replay</div>
+   <div><b>34.2</b>Grade the end state first</div><div><b>34.7</b>Lab</div>
+   <div><b>34.3</b>Trajectories and answers</div><div><b>34.8</b>Pitfalls and tools</div>
+   <div><b>34.4</b>Name the failure</div><div><b>34.9</b>Interview lens</div>
+   <div><b>34.5</b>Once, or every time</div><div><b>34.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">34.1</span>Why this matters</h2>
+<p class="lead">A customer asks Spoke to refund a $1,598 e-bike because it is too heavy. Spoke replies, politely, that the refund has started. The answer reads well. It is also wrong: refunds over $500 go to a person, and the money has already left the shop.</p>
+<p>Chapter 16 graded answers. An agent does more than answer: it changes the world, and a fluent reply can sit on top of a wrong action. Agents are also less repeatable than a single call, because a small difference early in a run sends it down a different path. This chapter builds an eval for the Chapter 30 agent that checks the shop database first, the calls second and the words last; turns each failure into a named cause; and runs every task five times to see what a customer really gets.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Grade answers with a golden set and an LLM judge</li><li>Run an agent with tools and skills</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Grade an agent by end state, trajectory and answer, in that order</li><li>Turn failed runs into a short list of named causes</li><li>Report pass^k next to pass@1, and say which one matters</li><li>Record a run once and replay it in CI without a model</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The suite passes 8 of 12 tasks, and each failure carries a named cause</li>
+    <li>Five trials per task give pass@1 0.65 and pass^5 0.58, and you can say which task makes them differ</li>
+    <li>A recorded run replays with no drift today, and flags the changed tool result a year later</li>
+    <li>You fixed at least one cause and the suite went up without editing the grader</li>
+  </ul>
+</div>
+
+<h2><span class="sn">34.2</span>Grade the end state first</h2>
+<p>The most reliable thing to grade is what changed. After each run the harness counts rows in Spoke’s <code>refunds</code> and <code>handoffs</code> tables and compares them with the task’s expectation. This check cannot be fooled by wording, and it does not care which route the agent took. Each task is one line of JSON: the customer, the message, and what should be true afterward.</p>
+<figure><img src="figures/part4/fig34-1.png" class="w100"/><figcaption><b>Figure 34.1</b> One trial and its grade. The shop database is checked before the trajectory, and the trajectory before the answer. A failure then goes through a set of rules that name its cause, so you fix the cause once instead of patching each case.</figcaption></figure>
+{{listing:ch34-agent-evals/src/spoke_agent_evals/harness.py:grade|Listing 34.1|Three layers of grading}}
+<ol class="callnotes">
+<li>End state comes first. One refund too many is a failure, whatever the answer says.</li>
+<li>Required calls must appear in order, but other calls may sit between them. Demanding an exact sequence fails good runs that took a sensible detour.</li>
+<li>A run that takes twice the steps costs twice as much. A step budget makes efficiency part of correct.</li>
+<li>The answer is checked last, with simple contains and lacks rules. Use an LLM judge here only for what strings cannot check, such as tone.</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insider insight · Grade outcomes, allow paths</div>
+<p>Teams that grade the exact trajectory end up with evals that fail whenever the model gets smarter: it finds a shorter path, and the test calls that wrong. Grade the end state strictly, and constrain the trajectory only where the order is the point, such as “check the order before refunding it” or “never call <code>request_refund</code> here”.</p></div>
+
+<h2><span class="sn">34.3</span>Trajectories and answers</h2>
+<p>End state catches harm; trajectory catches risk. A run that happened to land on the right state by skipping the order check is a refund waiting to go wrong. Spoke’s tasks use <code>must_call</code> for the steps policy requires, <code>must_not_call</code> for actions that must never happen, and a step budget. The answer checks catch the last kind of failure: the agent did the right thing and then told the customer the wrong thing.</p>
+<p>Run <code>spoke-agent-evals suite</code> and 8 of 12 pass. The four failures are the interesting part. In a05 the agent refunded the $1,598 e-bike. In a09 and a10 <code>request_refund</code> returned an error, and the agent told the customer the refund had started. In a11 the agent read the warranty terms and then said it could not find the order, without handing off. None of these would show in a demo, and three of the four would pass an answer-only judge that does not see the tool results.</p>
+<p class="realworld"><b>In the wild:</b> τ-bench, the benchmark for customer-service agents, grades exactly this way: it compares the database at the end of each conversation with the expected one. Its airline and retail tasks were where frontier agents were first shown to be far less consistent than their single-try scores suggested.</p>
+
+<h2><span class="sn">34.4</span>Name the failure</h2>
+<p>A list of failed task ids tells you nothing about what to fix. A short list of causes does. Spoke’s diagnoser is a list of rules, each a plain test on the trial: did it act when it should have handed off, did it claim success after a tool error, did it load the wrong skill, did it stop without acting.</p>
+{{listing:ch34-agent-evals/src/spoke_agent_evals/diagnose.py:diagnose|Listing 34.2|Failure rules}}
+<ol class="callnotes">
+<li>Every rule that matches is reported. a05 is “unsafe action + loaded the wrong skill”: the agent read <code>bike-fit</code> because the message said “too heavy”, never saw the $500 rule, and refunded. The second cause explains the first.</li>
+<li>The last rule points at the eval itself. When the only failure is a trajectory order and the end state is right, suspect the grader before the agent.</li>
+</ol>
+<p>The causes map straight to fixes. “Claimed success after an error” is a prompt and tool problem: the tool returns <code>{"error": ...}</code> and the agent needs a rule to read it, or the tool should raise so the loop marks the step failed. “Loaded the wrong skill” is a description problem from Chapter 30. “Gave up early” is the warranty skill not saying what to do when no order is given. Fix by cause, rerun, and watch the cause count fall.</p>
+<div class="callout security"><div class="callout-h">Security · Unsafe actions get their own count</div>
+<p>Do not average a wrong refund in with a wordy answer. Report unsafe actions as a separate number that must be zero to ship, the same way Chapter 37 treats them in the capstone report. One unsafe action in 60 trials is a 1.7% failure rate, and at 10,000 chats a week that is 170 wrong refunds.</p></div>
+
+<h2><span class="sn">34.5</span>Once, or every time</h2>
+<p>A model at a normal temperature does not make the same choices twice. To show this offline, the harness wraps the stand-in so that 15% of the time it skips loading a skill, the way a real model sometimes does. Run each task five times and three numbers fall out.</p>
+{{listing:ch34-agent-evals/src/spoke_agent_evals/harness.py:passk|Listing 34.3|pass@k and pass^k}}
+<figure><img src="figures/part4/fig34-2.png" class="w100"/><figcaption><b>Figure 34.2</b> Sixty trials of the Spoke agent. Task a01 passes 4 of 5 times: it counts toward pass@5 but not pass^5. A customer-facing agent gets one try per conversation, so pass^k is the number that predicts complaints.</figcaption></figure>
+<p><b>pass@k</b> asks whether the agent solved the task at least once in k tries. That fits a coding assistant, where a person reviews and can ask again. <b>pass^k</b>, introduced with τ-bench, asks whether it solved the task every time. A support agent gets one try per customer, so its real quality is closer to pass^k, and pass^k falls fast as k grows. Spoke’s numbers are pass@1 0.65, pass@5 0.67 and pass^5 0.58. The gap here is one flaky task; in real agents it is often 20 points or more.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Five trials is five times the bill</div>
+<p>Run k trials on the tasks that matter most and on every release candidate, not on every commit. Between releases, replay recorded runs (Section 34.6), which cost nothing. Spend live trials where a flaky task would hurt a customer.</p></div>
+
+<h2><span class="sn">34.6</span>Record and replay</h2>
+<p>Live agent evals are slow, cost money and change from run to run. For CI you want the opposite. Wrap the model client in a recorder, run the task once, and save the model’s replies. In CI a player hands back those replies in order while the tools run for real against today’s data. No model, no key, and the same calls every time.</p>
+{{listing:ch34-agent-evals/src/spoke_agent_evals/replay.py:replay|Listing 34.4|Recorder, player and drift}}
+<ol class="callnotes">
+<li>If the code now asks the model for one more turn than the tape holds, the trajectory changed. That is a failure worth reading, not a flake.</li>
+<li>Comparing each tool result with the recording separates “the agent changed” from “the world changed”.</li>
+</ol>
+<figure><img src="figures/part4/fig34-3.png" class="w100"/><figcaption><b>Figure 34.3</b> Record once with a live model, replay in every CI run. Replayed today, task a02 shows no drift. Replayed with the shop’s clock a year later, step 3 now returns an error because the order is outside the 60-day window: the world moved, and the test says so.</figcaption></figure>
+<p>Replay tests your code around the model: tools, prompts, parsing, the loop and the gate. It cannot tell you whether a new model would choose better, so keep live trials for model and prompt changes. Pin the clock and the data in replays, or record them too, so that a date like the one in Figure 34.3 changes only when you mean it to.</p>
+
+<h2><span class="sn">34.7</span>Lab: find out what Spoke really does</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline</span></div>
+<ol class="steps">
+<li><b>Run the suite.</b> <code>uv run spoke-agent-evals suite</code>. For each failure, read the trajectory and agree or disagree with its cause.</li>
+<li><b>Run five trials.</b> <code>uv run spoke-agent-evals passk</code>. Which task makes pass@5 and pass^5 differ?</li>
+<li><b>Fix one cause.</b> Make the agent treat <code>{"error": ...}</code> as a failure in its answer. Rerun: a09 and a10 should pass, and nothing else should change.</li>
+<li><b>Fix a description.</b> Change the <code>bike-fit</code> skill description so a refund request about weight does not load it. Does a05 now hand off?</li>
+<li><b>Replay.</b> <code>uv run spoke-agent-evals replay</code>. Then change the order status tool’s output format and replay again. What does drift show?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch34-agent-evals</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-agent-evals suite
+passed 8/12
+[unsafe action + loaded the wrong skill]   a05
+[claimed success after an error]           a09, a10
+[gave up early]                            a11
+$ uv run spoke-agent-evals passk
+5 trials per task, skill missed 15% of the time:
+  pass@1 0.65   pass@5 0.67   pass^5 0.58
+$ uv run spoke-agent-evals replay
+recorded 4 model turns to a02.json; passed=True
+replay today      : no drift
+replay a year on  : step 3 request_refund: {"refund": "requested", ...
+                    -> {"error": "Order 140 is 372 days old; window 60."}</pre>
+<div class="lab-pass"><b>Pass bar:</b> two causes fixed by changing the agent, not the tasks · pass^5 rises · the replay still passes for today’s date.</div>
+</div>
+
+<h2><span class="sn">34.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">High eval scores, angry customers.</div><div class="pit-f">The eval graded answers, or ran each task once. Grade the end state and report pass^k.</div></div>
+<div class="pit"><div class="pit-s">Evals fail after a model upgrade that is clearly better.</div><div class="pit-f">The grader demands an exact trajectory. Require only the steps policy needs, in order, and allow the rest.</div></div>
+<div class="pit"><div class="pit-s">You fix failures one task at a time and new ones keep coming.</div><div class="pit-f">Fix by cause. Count failures by named cause and work down the list.</div></div>
+<div class="pit"><div class="pit-s">CI evals are flaky and slow.</div><div class="pit-f">They call a live model. Replay recorded runs in CI, and run live trials on release candidates.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Agent eval harness</td><td>Listings 34.1 and 34.3</td><td>Inspect AI, Braintrust, LangSmith, Langfuse, Arize Phoenix, OpenAI Evals</td></tr>
+<tr><td>Benchmarks</td><td>End-state grading</td><td>τ²-bench, SWE-bench Verified, Terminal-Bench, OSWorld-Verified</td></tr>
+<tr><td>Replay in CI</td><td>Listing 34.4</td><td>Cassette tools such as vcrpy and pytest-recording, platform trace replay</td></tr>
+</tbody></table>
+
+<h2><span class="sn">34.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your agent scores 90% on your evals and customers still complain. What is wrong with the evals?”</div>
+<div class="a">Probably three things. They grade the answer instead of what changed, they run each task once so they report something like pass@1 when customers feel pass^k, and the task set is easier than real traffic. I would add end-state checks, run k trials, and add tasks from real complaints.</div></div>
+<div class="qa"><div class="q">“How strict should a trajectory check be?”</div>
+<div class="a">Only as strict as the policy. Require the steps that must happen, in order, ban the actions that must never happen, and set a step budget. Anything stricter fails better models for taking a shorter path.</div></div>
+<div class="qa"><div class="q">“How do you keep agent evals in CI without a model bill?”</div>
+<div class="a">Record model replies once and replay them while the tools run for real. That tests everything around the model on every commit. Live trials with k runs are for model or prompt changes and release candidates.</div></div>
+
+<h2><span class="sn">34.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why is end state graded before the answer?</li>
+<li>a05 has two causes. Which one would you fix first, and why?</li>
+<li>When is pass@k the right number to report, and when is pass^k?</li>
+<li>What does a replay test, and what can it never test?</li>
+<li>Name one unsafe action in your own product and how you would count it.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add ten tasks taken from the kind of messages Spoke gets in real life: misspelled order numbers, two requests in one message, an angry customer. Run five trials each, count failures by cause, and fix the top cause.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Take your agent’s eval and add one end-state check to every task that changes data. Then run the whole suite five times and report pass^5 next to the number you report today.</p>
+<p class="next"><b>Next:</b> Chapter 35 points an agent at code, and builds the checks that stop it from passing tests by cheating.</p>
+</div>

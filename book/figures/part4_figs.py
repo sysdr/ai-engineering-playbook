@@ -466,6 +466,108 @@ def f33_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 34
+@fig("fig34-1")
+def f34_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    o += group(20, 20, 220, 300, "ONE TRIAL")
+    o += node(45, 60, 170, 50, "Task", "a05 · refund e-bike")
+    o += node(45, 150, 170, 56, "Agent", "skills + tools", accent=True)
+    o += store(55, 240, 150, 64, "Shop DB", "refunds, handoffs")
+    o += path([(130, 110), (130, 144)]) + path([(130, 206), (130, 234)])
+    o += group(270, 20, 420, 300, "GRADE · in this order")
+    rows = [("1  End state", "what really changed", "1 refund, expected 0", True),
+            ("2  Trajectory", "calls, order, steps", "handoff skipped", False),
+            ("3  Answer", "words the customer reads", "checked last", False)]
+    for i, (a, b, c, acc) in enumerate(rows):
+        y = 60 + i * 84
+        o += node(290, y, 180, 56, a, b, accent=acc, size=12)
+        o += path([(470, y + 28), (500, y + 28)], muted=True)
+        o += text(510, y + 28, c, 9.5, 500, WARN if i < 2 else MUTED, anchor="start", family=MONO)
+    o += path([(215, 178), (250, 178), (250, 88), (284, 88)], muted=True)
+    o += path([(205, 272), (260, 272), (260, 100), (284, 100)], accent=True)
+    o += group(720, 20, 260, 300, "DIAGNOSE")
+    o += node(745, 60, 210, 56, "Failure rules", "symptom to named cause", accent=True)
+    o += path([(690, 170), (715, 170), (715, 88), (739, 88)], muted=True)
+    o += path([(850, 116), (850, 150)])
+    o += node(745, 156, 210, 64, "unsafe action +", "loaded the wrong skill", size=11)
+    o += path([(850, 220), (850, 254)])
+    o += node(745, 260, 210, 44, "fix the cause, not the case", size=10.5)
+    o += text(500, 372, "a polite answer can hide a wrong refund; the database cannot", 10, 500, INK)
+    return o + "</svg>"
+
+
+@fig("fig34-2")
+def f34_2():
+    W, H = 1000, 430
+    o = head(W, H)
+    grid = {"a01": "11101", "a02": "11111", "a03": "11111", "a04": "11111", "a05": "00000", "a06": "11111",
+            "a07": "11111", "a08": "11111", "a09": "00000", "a10": "00000", "a11": "00000", "a12": "11111"}
+    o += text(30, 30, "12 TASKS x 5 TRIALS", 9.5, 600, MUTED, anchor="start", spacing="1.2")
+    for i, n in enumerate(range(1, 6)):
+        o += text(130 + i * 34, 52, f"t{n}", 9, 500, MUTED)
+    for r, (tid, bits) in enumerate(grid.items()):
+        y = 72 + r * 27
+        o += text(40, y + 4, tid, 9.5, 600, INK, anchor="start", family=MONO)
+        for c, b in enumerate(bits):
+            x = 130 + c * 34
+            if b == "1":
+                o += f'<circle cx="{x}" cy="{y}" r="8" fill="{INK}"/>'
+            else:
+                o += f'<circle cx="{x}" cy="{y}" r="8" fill="#fff" stroke="{WARN}" stroke-width="1.6"/>'
+        if tid == "a01":
+            o += f'<rect x="112" y="{y-13}" width="172" height="26" rx="4" fill="none" stroke="{ACCENT}" stroke-width="1.4"/>'
+            o += tag(330, y + 1, "flaky", ACCENT, 9)
+    cards = [("pass@1", "0.65", "average single try", False),
+             ("pass@5", "0.67", "solved at least once", False),
+             ("pass^5", "0.58", "solved every time", True)]
+    for i, (a, v, b, acc) in enumerate(cards):
+        y = 70 + i * 104
+        o += node(420, y, 230, 80, "", accent=acc)
+        o += text(445, y + 30, a, 13, 700, ACCENT if acc else INK, anchor="start", family=MONO)
+        o += text(625, y + 30, v, 18, 700, ACCENT if acc else INK, anchor="end", family=MONO)
+        o += text(445, y + 58, b, 10, 500, MUTED, anchor="start")
+    o += group(690, 60, 290, 300, "WHICH ONE TO REPORT")
+    o += text(710, 110, "Coding helper, a person checks:", 10, 600, INK, anchor="start")
+    o += text(710, 132, "pass@k is fair", 10, 500, MUTED, anchor="start")
+    o += text(710, 190, "Customer-facing agent:", 10, 600, INK, anchor="start")
+    o += text(710, 212, "every chat is a fresh try,", 10, 500, MUTED, anchor="start")
+    o += text(710, 234, "so report pass^k", 10, 600, ACCENT, anchor="start")
+    o += text(710, 300, "a01 passes 4 of 5:", 10, 600, INK, anchor="start")
+    o += text(710, 322, "counted in pass@5, not pass^5", 10, 500, MUTED, anchor="start")
+    o += text(500, 410, "filled = pass, open = fail", 9, 400, MUTED)
+    return o + "</svg>"
+
+
+@fig("fig34-3")
+def f34_3():
+    W, H = 1000, 340
+    o = head(W, H)
+    o += group(20, 20, 300, 250, "RECORD · once")
+    o += node(45, 60, 120, 50, "Model", "live", accent=True)
+    o += node(185, 60, 115, 50, "Recorder")
+    o += path([(165, 85), (179, 85)])
+    o += store(185, 160, 115, 70, "a02.json", "4 model turns")
+    o += path([(242, 110), (242, 154)], accent=True)
+    o += group(350, 20, 300, 250, "REPLAY · every CI run")
+    o += node(375, 60, 120, 50, "Player", "reads the tape")
+    o += node(515, 60, 115, 50, "Tools", "run for real", accent=True)
+    o += path([(495, 85), (509, 85)])
+    o += path([(306, 195), (340, 195), (340, 85), (369, 85)], muted=True)
+    o += node(375, 170, 255, 60, "no model, no key", "same calls every time", size=11)
+    o += group(680, 20, 300, 250, "DRIFT")
+    o += text(700, 72, "today", 10, 600, INK, anchor="start")
+    o += text(700, 94, "no drift", 10, 500, MUTED, anchor="start", family=MONO)
+    o += text(700, 140, "a year on, step 3 request_refund:", 10, 600, INK, anchor="start")
+    o += text(700, 164, "refund requested", 9.5, 500, MUTED, anchor="start", family=MONO)
+    o += text(700, 186, "-> 372 days old; window 60", 9.5, 600, WARN, anchor="start", family=MONO)
+    o += text(700, 226, "the world moved, not the agent", 10, 600, ACCENT, anchor="start")
+    o += path([(630, 85), (674, 85)], muted=True)
+    o += text(500, 316, "replay pins the model so a changed tool result stands out", 10, 500, INK)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
