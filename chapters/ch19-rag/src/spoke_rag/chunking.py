@@ -9,6 +9,11 @@ class Chunk:
     heading: str                      # nearest section heading
     meta: dict = field(default_factory=dict)
 
+    @property
+    def id(self) -> str:              # stable across runs (Chapter 18)
+        from spoke_ingest.ids import chunk_id
+        return chunk_id(self.doc_id, self.heading, self.text)
+
 # --8<-- [start:chunk]
 HEADING = re.compile(r"^#{1,3} ", re.M)
 
@@ -47,3 +52,15 @@ def _tail(blocks: list[str], overlap: int) -> list[str]:
             break
         kept.insert(0, b)
     return kept
+
+
+def chunk_fixed(doc_id: str, text: str, size: int = 60, overlap: int = 10) -> list[Chunk]:
+    """The baseline: every `size` words, wherever that lands."""
+    words = text.split()
+    step = size - overlap
+    return [Chunk(" ".join(words[i:i + size]), doc_id, "") for i in range(0, max(1, len(words) - overlap), step)]
+
+
+def with_address(title: str, c: Chunk) -> str:
+    """The text we embed and index: the chunk plus where it lives."""
+    return f"{title} > {c.heading}\n{c.text}" if c.heading else f"{title}\n{c.text}"

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spoke · Spoke &amp; Chain help</title>
+<style>
+ body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;color:#1b2430}
+ form{display:flex;gap:.5rem} input{flex:1;padding:.6rem;font:inherit}
+ button{padding:.6rem .9rem;font:inherit;cursor:pointer}
+ .card{border:1px solid #c9d1db;border-radius:8px;padding:1rem;margin-top:1rem}
+ .sources a{display:inline-block;margin:.25rem .4rem 0 0;padding:.1rem .5rem;border:1px solid #2563eb;border-radius:99px;text-decoration:none;color:#1d4ed8;font-size:.85rem}
+ .muted{color:#5b6675} .err{color:#b91c1c}
+ [hidden]{display:none}
+ :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>Ask Spoke</h1>
+<form id="f">
+  <label for="q" class="muted">Your question</label>
+  <input id="q" name="q" autocomplete="off" placeholder="e.g. how long do I have to return a bike?" required>
+  <button id="send" type="submit">Ask</button>
+  <button id="stop" type="button" hidden aria-label="Stop generating">Stop</button>
+</form>
+<p id="empty" class="muted">Answers come only from the Spoke &amp; Chain help center, with links to check them.</p>
+
+<section id="card" class="card" hidden aria-labelledby="qtext">
+  <p id="qtext" class="muted"></p>
+  <div class="sources" id="sources" aria-label="Sources"></div>
+  <!-- aria-live polite: screen readers read new text when the user pauses, not every token -->
+  <div id="answer" aria-live="polite" aria-busy="false"></div>
+  <p id="status" class="muted" role="status"></p>
+  <div id="actions" hidden>
+    <button type="button" id="up" aria-label="Helpful">👍</button>
+    <button type="button" id="down" aria-label="Not helpful">👎</button>
+    <button type="button" id="retry" aria-label="Ask again">Retry</button>
+    <button type="button" id="edit" aria-label="Edit question">Edit</button>
+  </div>
+  <form id="fix" hidden>
+    <label for="correction">What should the answer have said?</label>
+    <input id="correction"><button type="submit">Send</button>
+  </form>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ctrl = null, traceId = null, lastQ = "";
+
+async function ask(question) {
+  lastQ = question; traceId = null;
+  $("card").hidden = false; $("empty").hidden = true; $("actions").hidden = true; $("fix").hidden = true;
+  $("qtext").textContent = question; $("sources").textContent = ""; $("answer").textContent = "";
+  $("status").textContent = "Searching the help center…"; $("answer").setAttribute("aria-busy", "true");
+  $("send").disabled = true; $("stop").hidden = false;
+  ctrl = new AbortController();
+  try {
+    const res = await fetch("/api/ask", {method: "POST", signal: ctrl.signal,
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {          // one SSE event per blank line
+        handle(buf.slice(0, i)); buf = buf.slice(i + 2);
+      }
+    }
+  } catch (e) {
+    $("status").innerHTML = e.name === "AbortError" ? "Stopped." :
+      `<span class="err">Something went wrong. Your question is kept, press Retry.</span>`;
+  } finally {
+    $("send").disabled = false; $("stop").hidden = true; $("actions").hidden = !traceId;
+    $("answer").setAttribute("aria-busy", "false");
+  }
+}
+
+function handle(raw) {
+  const ev = /^event: (.*)$/m.exec(raw)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(raw)[1]);
+  if (ev === "meta") traceId = data.trace_id;
+  if (ev === "sources") for (const s of data) {
+    const a = document.createElement("a");
+    a.href = s.url; a.target = "_blank"; a.textContent = `[${s.n}] ${s.title}`;
+    $("sources").append(a);
+  }
+  if (ev === "token") { $("status").textContent = ""; $("answer").append(data); }
+  if (ev === "done") {
+    if ($("answer").textContent.trim() === "NO_ANSWER")
+      $("answer").textContent = "I couldn't find this in the help center. A person from our team can help: support@example.com.";
+  }
+}
+
+async function vote(rating, correction = "") {
+  await fetch("/api/feedback", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({trace_id: traceId, rating, correction})});
+  $("status").textContent = "Thanks, that goes straight to the team that tunes Spoke.";
+}
+
+$("f").onsubmit = (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) ask(q); };
+$("stop").onclick = () => ctrl?.abort();
+$("retry").onclick = () => ask(lastQ);
+$("edit").onclick = () => { $("q").value = lastQ; $("q").focus(); };
+$("up").onclick = () => vote(1);
+$("down").onclick = () => { $("fix").hidden = false; $("correction").focus(); };
+$("fix").onsubmit = (e) => { e.preventDefault(); vote(-1, $("correction").value); $("fix").hidden = true; };
+</script>
+</body>
+</html>

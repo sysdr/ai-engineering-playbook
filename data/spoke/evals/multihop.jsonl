@@ -1,0 +1,8 @@
+{"id": "m1", "question": "Which bikes use the SC-BT-625 battery?", "gold": ["bike-amp-cargo-625", "bike-amp-speed-625", "part-sc-bt-625"]}
+{"id": "m2", "question": "Which bikes take derailleur hanger SC-HG-04?", "gold": ["bike-commute-3", "bike-commute-7", "bike-amp-city-500", "bike-amp-speed-625", "part-sc-hg-04"]}
+{"id": "m3", "question": "What parts fit the Switchback?", "gold": ["part-sc-dr-1x", "part-sc-cs-1051", "part-sc-st-35", "part-sc-hb-780", "part-sc-dp-150", "part-sc-bp-m", "part-sc-tr-2924", "part-sc-rt-203"]}
+{"id": "m4", "question": "Which Class 1 e-bikes do you sell?", "gold": ["bike-amp-city-500", "bike-amp-trail-750"]}
+{"id": "m5", "question": "Which parts need 35 Nm of torque?", "gold": ["part-sc-pd-fl", "part-sc-pd-spd", "torque-guide"]}
+{"id": "m6", "question": "Everything that fits the Drift", "gold": ["part-sc-hg-02", "part-sc-tr-4040", "part-sc-dr-12", "part-sc-cs-1236", "part-sc-sp-27c", "part-sc-bp-r"]}
+{"id": "m7", "question": "Which parts fit the Amp Trail?", "gold": ["part-sc-dr-1x", "part-sc-st-35", "part-sc-hb-780", "part-sc-dp-150", "part-sc-bp-m", "part-sc-tr-2924", "part-sc-rt-203", "part-sc-bt-750"]}
+{"id": "m8", "question": "Which bikes use the SC-HG-01 hanger?", "gold": ["bike-cadence-105", "bike-cadence-ultegra", "bike-cadence-rival", "part-sc-hg-01"]}
