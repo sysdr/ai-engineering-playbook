@@ -21,6 +21,7 @@ members = [
     "spoke-coder",
     "spoke-durable",
     "spoke-embed",
+    "spoke-hitl",
     "spoke-ingest",
     "spoke-long",
     "spoke-mcp",
@@ -3364,6 +3365,41 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
 ]
 provides-extras = ["local", "api"]
+
+[[package]]
+name = "spoke-hitl"
+version = "0.1.0"
+source = { editable = "chapters/ch37-human-in-loop" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-agent-evals" },
+    { name = "spoke-agents" },
+    { name = "spoke-browser" },
+    { name = "spoke-coder" },
+    { name = "spoke-durable" },
+    { name = "spoke-long" },
+    { name = "spoke-mcp" },
+    { name = "spoke-multi" },
+    { name = "spoke-rag" },
+    { name = "spoke-skills" },
+    { name = "spoke-tools" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-agent-evals", editable = "chapters/ch34-agent-evals" },
+    { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+    { name = "spoke-browser", editable = "chapters/ch36-computer-use" },
+    { name = "spoke-coder", editable = "chapters/ch35-coding-agents" },
+    { name = "spoke-durable", editable = "chapters/ch32-frameworks" },
+    { name = "spoke-long", editable = "chapters/ch33-long-horizon" },
+    { name = "spoke-mcp", editable = "chapters/ch29-mcp" },
+    { name = "spoke-multi", editable = "chapters/ch31-multi-agent" },
+    { name = "spoke-rag", editable = "chapters/ch19-rag" },
+    { name = "spoke-skills", editable = "chapters/ch30-skills" },
+    { name = "spoke-tools", editable = "chapters/ch28-tool-design" },
+]
 
 [[package]]
 name = "spoke-ingest"
