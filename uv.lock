@@ -17,6 +17,7 @@ members = [
     "spoke-agent-evals",
     "spoke-agents",
     "spoke-browser",
+    "spoke-cache",
     "spoke-capstone",
     "spoke-coder",
     "spoke-cost",
@@ -3393,6 +3394,25 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+]
+
+[[package]]
+name = "spoke-cache"
+version = "0.1.0"
+source = { editable = "chapters/ch43-caching" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-embed" },
+    { name = "spoke-errors" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
 ]
 
 [[package]]
