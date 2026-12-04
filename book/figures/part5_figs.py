@@ -219,6 +219,53 @@ def f40_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 41
+@fig("fig41-1")
+def f41_1():
+    W, H = 1000, 325
+    o = head(W, H)
+    o += node(20, 40, 150, 60, "Pull request", "prompt v7.md")
+    o += path([(170, 70), (210, 70)])
+    o += diamond(265, 70, 100, 70, "Gate", accent=True)
+    o += note(265, 125, "Ch. 39 · offline", MUTED, 9)
+    o += path([(315, 70), (360, 70)]) + node(365, 40, 130, 60, "Merged", "no behavior change")
+    o += path([(495, 70), (540, 70)]) + node(545, 40, 150, 60, "Move label", "canary → v7", accent=True)
+    stages = [5, 25, 50, 100]
+    for i, p in enumerate(stages):
+        x = 60 + i * 230
+        o += node(x, 190, 150, 60, f"{p}% of users", "sticky by user hash", accent=p == 100)
+        if i < 3:
+            o += path([(x + 150, 220), (x + 225, 220)], accent=True)
+            o += note(x + 188, 205, "healthy", OK, 8.5)
+    o += path([(620, 100), (620, 150), (135, 150), (135, 184)])
+    o += path([(135, 250), (135, 290), (834, 290)], muted=True, dashed=True)
+    o += node(840, 272, 140, 36, "v5 serves all", size=10)
+    o += tag(480, 290, "any alarm → label back to v5, next request", WARN, 9.5)
+    o += note(830, 160, "promote: production → v7", INK, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig41-2")
+def f41_2():
+    W, H = 1000, 320
+    o = head(W, H)
+    x0, y0, h = 110, 40, 210
+    Y = lambda v: y0 + h - v / 14 * h   # noqa: E731
+    for v in (0, 4, 8, 12):
+        o += line(x0, Y(v), 960, Y(v), INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x0 - 10, Y(v), f"{v}%", 9, 500, MUTED, anchor="end")
+    data = [("spoke-chain", 0.7, 0.7), ("hill-cycles", 0.6, 0.6), ("urban-wheel", 0.5, 11.8), ("all (6:3:2)", 0.6, 2.7)]
+    for i, (t, a, b) in enumerate(data):
+        gx = x0 + 50 + i * 210
+        o += bar(gx, Y(a), 60, Y(0) - Y(a)) + text(gx + 30, Y(a) - 12, f"{a}%", 9.5, 600, INK)
+        o += bar(gx + 70, Y(b), 60, Y(0) - Y(b), warn=b > 5, accent=b <= 5) + text(gx + 100, Y(b) - 12, f"{b}%", 9.5, 600, WARN if b > 5 else INK)
+        o += text(gx + 65, Y(0) + 20, t, 10.5, 600, INK, family=MONO if i < 3 else None)
+    o += bar(130, 296, 18, 14) + text(156, 303, "v5", 10, 500, INK, anchor="start")
+    o += bar(220, 296, 18, 14, accent=True) + text(246, 303, "v7", 10, 500, INK, anchor="start")
+    o += text(720, 303, "guessed order status, % of order questions", 9.5, 500, MUTED)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

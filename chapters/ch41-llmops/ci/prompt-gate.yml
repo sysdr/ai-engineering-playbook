@@ -1,0 +1,16 @@
+# Copy to .github/workflows/ in a project that ships prompts this way.
+# --8<-- [start:workflow]
+name: prompt-gate
+on:
+  pull_request:
+    paths: ["chapters/ch41-llmops/prompts/**"]  # (1) only when a prompt changes
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-packages
+      - name: Offline gate, candidate against production
+        run: uv run spoke-ops ci v5 v7  # (2) exit 1 blocks the merge
+# --8<-- [end:workflow]

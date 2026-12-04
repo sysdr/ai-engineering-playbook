@@ -1,0 +1,146 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">41</div>
+  </div>
+  <h1 class="ch-title">LLMOps and delivery</h1>
+  <p class="ch-promise">Version prompts and model pins like code, gate them in CI, release them to a few customers first, and roll back by moving a label.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 39 Evals that gate releases · Ch. 40 Observability</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch41-llmops</code> · package <code>spoke_ops</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your provider releases a new model snapshot. How does it get into production?” A strong answer has a gate, a canary and a rollback that takes seconds</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>41.1</b>Why this matters</div><div><b>41.6</b>Roll back in seconds</div>
+   <div><b>41.2</b>Prompts are artifacts</div><div><b>41.7</b>Lab</div>
+   <div><b>41.3</b>The gate runs in CI</div><div><b>41.8</b>Pitfalls and tools</div>
+   <div><b>41.4</b>Release to a few first</div><div><b>41.9</b>Interview lens</div>
+   <div><b>41.5</b>Watch the canary by segment</div><div><b>41.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">41.1</span>Why this matters</h2>
+<p class="lead">Spoke’s provider announces a new snapshot of its fast model, cheaper and quicker. The team writes prompt v7: the same text as v5, pinned to the new snapshot. It passes the offline gate from Chapter 39 with no regressions. Released to everyone at once, it would have started guessing order status for one shop in nine conversations out of a hundred.</p>
+<p>A prompt change is a code change with less predictable effects. A new model snapshot is a dependency upgrade where the dependency’s behavior is not documented. Both need what software delivery learned long ago: a record of exactly what is running, an automatic check before merge, a release that starts small, and a way back that does not need a new deploy. This chapter builds each of those for Spoke, and shows the one thing an offline gate cannot do.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Gate a prompt change with a golden set</li><li>Trace every conversation with tenant and intent</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Store prompts with a content digest and point labels at versions</li><li>Run the release gate on every pull request that touches a prompt</li><li>Release by sticky percentage and watch guardrail metrics per segment</li><li>Roll back with one label change, and say why it is safe</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every trace records the prompt version and digest that produced it</li>
+    <li>A pull request that changes a prompt runs the gate and fails on v6</li>
+    <li>The canary of v7 is stopped at the 5% stage, on one tenant’s metric, and rolled back</li>
+    <li>You can show that the overall numbers alone would not have stopped it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">41.2</span>Prompts are artifacts</h2>
+<p>Spoke keeps each prompt as a Markdown file with a small header: <code>prompts/support/v7.md</code> holds the model pin, the temperature and the text. Files live in git, so every change has an author, a review and a diff. At load time Spoke computes a digest of the file and puts it on every trace. When someone asks “what was Spoke told on the 14th?”, the digest answers exactly, even if the file was later edited in place.</p>
+{{listing:ch41-llmops/src/spoke_ops/registry.py:registry|Listing 41.1|A prompt registry with labels}}
+<ol class="callnotes">
+<li>The digest covers the header too, so a model pin change is a new artifact even if the words did not change.</li>
+<li>Labels are the only thing that changes at release time. Record who moved one and why.</li>
+</ol>
+<p>Labels separate “which versions exist” from “which version serves traffic”. <code>production</code> points at v5; <code>canary</code> points at v7 with a percentage. The service reads labels on each request, so moving a label changes behavior without a deploy. Hosted prompt registries in Langfuse, LangSmith, Braintrust and the cloud AI platforms work the same way; the file version here has the advantage that prompts are reviewed in the same pull request as the code that uses them.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Pin snapshots, plan for retirement</div>
+<p>Always pin a dated model snapshot, never an alias that moves. Then put the provider’s deprecation dates on the team calendar: snapshots are retired on a schedule, and a forced migration under a deadline is how untested model changes reach customers. Treat each migration as a v7: gate, canary, label.</p></div>
+
+<h2><span class="sn">41.3</span>The gate runs in CI</h2>
+<p>The Chapter 39 gate becomes a command, <code>spoke-ops ci v5 v7</code>, that exits with 1 when the gate blocks. A workflow runs it on every pull request that touches a prompt. Run against v6, it fails with the same reasons as before; against v7 it passes, because v7 behaves like v5 on all 48 golden cases.</p>
+{{listing:ch41-llmops/ci/prompt-gate.yml:workflow|Listing 41.2|The gate as a pull-request check}}
+<ol class="callnotes">
+<li>The trigger is narrow on purpose: the gate costs judge calls, so it runs when prompts change, not on every commit.</li>
+<li>A non-zero exit fails the check. Make it a required check so a failed gate cannot be merged.</li>
+</ol>
+<p>Passing the gate means v7 is not worse on the cases you thought of. It says nothing about the cases you did not think of, and real traffic always has some. That is the job of the canary.</p>
+
+<h2><span class="sn">41.4</span>Release to a few first</h2>
+<p>A canary release sends a small share of real traffic to the new version and compares it with the rest. Spoke assigns each user to a bucket from 0 to 99 by hashing their id, and serves the canary to buckets below the current percentage. Hashing makes the assignment sticky: a customer sees the same version for the whole conversation and on their next visit, so their experience is consistent and their metrics are clean.</p>
+<figure><img src="figures/part5/fig41-1.png" class="w100"/><figcaption><b>Figure 41.1</b> The delivery path for a prompt or model change. The offline gate runs on the pull request. Merging does not change behavior; moving the canary label does. Each stage serves a larger share of users, by sticky hash, and is checked against production before the next. Any alarm moves the label back.</figcaption></figure>
+<p>Spoke’s stages are 5%, 25%, 50% and 100%, with 4,000 requests per stage. The first stage is small enough that a bad version reaches few customers and large enough to measure something. Size each stage by the rarest guardrail you need to detect: a metric that moves from 1% to 3% needs a few hundred canary conversations per segment, not a few dozen.</p>
+
+<h2><span class="sn">41.5</span>Watch the canary by segment</h2>
+<p>A canary needs guardrail metrics that can be computed from traces in minutes: the rate of order-status answers given without calling <code>order_status</code> (a check from Chapter 48), thumbs-down, and errors. Each is compared with production by a one-sided test: is the canary worse by more than a small margin? And each is compared per tenant as well as overall.</p>
+{{listing:ch41-llmops/src/spoke_ops/canary.py:monitor|Listing 41.3|Guardrail checks per segment}}
+<ol class="callnotes">
+<li>A z above 2.33 means about one false alarm in a hundred checks. With nine checks per stage, expect an occasional false stop and accept it: a wrong rollback costs an hour, a wrong release costs customers.</li>
+<li>Segments are the point. Urban Wheel is a small share of traffic, so its problem barely moves the overall rate.</li>
+<li>Guardrails, not the goal metric. The canary’s job is to catch harm quickly; whether v7 is better is a question for an experiment (Ch. 46).</li>
+</ol>
+<figure><img src="figures/part5/fig41-2.png" class="w100"/><figcaption><b>Figure 41.2</b> Guessed order status by tenant, v5 against v7. Two shops are unchanged. Urban Wheel goes from 0.5% to 11.8%. In the overall rate the jump is diluted to a couple of points, close to noise at the 5% stage; in Urban Wheel’s own segment it is unmistakable.</figcaption></figure>
+<p>Run <code>spoke-ops canary</code>. At the 5% stage, after 207 canary requests, the Urban Wheel segment shows guessed status at 8.8% against 1.0% (z = 3.6), and the rollout stops and rolls back. Why only Urban Wheel? In this simulation the regression is planted there. In real life the cause is usually a difference in the data that the golden set does not cover, such as a shop whose order numbers look different, which is exactly why the canary watches each tenant on its own.</p>
+<p class="realworld"><b>In the wild:</b> progressive delivery tools such as Argo Rollouts and Flagger, and feature-flag platforms such as LaunchDarkly, Statsig and Unleash, provide the percentage, stickiness and automatic rollback. What they cannot provide is the AI-specific guardrail metric. Teams that release model changes safely compute those from traces, as here, and feed them to the rollout tool.</p>
+
+<h2><span class="sn">41.6</span>Roll back in seconds</h2>
+<p>Rollback is a label move: <code>canary</code> goes back to none and the next request is served by v5. No build, no deploy, no restart. That only works if two things hold. Every version that might be rolled back to must stay loadable, so never delete an old prompt file or let an old model snapshot be retired while it is your fallback. And conversations already in progress must not break when the version changes under them, so read the label once at the start of a conversation and keep it until the conversation ends.</p>
+<div class="callout security"><div class="callout-h">Security · Labels are production access</div>
+<p>Whoever can move the production label can change what Spoke tells every customer. Protect label changes like a deploy: require review, log who and why, and alert on any change made outside the release pipeline.</p></div>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · A canary costs almost nothing</div>
+<p>Canary traffic is traffic you serve anyway. The cost is time: four stages of a few hours each. For a cheaper model, also watch cost per conversation per stage, because a new snapshot that writes longer answers can cancel its lower price.</p></div>
+
+<h2><span class="sn">41.7</span>Lab: ship v7, or don’t</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Inspect the artifacts.</b> <code>uv run spoke-ops show</code>. Edit one word in v7 and run it again. What changed?</li>
+<li><b>Run the gate.</b> <code>uv run spoke-ops ci v5 v7</code>, then <code>uv run spoke-ops ci v5 v6</code>. Check the exit codes with <code>echo $?</code>.</li>
+<li><b>Run the canary.</b> <code>uv run spoke-ops canary</code>. At which stage does it stop, and on what?</li>
+<li><b>Remove the segments.</b> In <code>check</code>, keep only the <code>all</code> segment. Does the canary still stop at 5%?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch41-llmops</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-ops show
+support/v5  digest a9cc4b3222  model fast
+support/v7  digest bbc80d19d7  model fast-2026-11
+$ uv run spoke-ops ci v5 v7
+offline gate v5 -> v7: PASS
+$ uv run spoke-ops canary
+stage   5%:  207 canary requests of 4000 -> urban-wheel: guessed status 8.8% vs 1.0% (z=3.6)
+result: rolled back; labels now {'production': 'v5', 'canary': None, 'canary_pct': 0}
+guessed-status rate by tenant (v5 -> v7): spoke-chain 0.7% -> 0.7%, hill-cycles 0.6% -> 0.6%,
+urban-wheel 0.5% -> 11.8%</pre>
+<div class="lab-pass"><b>Pass bar:</b> the gate passes v7 and fails v6 with exit codes · the canary rolls v7 back at 5% · you can explain what the overall metric missed.</div>
+</div>
+
+<h2><span class="sn">41.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Nobody can say which prompt produced last week’s bad answer.</div><div class="pit-f">Prompts were edited in place. Version them, hash them, and put the digest on every trace.</div></div>
+<div class="pit"><div class="pit-s">A new model passed every eval and broke one customer.</div><div class="pit-f">The release went to everyone at once. Canary by sticky percentage and watch each tenant and channel.</div></div>
+<div class="pit"><div class="pit-s">Rollback needs a deploy and takes an hour.</div><div class="pit-f">The version is baked into the build. Read labels at request time and keep old versions loadable.</div></div>
+<div class="pit"><div class="pit-s">The provider retired your model on a Friday.</div><div class="pit-f">You pinned an alias, or ignored deprecation notices. Pin snapshots and schedule migrations through the same pipeline.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Prompt registry</td><td>Listing 41.1</td><td>Langfuse prompts, LangSmith Hub, Braintrust, PromptLayer, MLflow prompt registry</td></tr>
+<tr><td>Gate in CI</td><td>Listing 41.2</td><td>GitHub Actions, promptfoo action, Braintrust and LangSmith CI integrations</td></tr>
+<tr><td>Progressive delivery</td><td>Sticky buckets, per-segment checks</td><td>LaunchDarkly, Statsig, Unleash, Argo Rollouts, Flagger</td></tr>
+</tbody></table>
+
+<h2><span class="sn">41.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your provider releases a new model snapshot. How does it get into production?”</div>
+<div class="a">As a new prompt version pinned to the snapshot. It goes through the offline gate on a pull request, then a canary by sticky percentage with guardrail metrics per tenant and channel. Promotion and rollback are label moves, and the old snapshot stays available until the new one has been at 100% for a while.</div></div>
+<div class="qa"><div class="q">“Why isn’t the offline gate enough?”</div>
+<div class="a">It only tests the cases we wrote. Real traffic has segments and inputs the golden set does not cover. A canary tests on those, at low exposure, and per segment, so a regression in a small segment is not averaged away.</div></div>
+<div class="qa"><div class="q">“What makes a rollback safe?”</div>
+<div class="a">The old version is still loadable, the switch is a configuration change read at request time, and in-flight conversations keep the version they started with.</div></div>
+
+<h2><span class="sn">41.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the digest cover the header as well as the text?</li>
+<li>What does sticky assignment protect, for the customer and for the metrics?</li>
+<li>Why are the canary’s checks one-sided?</li>
+<li>Urban Wheel is 18% of traffic. Roughly how much did its jump move the overall rate?</li>
+<li>Name two things that must be true for a label move to be a safe rollback.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Move the prompts of a system you own into versioned files with digests on every trace, add the gate as a required pull-request check, and release the next prompt change to 5% of users first.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Find out, for your production AI feature, whether you can answer “which exact prompt and model produced this answer?” from a trace. If you cannot, add the version and a digest to every trace before the next release.</p>
+<p class="next"><b>Next:</b> Chapter 42 measures what each conversation costs and how long it takes, and cuts both by more than half without moving the gate.</p>
+</div>
