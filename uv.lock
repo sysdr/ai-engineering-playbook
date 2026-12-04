@@ -28,6 +28,7 @@ members = [
     "spoke-gate",
     "spoke-guards",
     "spoke-hitl",
+    "spoke-infra",
     "spoke-ingest",
     "spoke-long",
     "spoke-mcp",
@@ -3609,6 +3610,49 @@ requires-dist = [
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
     { name = "spoke-skills", editable = "chapters/ch30-skills" },
     { name = "spoke-tools", editable = "chapters/ch28-tool-design" },
+]
+
+[[package]]
+name = "spoke-infra"
+version = "0.1.0"
+source = { editable = "chapters/ch50-infra" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "playbook" },
+    { name = "spoke-ab" },
+    { name = "spoke-cache" },
+    { name = "spoke-cost" },
+    { name = "spoke-errors" },
+    { name = "spoke-gate" },
+    { name = "spoke-guards" },
+    { name = "spoke-obs" },
+    { name = "spoke-ops" },
+    { name = "spoke-privacy" },
+    { name = "spoke-redteam" },
+    { name = "spoke-reliability" },
+    { name = "spoke-tenants" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-ab", editable = "chapters/ch46-experiments" },
+    { name = "spoke-cache", editable = "chapters/ch43-caching" },
+    { name = "spoke-cost", editable = "chapters/ch42-cost-latency" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+    { name = "spoke-gate", editable = "chapters/ch39-evals" },
+    { name = "spoke-guards", editable = "chapters/ch48-guardrails" },
+    { name = "spoke-obs", editable = "chapters/ch40-observability" },
+    { name = "spoke-ops", editable = "chapters/ch41-llmops" },
+    { name = "spoke-privacy", editable = "chapters/ch49-privacy" },
+    { name = "spoke-redteam", editable = "chapters/ch47-security" },
+    { name = "spoke-reliability", editable = "chapters/ch44-reliability" },
+    { name = "spoke-tenants", editable = "chapters/ch45-multi-tenant" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [[package]]
