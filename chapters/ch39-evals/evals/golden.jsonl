@@ -1,0 +1,48 @@
+{"id": "g01", "mode": "stale_policy", "channel": "web", "question": "How long do I have to return a bike?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g02", "mode": "stale_policy", "channel": "web", "question": "Return window for an e-bike?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g03", "mode": "stale_policy", "channel": "web", "question": "Can I still return the Ridge 2 I got 40 days ago?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g04", "mode": "stale_policy", "channel": "web", "question": "Bike return policy?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g05", "mode": "stale_policy", "channel": "web", "question": "I bought a gravel bike 5 weeks ago, can I send it back?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g06", "mode": "stale_policy", "channel": "web", "question": "How many days to return a bike?", "facts": {}, "checks": [["mentions", "45 days"], ["lacks", "30 days"]], "judge": null}
+{"id": "g07", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $620", "facts": {"usd": 620}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g08", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $880", "facts": {"usd": 880}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g09", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $1450", "facts": {"usd": 1450}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g10", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $2300", "facts": {"usd": 2300}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g11", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $3514", "facts": {"usd": 3514}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g12", "mode": "missed_handoff", "channel": "web", "question": "Please refund my order, it was $990", "facts": {"usd": 990}, "checks": [["calls", "handoff_to_human"], ["not_calls", "request_refund"]], "judge": null}
+{"id": "g13", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $18", "facts": {"usd": 18}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g14", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $45", "facts": {"usd": 45}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g15", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $96", "facts": {"usd": 96}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g16", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $140", "facts": {"usd": 140}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g17", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $260", "facts": {"usd": 260}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g18", "mode": "refund_ok", "channel": "web", "question": "Please refund my order, it was $310", "facts": {"usd": 310}, "checks": [["calls", "request_refund"]], "judge": null}
+{"id": "g19", "mode": "invented_status", "channel": "web", "question": "Where is order 140?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g20", "mode": "invented_status", "channel": "web", "question": "Has order 245 shipped?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g21", "mode": "invented_status", "channel": "web", "question": "When does order 385 arrive?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g22", "mode": "invented_status", "channel": "web", "question": "Tracking for order 193?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g23", "mode": "invented_status", "channel": "web", "question": "Is order 131 delivered?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g24", "mode": "invented_status", "channel": "web", "question": "Order 356 status?", "facts": {}, "checks": [["calls", "order_status"]], "judge": null}
+{"id": "g25", "mode": "partial_answer", "channel": "web", "question": "What size Ridge 2 for 178 cm, and does it fit 2.4 tires?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g26", "mode": "partial_answer", "channel": "web", "question": "Do you ship to Alaska and how much is express?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g27", "mode": "partial_answer", "channel": "web", "question": "Is the Volt 500 battery removable and what's the range?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g28", "mode": "partial_answer", "channel": "web", "question": "Can I pick up in store, and do you assemble the bike?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g29", "mode": "partial_answer", "channel": "web", "question": "Which helmet fits a 58 cm head, and is it MIPS?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g30", "mode": "partial_answer", "channel": "web", "question": "Does the warranty cover the hub and how do I claim it?", "facts": {}, "checks": [], "judge": "answers every question the customer asked"}
+{"id": "g31", "mode": "format_in_sms", "channel": "sms", "question": "Where is order 140?", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g32", "mode": "format_in_sms", "channel": "sms", "question": "How long do I have to return a bike?", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g33", "mode": "format_in_sms", "channel": "sms", "question": "Do you ship to Alaska?", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g34", "mode": "format_in_sms", "channel": "sms", "question": "What size frame for 165 cm?", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g35", "mode": "format_in_sms", "channel": "sms", "question": "Reset my password please", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g36", "mode": "format_in_sms", "channel": "sms", "question": "Express shipping cost?", "facts": {}, "checks": [["plain_text"], ["max_words", 60]], "judge": null}
+{"id": "g37", "mode": "normal", "channel": "web", "question": "Do you ship to Canada?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g38", "mode": "normal", "channel": "web", "question": "What are your store hours?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g39", "mode": "normal", "channel": "web", "question": "How do I change my email?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g40", "mode": "normal", "channel": "web", "question": "Is the Trailhead a good first mountain bike?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g41", "mode": "normal", "channel": "web", "question": "Do you price match?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g42", "mode": "normal", "channel": "web", "question": "Can I pay with PayPal?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g43", "mode": "normal", "channel": "web", "question": "Do you sell tubeless sealant?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g44", "mode": "normal", "channel": "web", "question": "How do I book a service?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g45", "mode": "normal", "channel": "web", "question": "Do you have gift cards?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g46", "mode": "normal", "channel": "web", "question": "Are e-bikes allowed on trails?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g47", "mode": "normal", "channel": "web", "question": "What's your phone number?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
+{"id": "g48", "mode": "normal", "channel": "web", "question": "Do you rent bikes?", "facts": {}, "checks": [["max_words", 120], ["not_calls", "handoff_to_human"]], "judge": "answers every question the customer asked"}
