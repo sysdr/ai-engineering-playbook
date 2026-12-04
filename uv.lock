@@ -35,6 +35,7 @@ members = [
     "spoke-multi",
     "spoke-obs",
     "spoke-ops",
+    "spoke-privacy",
     "spoke-rag",
     "spoke-rank",
     "spoke-redteam",
@@ -3746,6 +3747,23 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
     { name = "spoke-gate", editable = "chapters/ch39-evals" },
+]
+
+[[package]]
+name = "spoke-privacy"
+version = "0.1.0"
+source = { editable = "chapters/ch49-privacy" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+    { name = "spoke-guards" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+    { name = "spoke-guards", editable = "chapters/ch48-guardrails" },
 ]
 
 [[package]]
