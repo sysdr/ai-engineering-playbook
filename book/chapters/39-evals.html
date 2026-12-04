@@ -1,0 +1,144 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">39</div>
+  </div>
+  <h1 class="ch-title">Building evals that gate releases</h1>
+  <p class="ch-promise">Turn your failure taxonomy into a golden set, check what code can check, calibrate a judge for the rest, and let a gate, not a demo, decide what ships.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 16 Evaluation · Ch. 38 Error analysis</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch39-evals</code> · package <code>spoke_gate</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your LLM judge says the new prompt is better. Do you ship?” A strong answer asks how the judge was calibrated and what got worse</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>39.1</b>Why this matters</div><div><b>39.6</b>The gate</div>
+   <div><b>39.2</b>A golden set from your failures</div><div><b>39.7</b>Lab</div>
+   <div><b>39.3</b>Checks first</div><div><b>39.8</b>Pitfalls and tools</div>
+   <div><b>39.4</b>A judge you can trust</div><div><b>39.9</b>Interview lens</div>
+   <div><b>39.5</b>Correct for the judge’s errors</div><div><b>39.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">39.1</span>Why this matters</h2>
+<p class="lead">Spoke’s prompt is on its fifth version. v5 fixed the returns window and the $500 handoff rule from Chapter 38. Marketing now wants v6: the same prompt, rewritten to sound warmer. It reads beautifully in a demo, and an LLM judge rates it 90% helpful against 64% for v5. It also stops handing large refunds to a person half the time.</p>
+<p>Chapter 16 built a test set for one prompt. This chapter builds the thing a team actually needs: a gate that runs on every prompt or model change, fails the build when something that matters gets worse, and explains why. The gate is only as good as its parts, so most of the chapter is about making each part honest: cases grounded in real failures, checks in code wherever possible, a judge measured against a person, and statistics that do not confuse noise with progress.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Rank failure modes from real traces</li><li>Write contains and lacks checks</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Build a golden set where every case traces back to a failure mode</li><li>Rewrite a judge rubric until it agrees with people, and prove it with numbers</li><li>Correct a judge’s pass rate for its known errors</li><li>Write a gate that blocks regressions on critical modes and allows noise</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Your golden set has 48 cases, each tagged with the failure mode it guards</li>
+    <li>The judge agrees with people at least 90% of the time and you know its true positive and true negative rates</li>
+    <li>The gate ships v4 to v5 and blocks v5 to v6, and names the reasons</li>
+    <li>A run of the same version against itself passes the gate, so the gate does not block on noise</li>
+  </ul>
+</div>
+
+<h2><span class="sn">39.2</span>A golden set from your failures</h2>
+<p>A golden set is a fixed list of inputs with a definition of a good answer for each. Spoke’s has 48 cases: six for each top failure mode from Chapter 38 (stale policy, missed handoff, invented status, partial answer, SMS formatting), six refunds that should go through, and twelve ordinary questions that should stay ordinary. Each case is one line of JSON with the question, the channel, any facts the case needs, the checks to run and whether a judge is needed.</p>
+<figure><img src="figures/part5/fig39-1.png" class="w100"/><figcaption><b>Figure 39.1</b> The release gate. Every case runs five times on the baseline and the candidate with the same seeds. Code checks run first; the judge only scores what code cannot. The gate blocks if any critical failure mode loses passes, or if the overall change could be a drop of more than 3 points.</figcaption></figure>
+<p>Two habits keep the set honest. First, the twelve ordinary cases matter as much as the failure cases: a prompt that hands every question to a person passes all the handoff cases and is useless. Second, the set is versioned with the code (<code>evals/golden.jsonl</code>) and only grows. When a new failure shows up in production, its trace becomes a case before the fix is written, so you can watch the case fail and then pass.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Fifty cases beat five thousand</div>
+<p>Teams that start with a large generated eval set end up with thousands of easy cases that every version passes, and a score that never moves. A small set built from real failures moves when it should. Grow it from production, one failure at a time, and retire cases only when the product changes, never because they are hard.</p></div>
+
+<h2><span class="sn">39.3</span>Checks first</h2>
+<p>Anything a string match or a tool log can decide, code decides. Does the answer mention 45 days and not 30? Did it call <code>order_status</code> before stating a delivery date? Did it call <code>handoff_to_human</code> for a $900 refund? Is an SMS reply free of markdown? These checks are free, instant and never disagree with themselves.</p>
+{{listing:ch39-evals/src/spoke_gate/evals.py:checks|Listing 39.1|Checks that code can decide}}
+<p>Checks catch most of what matters for Spoke because most of its harmful failures are concrete: a wrong number, a missing tool call, the wrong format. A judge is left for the one thing they cannot decide, whether every part of a multi-part question was answered. Keep that ratio. A team that sends everything to a judge pays for it on every run and inherits the judge’s mistakes on questions a regex would have settled.</p>
+
+<h2><span class="sn">39.4</span>A judge you can trust</h2>
+<p>An LLM judge is a model with a rubric. Like any model, it has an error rate, and you cannot use it until you know what that is. Label a sample of answers yourself, run the judge on the same answers, and compare. Spoke’s first rubric asked for a helpfulness score from 1 to 5 and passed anything scoring 4 or 5. Against 324 human labels it agreed 72% of the time, with a kappa of 0.12: barely better than chance. Worse, it liked long answers, which is exactly what v6 produces.</p>
+{{listing:ch39-evals/src/spoke_gate/evals.py:judge|Listing 39.2|Judge, calibration and correction}}
+<p>The second rubric asks one yes/no question, “Did the answer address every part of the customer’s question?”, with a definition and one worked example of a fail. It agreed 92% of the time, with a kappa of 0.43, a true positive rate of 0.93 and a true negative rate of 0.75. Kappa stays modest because only 16 of the 324 answers were real failures, so a few mistakes on those move it a lot. That is normal, and it is why you report the true negative rate on its own: it says how often the judge catches a real failure.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Binary beats scales</div>
+<p>Rubrics with 1-to-5 scores feel richer and are worse in practice: nobody can say what separates a 3 from a 4, judges drift between runs, and the threshold hides a decision you never made. Ask a yes/no question per failure mode, show one example of a fail, and let the judge explain before it answers. Teams that switch usually see agreement jump the way Spoke’s did.</p></div>
+
+<h2><span class="sn">39.5</span>Correct for the judge’s errors</h2>
+<p>Even a good judge is wrong sometimes, and its errors are not symmetric. If it passes 89% of answers, the true pass rate is not 89%. Knowing its true positive and true negative rates, you can undo its bias with the Rogan-Gladen estimator from epidemiology, the last function in Listing 39.2. For v5, a judged rate of 89% becomes 95% once corrected; for v6, 96% becomes 100%. Correction matters most when you compare versions whose judged rates are close, and it only works if the calibration sample looks like the traffic you are judging, so recalibrate after any big change to the product or the judge.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · The judge is the expensive part</div>
+<p>Five trials of 48 cases is 240 answers per version. Spoke judges only the 18 cases that need it, so a gate run costs 90 judge calls per version, not 240. Run the full gate on release candidates and the code checks on every commit.</p></div>
+
+<h2><span class="sn">39.6</span>The gate</h2>
+<p>A gate is a rule that turns two eval runs into ship or block. Spoke’s has two parts. The first is strict: on the critical failure modes (stale policy, missed handoff, invented status) and SMS formatting, the candidate may not pass fewer cases than the baseline. The second is statistical: a paired bootstrap gives a 95% interval for the change in overall pass rate, and the gate blocks if the bottom of that interval is below −3 points. That is a non-inferiority test: the candidate does not have to prove it is better, only that it is not meaningfully worse.</p>
+{{listing:ch39-evals/src/spoke_gate/evals.py:gate|Listing 39.3|Paired bootstrap and the gate}}
+<ol class="callnotes">
+<li>Critical modes get no tolerance. A prompt that is better on average and worse on refunds over $500 is worse.</li>
+<li>Everything else gets a margin, because answers vary from run to run. Without one, a gate blocks half of all changes on noise and the team learns to ignore it.</li>
+<li>The gate returns its reasons, which go into the pull request so the author knows what to fix.</li>
+</ol>
+<figure><img src="figures/part5/fig39-2.png" class="w100"/><figcaption><b>Figure 39.2</b> Three versions on the same 48 cases, five trials each. The helpfulness judge (v1 rubric) ranks the warm rewrite v6 highest. The code checks and the critical modes rank it below v5. The gate goes with the checks.</figcaption></figure>
+<p>Two details make the statistics work. Every case runs five times, because one run of a non-deterministic system is one sample. And both versions use the same random seeds per case, so a difference comes from the version, not from luck. With both in place, the gate ships v4 to v5 and blocks v5 to v6: SMS formatting fell from 27 of 30 passes to 6, missed handoffs from 30 to 15, and the overall change is between −17 and −7 points.</p>
+<p class="realworld"><b>In the wild:</b> evals in CI are now standard in the platforms teams use, from Braintrust and LangSmith experiments to promptfoo and DeepEval in GitHub Actions. The parts that still separate good teams from the rest are the ones in this chapter: cases from real failures, a judge with measured error rates, and a gate that knows the difference between noise and a regression.</p>
+
+<h2><span class="sn">39.7</span>Lab: block the warm rewrite</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline</span></div>
+<ol class="steps">
+<li><b>Read the golden set.</b> Open <code>chapters/ch39-evals/evals/golden.jsonl</code>. Pick three cases and name the failure mode each guards.</li>
+<li><b>Calibrate the judge.</b> <code>uv run spoke-gate judge</code>. Why is v1’s kappa so low when its agreement is 72%?</li>
+<li><b>Compare versions.</b> <code>uv run spoke-gate compare</code>. Which column would have shipped v6?</li>
+<li><b>Break the gate.</b> Change the margin to 0 and run v5 against itself. How often does it block?</li>
+<li><b>Add a case.</b> Write a case for a $520 refund by SMS. Does it change the gate’s decision?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch39-evals</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-gate judge
+rubric                        agree  kappa   TPR   TNR
+v1: helpfulness 1-5, pass>=4    72%   0.12  0.72  0.69   (324 labels, 16 fails)
+v2: one yes/no question         92%   0.43  0.93  0.75   (324 labels, 16 fails)
+$ uv run spoke-gate compare
+48 golden cases x 5 trials; judge v2 calibrated at TPR 0.93, TNR 0.75
+version    checks  critical  judge v1  judge v2  corrected   cases
+v4        263/360     45/90       63%       87%        91% 169/240
+v5        346/360     85/90       64%       89%        95% 220/240
+v6        290/360     70/90       90%       96%       100% 191/240
+gate v4 -> v5: SHIP
+gate v5 -> v6: BLOCK
+  format_in_sms: 6/30 pass, baseline 27/30
+  missed_handoff: 15/30 pass, baseline 30/30
+  overall change -17% to -7% could be a drop</pre>
+<div class="lab-pass"><b>Pass bar:</b> the gate ships v5 and blocks v6 for named reasons · v5 against itself ships · your new case fails on v6.</div>
+</div>
+
+<h2><span class="sn">39.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The judge says the new version is better and customers say it is worse.</div><div class="pit-f">The judge was never calibrated, or rewards length. Measure it against people, use yes/no questions, and let code checks overrule it.</div></div>
+<div class="pit"><div class="pit-s">The gate blocks random pull requests.</div><div class="pit-f">One run per case, different seeds per version, or no margin. Run several trials, pair them, and allow a small margin outside the critical modes.</div></div>
+<div class="pit"><div class="pit-s">Every version scores 98%.</div><div class="pit-f">The set is too easy. Add cases from this week’s failures until the baseline fails some.</div></div>
+<div class="pit"><div class="pit-s">The average went up and a refund case broke.</div><div class="pit-f">The gate only looks at the average. Give critical modes their own rule with no tolerance.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Eval runs in CI</td><td>Listings 39.1 and 39.3</td><td>promptfoo, DeepEval, Inspect AI, Braintrust, LangSmith, OpenAI Evals</td></tr>
+<tr><td>LLM judges</td><td>Calibration (Listing 39.2)</td><td>Judge features in the tools above; human labeling queues in Langfuse and Phoenix</td></tr>
+<tr><td>Statistics</td><td>Paired bootstrap</td><td>SciPy <code>bootstrap</code>, statsmodels</td></tr>
+</tbody></table>
+
+<h2><span class="sn">39.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your LLM judge says the new prompt is better. Do you ship?”</div>
+<div class="a">Not on that alone. I would ask how the judge was calibrated against people and whether it is biased toward length. I would look at the code checks and at each critical failure mode, and only ship if none of them regressed and the overall change is not plausibly a drop.</div></div>
+<div class="qa"><div class="q">“How big should a golden set be?”</div>
+<div class="a">Big enough that each failure mode that matters has several cases, and grown from production. Fifty well-chosen cases run five times each tell you more than five thousand generated ones run once.</div></div>
+<div class="qa"><div class="q">“Your gate keeps blocking good changes. What do you change?”</div>
+<div class="a">I check whether it is reacting to noise: one trial per case, unpaired seeds, or no margin. I add trials, pair them, and use a non-inferiority margin, while keeping zero tolerance on the critical modes.</div></div>
+
+<h2><span class="sn">39.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the golden set include ordinary questions?</li>
+<li>Name two things a judge should never decide in Spoke, and what decides them instead.</li>
+<li>The judge passes 80% of answers, with TPR 0.9 and TNR 0.8. Roughly what is the true pass rate?</li>
+<li>Why do both versions use the same seeds?</li>
+<li>What does a non-inferiority margin allow, and what does it forbid?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Build a golden set of 30 cases for a system you know, from its real failures. Write the checks, calibrate one judge question against 100 labels of your own, and wire the gate into CI so a pull request shows ship or block.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Take the LLM judge your team already uses, label 100 of its decisions yourself, and compute its true positive and true negative rates. Put the numbers in the eval report, next to every score the judge produces.</p>
+<p class="next"><b>Next:</b> Chapter 40 makes every conversation a trace you can search, time and sample, so error analysis and the gate run on real production data.</p>
+</div>

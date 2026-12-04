@@ -1,0 +1,186 @@
+"""Part V figures, drawn in the book's line-art style (see linekit.py).
+
+    python book/figures/part5_figs.py      # writes book/figures/part5/*.svg
+"""
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from linekit import *          # noqa: E402,F403
+
+OUT = HERE / "part5"
+FIGS = {}
+
+
+def fig(name):
+    def deco(f):
+        FIGS[name] = f
+        return f
+    return deco
+
+
+def diamond(cx, cy, w, h, label, accent=False):
+    s = ACCENT if accent else INK
+    pts = f"{cx},{cy-h/2} {cx+w/2},{cy} {cx},{cy+h/2} {cx-w/2},{cy}"
+    return (f'<polygon points="{pts}" fill="#fff" stroke="{s}" stroke-width="1.4"/>'
+            + text(cx, cy + 1, label, 9.5, 600, INK))
+
+
+def note(x, y, s, color=MUTED, size=9.5, anchor="middle", weight=500):
+    return text(x, y, s, size, weight, color, anchor=anchor)
+
+
+def bar(x, y, w, h, accent=False, warn=False, hatch=False):
+    fill = "url(#hatch)" if hatch else (ACCENT_BG if accent else ("#FFF4EC" if warn else "#FFFFFF"))
+    stroke = ACCENT if accent else (WARN if warn else INK)
+    return f'<rect x="{x}" y="{y}" width="{max(w, 0)}" height="{h}" fill="{fill}" stroke="{stroke}" stroke-width="1.3"/>'
+
+
+def line(x1, y1, x2, y2, color=FAINT, width=1, dashed=False):
+    da = ' stroke-dasharray="4 3"' if dashed else ""
+    return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{width}"{da}/>'
+
+
+def poly(points, color=ACCENT, width=2.2, dashed=False):
+    da = ' stroke-dasharray="6 4"' if dashed else ""
+    pts = " ".join(f"{x},{y}" for x, y in points)
+    return f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="{width}" stroke-linejoin="round"{da}/>'
+
+
+def dot(x, y, r=4.5, fill=ACCENT):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"/>'
+
+
+def hbars(x0, y0, rows, scale, h=24, gap=10, label_w=150, fmt="{}", top=0, warn_rows=()):
+    """Horizontal bars: rows of (label, value). The first `top` are accented."""
+    o = ""
+    for i, (lab, v) in enumerate(rows):
+        y = y0 + i * (h + gap)
+        o += text(x0 + label_w - 10, y + h / 2, lab, 10, 500, INK, anchor="end")
+        o += bar(x0 + label_w, y, v * scale, h, accent=i < top, warn=i in warn_rows)
+        o += text(x0 + label_w + v * scale + 8, y + h / 2, fmt.format(v), 9.5, 600, INK, anchor="start")
+    return o
+
+
+# ---------------------------------------------------------------- Chapter 38
+@fig("fig38-1")
+def f38_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += group(20, 20, 960, 262, "PART V · THE QUALITY LOOP")
+    o += node(45, 70, 150, 60, "Production", "3 shops")
+    o += path([(195, 100), (235, 100)])
+    o += store(240, 66, 130, 68, "Traces", "Ch. 40")
+    o += path([(370, 100), (410, 100)], accent=True)
+    o += node(415, 64, 160, 72, "Read 100", "one note each", accent=True)
+    o += path([(575, 100), (615, 100)], accent=True)
+    o += node(620, 64, 160, 72, "Taxonomy", "count × harm", accent=True)
+    o += path([(780, 100), (820, 100)], accent=True)
+    o += node(825, 64, 135, 72, "Evals + gate", "Ch. 39")
+    o += path([(892, 136), (892, 210)])
+    o += node(800, 210, 160, 60, "Fix and release", "Ch. 41 canary")
+    o += path([(800, 240), (205, 240), (120, 240), (120, 136)])
+    o += tag(480, 240, "next week: new failures surface", MUTED, 9.5)
+    o += note(495, 160, "Ch. 38 · this chapter", ACCENT, 9.5, weight=600)
+    o += note(700, 160, "top modes become cases", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig38-2")
+def f38_2():
+    W, H = 1000, 360
+    o = head(W, H)
+    # saturation curve
+    x0, y0, w, h = 70, 40, 360, 240
+    X = lambda k: x0 + k / 100 * w   # noqa: E731
+    Y = lambda n: y0 + h - n / 8 * h  # noqa: E731
+    for n in (2, 4, 6, 8):
+        o += line(x0, Y(n), x0 + w, Y(n)) + text(x0 - 10, Y(n), str(n), 9, 500, MUTED, anchor="end")
+    o += line(x0, y0 + h, x0 + w, y0 + h, INK, 1.2) + line(x0, y0, x0, y0 + h, INK, 1.2)
+    for k in (0, 25, 50, 75, 100):
+        o += text(X(k), y0 + h + 16, str(k), 9, 500, MUTED)
+    steps = [(1, 1), (4, 2), (5, 3), (18, 4), (23, 5), (26, 6), (28, 7), (34, 8), (100, 8)]
+    pts, prev = [], (0, 0)
+    for k, n in steps:
+        pts += [(X(k), Y(prev[1])), (X(k), Y(n))]
+        prev = (k, n)
+    o += poly([(X(0), Y(0))] + pts)
+    o += dot(X(34), Y(8)) + tag(X(68), Y(6.6), "all 8 by trace 34", ACCENT, 9)
+    o += path([(X(52), Y(6.85)), (X(36), Y(7.85))], accent=True)
+    o += text(x0 + w / 2, y0 + h + 40, "traces read", 10, 600, INK)
+    o += text(x0, 22, "DISTINCT FAILURE MODES SEEN", 9, 600, MUTED, anchor="start", spacing="1")
+    # harm ranking
+    rows = [("stale_policy", 24), ("invented_status", 15), ("partial_answer", 14), ("missed_handoff", 12),
+            ("format_in_sms", 6), ("needless_handoff", 6), ("wrong_product", 4), ("too_long", 2)]
+    o += text(510, 22, "PRIORITY = COUNT × HARM (100 TRACES)", 9, 600, MUTED, anchor="start", spacing="1")
+    o += hbars(500, 40, rows, 11, h=22, gap=8, label_w=160, top=3)
+    o += line(660, 34, 660, 280, INK, 1.2)
+    o += tag(800, 320, "top 3 = 64% of harm", ACCENT, 10)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 39
+@fig("fig39-1")
+def f39_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += store(20, 40, 150, 76, "Golden set", "48 cases · git")
+    o += node(20, 170, 150, 60, "Baseline", "v5 in production")
+    o += node(20, 250, 150, 60, "Candidate", "v6, from the PR", accent=True)
+    o += path([(170, 78), (330, 78), (330, 164)])
+    o += path([(170, 200), (215, 200), (215, 205), (240, 205)]) + path([(170, 280), (215, 280), (215, 255), (240, 255)])
+    o += node(245, 170, 170, 110, "Run × 5 trials", "same seeds per case")
+    o += path([(415, 225), (455, 225)])
+    o += group(460, 30, 290, 280, "SCORE")
+    o += node(480, 70, 250, 60, "Code checks", "numbers, tools, format", accent=True)
+    o += node(480, 160, 250, 60, "Calibrated judge", "only what code can't")
+    o += node(480, 240, 250, 50, "Correct for judge error", size=11)
+    o += path([(605, 130), (605, 154)]) + path([(605, 220), (605, 234)])
+    o += path([(750, 170), (790, 170)])
+    o += diamond(855, 170, 120, 100, "Gate", accent=True)
+    o += path([(915, 170), (965, 170), (965, 75)], accent=True) + tag(965, 58, "SHIP", OK, 10)
+    o += path([(855, 220), (855, 270)]) + tag(855, 290, "BLOCK + reasons", WARN, 10)
+    o += note(840, 70, "critical modes: no loss", INK, 9)
+    o += note(840, 92, "overall ≥ −3 pts", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig39-2")
+def f39_2():
+    W, H = 1000, 360
+    o = head(W, H)
+    x0, y0, h = 90, 40, 240
+    Y = lambda v: y0 + h - v / 100 * h   # noqa: E731
+    for v in (25, 50, 75, 100):
+        o += line(x0, Y(v), 960, Y(v)) + text(x0 - 10, Y(v), f"{v}%", 9, 500, MUTED, anchor="end")
+    o += line(x0, y0 + h, 960, y0 + h, INK, 1.2)
+    series = [("code checks", [73, 96, 81], "acc"), ("critical modes", [50, 94, 78], "ink"),
+              ("helpfulness judge (v1)", [63, 64, 90], "hatch")]
+    bw = 62
+    for g, ver in enumerate(["v4", "v5", "v6 warm rewrite"]):
+        gx = x0 + 40 + g * 290
+        for s, (_, vals, kind) in enumerate(series):
+            v = vals[g]
+            x = gx + s * (bw + 8)
+            o += bar(x, Y(v), bw, y0 + h - Y(v), accent=kind == "acc", hatch=kind == "hatch")
+            o += text(x + bw / 2, Y(v) - 12, f"{v}%", 9.5, 600, INK)
+        o += text(gx + 105, y0 + h + 20, ver, 11, 600, WARN if g == 2 else INK)
+    lx = 120
+    for s, (name, _, kind) in enumerate(series):
+        o += bar(lx, 330, 18, 14, accent=kind == "acc", hatch=kind == "hatch")
+        o += text(lx + 26, 337, name, 10, 500, INK, anchor="start")
+        lx += 250
+    return o + "</svg>"
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    only = sys.argv[1:]
+    import xml.etree.ElementTree as ET
+    for name, f in FIGS.items():
+        if not only or any(name.startswith(p) for p in only):
+            svg = f()
+            ET.fromstring(svg)                      # fail fast on unescaped < or &
+            (OUT / f"{name}.svg").write_text(svg)
+    print(len(FIGS), "figures")

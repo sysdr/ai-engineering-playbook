@@ -1,4 +1,4 @@
-"""`spoke-errors review|feedback|agree`: the Chapter 38 lab, offline."""
+"""`spoke-errors read|review|feedback|agree`: the Chapter 38 lab, offline."""
 
 from __future__ import annotations
 import argparse
@@ -6,6 +6,14 @@ from .taxonomy import code_note, feedback_coverage, kappa, llm_labeler, saturati
 from .traffic import review_notes, traffic
 
 MISS = {"partial_answer": 0.22, "too_long": 0.12, "wrong_product": 0.08}
+
+
+def read(n: int = 30):
+    """One trace per block, the way a reviewer sees it. Notes are left out on purpose."""
+    for t in traffic()[:n]:
+        print(f"--- {t.id}  {t.tenant}  {t.channel}  feedback={t.feedback}")
+        print(f"Q: {t.question}\nretrieved: {', '.join(t.retrieved)}   tools: {', '.join(t.tools) or '-'}")
+        print(f"A: {t.answer}\n")
 
 
 def review(n: int = 100):
@@ -47,6 +55,6 @@ def agree():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="spoke-errors")
-    ap.add_argument("cmd", choices=["review", "feedback", "agree"])
+    ap.add_argument("cmd", choices=["read", "review", "feedback", "agree"])
     a = ap.parse_args(argv)
-    {"review": review, "feedback": feedback, "agree": agree}[a.cmd]()
+    {"read": read, "review": review, "feedback": feedback, "agree": agree}[a.cmd]()

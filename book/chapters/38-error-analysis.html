@@ -1,0 +1,149 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">38</div>
+  </div>
+  <h1 class="ch-title">Error analysis</h1>
+  <p class="ch-promise">Read real traces before you write a single eval, name what goes wrong in your own words, and rank the failures by the harm they do.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 16 Evaluation · Ch. 34 Evaluating agents</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch38-error-analysis</code> · package <code>spoke_errors</code></td></tr>
+    <tr><td>Hiring signal</td><td>“You just launched. Where do your first evals come from?” A strong answer starts with reading traces, not with a benchmark</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>38.1</b>Why this matters</div><div><b>38.6</b>Can a model do the labeling?</div>
+   <div><b>38.2</b>Read first, then count</div><div><b>38.7</b>Lab</div>
+   <div><b>38.3</b>From notes to a taxonomy</div><div><b>38.8</b>Pitfalls and tools</div>
+   <div><b>38.4</b>How many traces is enough</div><div><b>38.9</b>Interview lens</div>
+   <div><b>38.5</b>What feedback misses</div><div><b>38.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">38.1</span>Why this matters</h2>
+<p class="lead">Spoke has been live for a week at Spoke &amp; Chain and two other shops that now use it. It answered about a thousand conversations. Nobody has complained much. In that same week it told dozens of customers the wrong returns window, made up delivery dates, and kept refund requests that should have gone to a person.</p>
+<p>Part IV ended with an agent you can let act. Part V is about running it: knowing what goes wrong, stopping regressions, paying less, staying up, and keeping customers’ data safe. All of it starts here, because every later chapter needs a list of the ways Spoke actually fails. That list cannot come from a benchmark or a brainstorm. It comes from reading what Spoke did, one conversation at a time, and writing down what you see.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Grade answers and agent runs with checks and a judge</li><li>Read a trace of tool calls</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Turn 100 traces into a ranked failure taxonomy</li><li>Say when you have read enough</li><li>Explain why user feedback is a poor error detector</li><li>Decide, with a number, which failure modes a model may label for you</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>You have a written note on each of 100 traces, coded into a taxonomy where every code has a definition</li>
+    <li>The taxonomy is ranked by count times harm, and you can name the top three and their share of harm</li>
+    <li>You can show the saturation curve and the trace where it flattened</li>
+    <li>For each failure mode you know whether an LLM labeler agrees with you well enough (kappa ≥ 0.8) to automate it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">38.2</span>Read first, then count</h2>
+<p>A trace is the whole record of one conversation: the question, the documents retrieved, the tools called and what they returned, the answer, and any feedback. Spoke already logs these (Chapter 40 makes the logging production-grade). Error analysis is reading them with a notepad. For each trace you write one short note in plain words: “says 30 days but the memo moved bikes to 45”, “never called order_status, made up a date”, “fine”. You do not pick from a list. A list written before reading only finds what you already expected.</p>
+<figure><img src="figures/part5/fig38-1.png" class="w100"/><figcaption><b>Figure 38.1</b> Where error analysis sits in Part V. Traces from production become notes, notes become a ranked taxonomy, and each top failure mode becomes an eval case (Ch. 39) and a fix. The loop runs again after every release, because fixed failures make room for the next ones.</figcaption></figure>
+<p>Read the trace the way the customer lived it. Start with what they asked, then what they got, and only then open the tool calls to see why. Write the first thing that is wrong, not every flaw: a trace with a made-up delivery date does not also need a note about tone. One person should read the first batch alone. That person should know the business well enough to spot a wrong policy, and in a small team that is often the product owner, not the engineer.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · The benevolent dictator</div>
+<p>Committees produce taxonomies with 30 vague codes. Teams that get value from error analysis appoint one person who owns the taxonomy and has the final say on what each code means. Others can read and suggest; one person decides. Rotate the role every quarter so the taxonomy does not become one person’s blind spot.</p></div>
+
+<h2><span class="sn">38.3</span>From notes to a taxonomy</h2>
+<p>After 100 notes, read them all again and group them. Notes that describe the same failure get one code with a one-line definition. This is <i>open coding</i> followed by <i>axial coding</i>, two steps borrowed from qualitative research. In Spoke’s first week the groups were obvious once the notes sat side by side: the old returns window, invented order status, half-answered questions, refunds over $500 that should have gone to a person, markdown tables sent by SMS.</p>
+{{listing:ch38-error-analysis/src/spoke_errors/taxonomy.py:codes|Listing 38.1|Codes, written from the notes}}
+<ol class="callnotes">
+<li>The patterns come from the words reviewers actually wrote. If you write the codes first, you will force notes into them.</li>
+<li>A note that matches no code is not thrown away. Three of Spoke’s notes ended up <code>uncoded</code>; reading them again is how new codes are found.</li>
+<li>Rank by count times harm. A failure that is common but cosmetic must not outrank one that is rarer and costs customers money.</li>
+</ol>
+<p>Run <code>spoke-errors review</code>. Of 100 traces, 37 have at least one failure. The old returns window comes first with 8 traces and a harm of 3, then invented order status (5 traces, harm 3), then partial answers (7 traces, harm 2). The top three carry 64% of the weighted harm. That is the shape you usually find: a handful of modes dominate, and fixing them is most of the work. Count each mode as a share of coded failures, not of all traces, so the numbers still add up when one trace fails twice.</p>
+<p class="realworld"><b>In the wild:</b> this method, read traces, write open notes, then group them, was popularized for LLM products by Hamel Husain and Shreya Shankar, and most mature AI teams now run some version of it weekly. Their central claim matches Spoke’s week: the first evals worth writing are the ones your error analysis tells you to write.</p>
+
+<h2><span class="sn">38.4</span>How many traces is enough</h2>
+<p>You stop when new traces stop showing new failure modes. Track it as you go: after each trace, count the distinct codes seen so far. The curve rises fast and then goes flat. Spoke saw 3 modes after 10 traces, 5 after 25 and all 8 by trace 34. The next 66 traces changed the counts but not the list. That flat stretch is your evidence that 100 was enough for this week.</p>
+<figure><img src="figures/part5/fig38-2.png" class="w100"/><figcaption><b>Figure 38.2</b> Left: the saturation curve, distinct failure modes seen after k traces. Right: the same failures ranked by count times harm. The first three bars carry 64% of the harm, so they get evals and fixes first.</figcaption></figure>
+<p>Sample on purpose. Pick traces at random for most of the batch, then add traces you know are risky: refund conversations, long sessions, SMS, and anything a customer rated. A purely random sample of a quiet week can miss a rare failure that does real damage. Write down how you sampled, because the next review should be comparable.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Two hours a week</div>
+<p>Reading 100 traces takes about two hours once you have a viewer that shows one conversation per screen. That is the cheapest quality work in this book. Teams that skip it spend the time later, building evals for problems they do not have.</p></div>
+
+<h2><span class="sn">38.5</span>What feedback misses</h2>
+<p>It is tempting to skip reading and look at thumbs-down instead. Run <code>spoke-errors feedback</code> on the whole week. Of 1,000 traces, 132 got any feedback. Of 369 that failed, 12 got a thumbs-down: 3%. Worse, of 182 failures that could harm a customer, 4 got a thumbs-down and 18 got a thumbs-up. A customer told “you can return the bike within 30 days” has no way to know it should have been 45; they leave happy and find out later.</p>
+<p>Feedback is still useful: it finds the failures customers can see, such as rude or useless answers, and it is a good place to sample from. It is not a measure of quality. Treat a falling thumbs-down rate as weak evidence at best, and never as proof that a release is safe.</p>
+<div class="callout security"><div class="callout-h">Security · Harm hides behind satisfied users</div>
+<p>The failures that cost money or break policy are the ones users rate well, because the answer sounds confident and helpful. Give harmful failure modes their own count that must go to zero, separate from satisfaction. Chapter 39 turns that count into a release gate.</p></div>
+
+<h2><span class="sn">38.6</span>Can a model do the labeling?</h2>
+<p>Once the taxonomy is stable, a model can apply it to thousands of traces, but only for the codes it labels the way you do. Measure that with Cohen’s kappa: agreement between you and the labeler, beyond what chance would give. Raw agreement is misleading when most traces are clean, because a labeler that always says “fine” agrees 90% of the time.</p>
+{{listing:ch38-error-analysis/src/spoke_errors/taxonomy.py:kappa|Listing 38.2|An LLM labeler and Cohen’s kappa}}
+<p>Run <code>spoke-errors agree</code>. Kappa is 0.83 to 0.87 for the concrete modes: missed handoff, stale policy, invented status, wrong product, needless handoff, SMS formatting. Those can be labeled automatically, with a person spot-checking. It is 0.73 for partial answers and 0.72 for answers that are too long, both of which need judgment about what the customer meant. Keep a person on those, or tighten the definition until a model can apply it.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Kappa per code, never one number</div>
+<p>A single agreement score across all codes hides the codes where the labeler is useless. Report kappa per code, automate only the ones above about 0.8, and re-check every time you change the labeler’s prompt or model. A labeler is an eval too, and it drifts.</p></div>
+
+<h2><span class="sn">38.7</span>Lab: Spoke’s first week</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline</span></div>
+<ol class="steps">
+<li><b>Read.</b> <code>uv run spoke-errors read</code> prints the first 30 traces of the week, without notes. Read them and write your own note on each before you look at the built-in notes.</li>
+<li><b>Code.</b> Group your notes into codes with one-line definitions. Compare with Listing 38.1. Which of your codes are missing from it?</li>
+<li><b>Rank.</b> <code>uv run spoke-errors review</code>. Is the top three the same as yours?</li>
+<li><b>Check feedback.</b> <code>uv run spoke-errors feedback</code>. How many harmful failures got a thumbs-up?</li>
+<li><b>Measure the labeler.</b> <code>uv run spoke-errors agree</code>. Which codes would you automate?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch38-error-analysis</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-errors review
+read 100 traces; 37 have at least one failure (37%)
+failure mode       count  share  harm priority
+stale_policy           8    19%     3       24
+invented_status        5    12%     3       15
+partial_answer         7    16%     2       14
+missed_handoff         4     9%     3       12
+...
+top 3 modes carry 64% of the weighted harm
+modes seen after 10/25/50/100 traces: 3 5 8 8 (all 8 by trace 34)
+$ uv run spoke-errors feedback
+1000 traces, 132 with any feedback (13%)
+369 failed; thumbs-down on 12 of them (3%)
+182 harmful failures; 4 thumbs-down, 18 thumbs-UP
+$ uv run spoke-errors agree
+missed_handoff       0.85  automate
+partial_answer       0.73  keep a person on it
+too_long             0.72  keep a person on it</pre>
+<div class="lab-pass"><b>Pass bar:</b> your own taxonomy, ranked by harm · the trace where your saturation curve went flat · a decision, per code, to automate or not, backed by kappa.</div>
+</div>
+
+<h2><span class="sn">38.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The taxonomy has 25 codes and nobody uses it.</div><div class="pit-f">It was written before reading, or by committee. Start from notes, merge until each code has a clear definition, and let one person own it.</div></div>
+<div class="pit"><div class="pit-s">The team watches thumbs-down and feels safe.</div><div class="pit-f">Feedback found 3% of Spoke’s failures. Read traces weekly and count harmful failures on their own.</div></div>
+<div class="pit"><div class="pit-s">Evals measure generic things like “helpfulness”.</div><div class="pit-f">They were not grounded in your failures. Write one eval per top failure mode instead (Chapter 39).</div></div>
+<div class="pit"><div class="pit-s">An LLM labels everything and the counts look odd.</div><div class="pit-f">Some codes need judgment the model lacks. Measure kappa per code and keep people on the low ones.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Read and annotate traces</td><td>A one-screen trace viewer</td><td>Langfuse, Arize Phoenix, Braintrust, LangSmith, Weights &amp; Biases Weave</td></tr>
+<tr><td>Code and rank failures</td><td>Listing 38.1</td><td>A spreadsheet; annotation queues in the tools above</td></tr>
+<tr><td>Agreement</td><td>Cohen’s kappa (Listing 38.2)</td><td>scikit-learn <code>cohen_kappa_score</code>, Krippendorff’s alpha for more raters</td></tr>
+</tbody></table>
+
+<h2><span class="sn">38.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“You just launched. Where do your first evals come from?”</div>
+<div class="a">From reading about a hundred real traces, writing a note on each, grouping the notes into failure modes and ranking them by count times harm. The top few modes become the first eval cases. Generic benchmarks come later, if at all.</div></div>
+<div class="qa"><div class="q">“Why not just track thumbs-down?”</div>
+<div class="a">Most users never click, and the worst failures look like good answers. In one week of our data, 3% of failures got a thumbs-down and harmful failures got more thumbs-up than thumbs-down. Feedback is a place to sample from, not a metric.</div></div>
+<div class="qa"><div class="q">“When can you let a model label failures?”</div>
+<div class="a">Per failure mode, once it agrees with a careful human at a kappa of about 0.8 or better. Concrete modes like a wrong policy number usually qualify; judgment calls like “partial answer” often do not.</div></div>
+
+<h2><span class="sn">38.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why write free notes before choosing codes?</li>
+<li>Two failure modes have the same count. How do you decide which comes first?</li>
+<li>What does a flat saturation curve tell you, and what does it not tell you?</li>
+<li>Why is raw agreement a poor measure for a labeler on mostly clean traces?</li>
+<li>Name a failure in your own product that users would rate well.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take 100 traces from a system you run, or 100 conversations from a public chatbot you use. Write the notes, build the taxonomy, rank it, and write one sentence per top mode on how you would check for it automatically.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Block two hours, open your trace store, and read 50 conversations with a notepad. Do not fix anything yet. Group the notes on Tuesday, and bring the top three to your next planning meeting.</p>
+<p class="next"><b>Next:</b> Chapter 39 turns the top failure modes into a golden set and a release gate that blocks a prompt change before customers see it.</p>
+</div>
