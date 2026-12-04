@@ -15,7 +15,7 @@ RUNBOOK = """# Runbook: Spoke answers are failing or slow
 3. If both providers fail, confirm the degraded reply is being served and
    handoff tickets are being created. Tell the support team to expect volume.
 4. If errors are 400 or 401, it is us: a bad deploy, an expired key or a
-   changed request format. Roll back the last deploy with `spoke-ops rollback`.
+   changed request format. Roll back the last deploy: move the label back (Ch. 41).
 
 ## Do not
 - Do not raise retry counts during an outage: it multiplies load on a provider
