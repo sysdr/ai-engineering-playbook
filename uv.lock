@@ -36,6 +36,7 @@ members = [
     "spoke-ops",
     "spoke-rag",
     "spoke-rank",
+    "spoke-redteam",
     "spoke-reliability",
     "spoke-skills",
     "spoke-sql",
@@ -3771,6 +3772,17 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
 ]
+
+[[package]]
+name = "spoke-redteam"
+version = "0.1.0"
+source = { editable = "chapters/ch47-security" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-reliability"
