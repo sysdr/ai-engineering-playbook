@@ -76,8 +76,10 @@ class TracedLLM:
             span.set_attribute("gen_ai.output.messages", redact(reply.text))
         span.end(end_time=self.clock.advance(ms * self.clock.rng.uniform(0.8, 1.4)))
         return reply
+# --8<-- [end:llm]
 
 
+# --8<-- [start:tools]
 def traced_tools(tools: dict[str, Tool], tracer, clock: SimClock) -> dict[str, Tool]:
     def wrap(t: Tool) -> Tool:
         def call(**args):
@@ -85,9 +87,9 @@ def traced_tools(tools: dict[str, Tool], tracer, clock: SimClock) -> dict[str, T
             span.set_attributes({"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": t.name})
             try:
                 out = t.fn(**args)
-                if isinstance(out, dict) and "error" in out:  # a refusal is not an outage
+                if isinstance(out, dict) and "error" in out:  # (1) a refusal is not an outage
                     span.set_attribute("spoke.tool.refused", str(out["error"])[:80])
-            except Exception as e:  # (3) failures are marked, then re-raised
+            except Exception as e:  # (2) failures are marked, then re-raised
                 span.set_status(Status(StatusCode.ERROR, str(e)))
                 span.set_attribute("error.type", type(e).__name__)
                 raise
@@ -100,9 +102,7 @@ def traced_tools(tools: dict[str, Tool], tracer, clock: SimClock) -> dict[str, T
         return g
 
     return {n: wrap(t) for n, t in tools.items()}
-
-
-# --8<-- [end:llm]
+# --8<-- [end:tools]
 
 
 def user_hash(user: str) -> str:

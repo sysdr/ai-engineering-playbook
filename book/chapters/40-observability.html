@@ -1,0 +1,153 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">40</div>
+  </div>
+  <h1 class="ch-title">Observability and tracing</h1>
+  <p class="ch-promise">Make every conversation a trace you can open, time and search, using the OpenTelemetry GenAI conventions, without storing what customers say unless you mean to.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 27 Agent patterns · Ch. 38 Error analysis</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch40-observability</code> · package <code>spoke_obs</code></td></tr>
+    <tr><td>Hiring signal</td><td>“p95 latency doubled overnight. Walk me through finding out why.” A strong answer opens the slowest traces before touching a dashboard</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>40.1</b>Why this matters</div><div><b>40.6</b>Keep the traces that matter</div>
+   <div><b>40.2</b>Spans, traces and the GenAI conventions</div><div><b>40.7</b>Lab</div>
+   <div><b>40.3</b>Instrument the model and the tools</div><div><b>40.8</b>Pitfalls and tools</div>
+   <div><b>40.4</b>Content is opt-in</div><div><b>40.9</b>Interview lens</div>
+   <div><b>40.5</b>Read latency from spans</div><div><b>40.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">40.1</span>Why this matters</h2>
+<p class="lead">On Tuesday, Hill Cycles writes that Spoke has become “painfully slow” for refunds. The dashboard shows an average response time of 3.4 seconds, the same as last week. Somewhere in a thousand conversations a few customers waited eight seconds, and nothing on the dashboard says which ones or why.</p>
+<p>Chapter 38 read traces by hand; this chapter makes them reliable, standard and cheap enough to keep. A trace records each step of one conversation with its timing, so “slow” becomes “the carrier API took 2.7 seconds on the first tool call”. Doing it with OpenTelemetry, rather than a vendor’s private SDK, means the same spans can go to Langfuse, Phoenix, Datadog or your own store, and you can switch without touching Spoke.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Run Spoke’s agent with tools</li><li>Read a trace and write a note on it</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Emit GenAI spans for model calls, tool calls and the agent run</li><li>Keep message content out of traces by default, and redact it when you opt in</li><li>Find the slow step from a latency table and one trace</li><li>Explain why tail sampling keeps the traces you need and head sampling loses them</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>400 conversations produce one trace each, with a root agent span and a child span per model and tool call</li>
+    <li>No span contains message text unless you pass <code>--capture</code>, and then card numbers and emails are redacted</li>
+    <li>You can name the step that makes p95 slow, and show the trace that proves it</li>
+    <li>Your sampler keeps every errored trace at about 15% of the volume</li>
+  </ul>
+</div>
+
+<h2><span class="sn">40.2</span>Spans, traces and the GenAI conventions</h2>
+<p>A span is one timed operation with a name, a start, an end, a status and a set of attributes. Spans nest: a parent span for the whole conversation, children for each model call and tool call. All spans of one conversation share a trace id, which is what lets a backend draw the whole story as a waterfall.</p>
+<figure><img src="figures/part5/fig40-1.png" class="w100"/><figcaption><b>Figure 40.1</b> Where traces go. Spoke creates spans with the OpenTelemetry SDK and sends them over OTLP to a collector, which redacts, samples and forwards them. The backend is swappable. Error analysis (Ch. 38), cost (Ch. 42) and incident review (Ch. 51) all read from the same store.</figcaption></figure>
+<p>OpenTelemetry’s GenAI semantic conventions say what to call things, so every tool reads them the same way. A model call is a span named <code>chat {model}</code> with attributes like <code>gen_ai.provider.name</code>, <code>gen_ai.request.model</code>, <code>gen_ai.usage.input_tokens</code> and <code>gen_ai.usage.output_tokens</code>. A tool call is <code>execute_tool {name}</code>, and an agent run is <code>invoke_agent {name}</code>. The conventions are still marked as in development in late 2026 and some names changed during 2025, so pin the version you emit and set <code>OTEL_SEMCONV_STABILITY_OPT_IN</code> when a library offers it.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Add your own business attributes</div>
+<p>The standard attributes tell you about the model. The ones that answer real questions are yours: tenant, channel, intent, prompt version, and a hashed user id. Put them on the root span with a prefix such as <code>spoke.</code>. Hill Cycles’ complaint becomes a filter, <code>spoke.tenant = hill-cycles AND spoke.intent = refund</code>, instead of a hunt.</p></div>
+
+<h2><span class="sn">40.3</span>Instrument the model and the tools</h2>
+<p>Spoke already routes every model call through <code>playbook.llm</code>, so one wrapper there covers the whole system. It starts a span, calls the real backend, records tokens and the finish reason, and ends the span. The tokens matter beyond latency: Chapter 42 computes cost from these same attributes, so there is one source of truth for what a conversation cost.</p>
+{{listing:ch40-observability/src/spoke_obs/tracing.py:llm|Listing 40.1|A traced model client}}
+<ol class="callnotes">
+<li>Message content is off unless you ask for it. Section 40.4 explains why.</li>
+<li>Token counts on every call: the input for cost and latency, and the output, which dominates latency.</li>
+</ol>
+<p>Tools get the same treatment. One detail matters more than it seems: a business refusal, such as “refund outside the 60-day window”, is a correct answer and must not be marked as an error. If it is, the error rate climbs every time a customer asks for something they cannot have, and the alarm that should catch a real outage gets ignored.</p>
+{{listing:ch40-observability/src/spoke_obs/tracing.py:tools|Listing 40.2|Traced tools}}
+<ol class="callnotes">
+<li>A refusal is recorded as an attribute, so you can still count and read refusals.</li>
+<li>An exception is an error. It is marked on the span and raised again so the agent handles it as before.</li>
+</ol>
+{{listing:ch40-observability/src/spoke_obs/demo.py:conversation|Listing 40.3|One conversation, one trace}}
+<p>The root span carries the business attributes and a pseudonymous user id. Everything the agent does inside the <code>use_span</code> block becomes its child automatically, because OpenTelemetry passes the current span through context. The same mechanism carries a trace across services: when Spoke calls the order API over HTTP, the trace id travels in the <code>traceparent</code> header.</p>
+
+<h2><span class="sn">40.4</span>Content is opt-in</h2>
+<p>A full transcript in every trace is very useful for debugging and a liability everywhere else. Traces are copied to vendors, kept for weeks, searched by many people and rarely included in deletion requests. The conventions agree: message content goes in <code>gen_ai.input.messages</code> and <code>gen_ai.output.messages</code> only when you turn capture on. Spoke turns it on for a sample of traffic in staging and for error analysis, and redacts before the span is written.</p>
+<div class="callout security"><div class="callout-h">Security · Redact in the process, not in the backend</div>
+<p>A backend that redacts on arrival has already received the raw text, and so has every exporter and collector on the way. Redact where the span is created, with the same redactor Chapter 48 uses for logs, and hash user ids. Chapter 49 shows what happens to the copies you forgot.</p></div>
+
+<h2><span class="sn">40.5</span>Read latency from spans</h2>
+<p>Run <code>spoke-obs latency</code> on a simulated day of 400 conversations. End to end, the median is 3.5 seconds and the p95 is 5.9 seconds. The table by span name finds the culprit at once: <code>execute_tool order_status</code> has a median of 122 ms and a p95 of 2,532 ms. The carrier API behind it is usually fast and sometimes very slow. The model calls are slower on average (1,596 ms median) but steady.</p>
+<figure><img src="figures/part5/fig40-2.png" class="w100"/><figcaption><b>Figure 40.2</b> The slowest conversation of the day, t0040, a refund for Hill Cycles. Of 8.2 seconds, 2.8 are one call to the carrier API. Three model calls add 5 seconds between them. The fix is a timeout and a cached status for the carrier, not a faster model.</figcaption></figure>
+<p>Averages hide this. Percentiles per span name, then the slowest traces, is the order that works: the table says which step, and the trace says what else happened in the same conversation. Here the answer is a 1.5 second timeout on the carrier with a fallback to the last known status, which Chapter 44 builds. Changing the model would have made every other call cheaper and left the complaint where it was.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Time to first token is its own number</div>
+<p>For streamed answers, what the customer feels is the time until the first words appear. Record it as an attribute or event on the model span. A change that cuts total time but delays the first token, such as a longer reasoning step, can make Spoke feel slower.</p></div>
+
+<h2><span class="sn">40.6</span>Keep the traces that matter</h2>
+<p>Storing every trace gets expensive at scale, so most teams sample. Head sampling decides at the start of a trace with a coin flip. It is simple and wrong for this job: the interesting traces are rare, and at 10% you keep 10% of them. On Spoke’s day it kept 40 traces and 0 of the 2 failed refunds. Tail sampling decides after the trace finishes, so it can keep every error and every slow trace, plus a random share for baselines. It kept 61 traces, 15% of the volume, and both failed refunds.</p>
+{{listing:ch40-observability/src/spoke_obs/analysis.py:sample|Listing 40.4|Head and tail sampling}}
+<p>In production the tail decision runs in the OpenTelemetry Collector, whose <code>tail_sampling</code> processor waits for all spans of a trace before deciding. That needs every span of a trace to reach the same collector, so with more than one collector you route by trace id. Keep the sampled-out traces’ metrics, such as counts and latency histograms, so your percentiles still describe all traffic.</p>
+<p class="realworld"><b>In the wild:</b> Langfuse, Arize Phoenix, Braintrust and the large APM vendors all accept OTLP with GenAI attributes now, and instrumentation libraries such as OpenLLMetry and OpenInference emit them for common SDKs. The work left to you is the part in this chapter: business attributes, refusals that are not errors, content policy and sampling.</p>
+
+<h2><span class="sn">40.7</span>Lab: find the slow refund</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline, then optional Phoenix</span></div>
+<ol class="steps">
+<li><b>Latency table.</b> <code>uv run spoke-obs latency</code>. Which span has the largest gap between p50 and p95?</li>
+<li><b>Open the slowest trace.</b> <code>uv run spoke-obs trace</code>. What share of t0040 is the carrier call?</li>
+<li><b>Check content.</b> <code>uv run spoke-obs span</code>, then with <code>--capture</code>. What appears, and what is redacted?</li>
+<li><b>Sample.</b> <code>uv run spoke-obs sample</code>. How many errors does each sampler keep?</li>
+<li><b>Send to a backend.</b> Start Phoenix with <code>uvx --from arize-phoenix phoenix serve</code>, add the exporter with <code>uv sync --all-packages --extra otlp</code>, then run <code>uv run spoke-obs latency --otlp http://localhost:6006/v1/traces</code>. Filter by <code>spoke.tenant</code>.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch40-observability</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-obs latency
+400 conversations, 1710 spans; end to end p50 3,454 ms, p95 5,883 ms
+span                               count  p50 ms  p95 ms errors
+invoke_agent Spoke                   400   3,454   5,883      0
+execute_tool order_status            238     122   2,532      0
+chat smart                           855   1,596   2,368      0
+execute_tool request_refund           55     338     413      2
+execute_tool search_help             162      94     114      0
+$ uv run spoke-obs trace
+slowest conversation: t0040 (refund, hill-cycles)
+      0 ms invoke_agent Spoke                   8165 ms
+      0 ms   chat smart                         1384 ms  in 1265 / out 25 tokens
+   1384 ms   execute_tool order_status          2756 ms
+   4140 ms   chat smart                         1088 ms  in 1302 / out 25 tokens
+   5228 ms   execute_tool request_refund         399 ms
+   5627 ms   chat smart                         2532 ms  in 1314 / out 55 tokens
+$ uv run spoke-obs sample
+head 10%                   keeps  40 of 400 traces (10%); errors kept 0/2
+tail: errors + slow + 10%  keeps  61 of 400 traces (15%); errors kept 2/2</pre>
+<div class="lab-pass"><b>Pass bar:</b> you name the slow step and show the trace · no content in spans by default · your sampler keeps 2/2 errors under 20% volume.</div>
+</div>
+
+<h2><span class="sn">40.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The error rate alarm fires all day and everyone ignores it.</div><div class="pit-f">Business refusals are marked as errors. Record them as attributes; mark only exceptions and failed calls.</div></div>
+<div class="pit"><div class="pit-s">Customer messages turn up in a vendor’s dashboard.</div><div class="pit-f">Content capture was on by default. Make it opt-in and redact in the process.</div></div>
+<div class="pit"><div class="pit-s">You need the trace of a failed refund and it was never kept.</div><div class="pit-f">Head sampling dropped it. Sample at the tail and keep every error.</div></div>
+<div class="pit"><div class="pit-s">Traces stop at the service boundary.</div><div class="pit-f">Context is not propagated. Pass <code>traceparent</code> on outgoing calls and extract it on incoming ones.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Instrument</td><td>Listings 40.1 to 40.3</td><td>OpenTelemetry SDK, OpenLLMetry, OpenInference, Logfire</td></tr>
+<tr><td>Collect and sample</td><td>Tail sampling (Listing 40.4)</td><td>OpenTelemetry Collector <code>tail_sampling</code> processor</td></tr>
+<tr><td>Store and explore</td><td>One trace per screen</td><td>Langfuse, Arize Phoenix, Braintrust, LangSmith, Datadog LLM Observability, Grafana Tempo</td></tr>
+</tbody></table>
+
+<h2><span class="sn">40.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“p95 latency doubled overnight. Walk me through finding out why.”</div>
+<div class="a">I would group spans by name and compare p95 per step with yesterday, then open the slowest traces for the step that moved. Usually it is one dependency or one model call growing its output. I would also check whether a prompt or model version changed, because that is an attribute on every span.</div></div>
+<div class="qa"><div class="q">“Should traces include the prompt and the answer?”</div>
+<div class="a">Not by default. Content is valuable for debugging and risky everywhere else. I would capture it for a sample, redact in the process before export, hash user ids, and give traces a retention period that deletion requests cover.</div></div>
+<div class="qa"><div class="q">“Head or tail sampling?”</div>
+<div class="a">Tail for anything where rare events matter, which is most of AI quality work: keep all errors and slow traces plus a random baseline. Head sampling is fine for high-volume, uniform traffic where you only need rates.</div></div>
+
+<h2><span class="sn">40.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Which attributes would you put on Spoke’s root span, and why not on every span?</li>
+<li>Why is a refused refund not an error?</li>
+<li>Where should redaction happen, and why not in the backend?</li>
+<li>Why did head sampling keep none of the failed refunds?</li>
+<li>What does tail sampling require of your collectors?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Instrument one real model call in a service you own with GenAI spans, add three business attributes, send them to Phoenix or Langfuse, and find the slowest request of a day.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Open your tracing setup and check two things: is message content captured by default, and are business refusals counted as errors? Fix whichever is true first.</p>
+<p class="next"><b>Next:</b> Chapter 41 treats prompts as deployable artifacts: versioned, gated in CI, and released to a few customers before everyone.</p>
+</div>

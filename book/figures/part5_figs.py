@@ -174,6 +174,51 @@ def f39_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 40
+@fig("fig40-1")
+def f40_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += group(20, 20, 290, 290, "SPOKE PROCESS")
+    o += node(40, 60, 250, 50, "invoke_agent Spoke", "root: tenant, intent, user hash", size=11)
+    o += node(70, 130, 220, 40, "chat smart", size=11, accent=True)
+    o += node(70, 180, 220, 40, "execute_tool order_status", size=10)
+    o += node(70, 230, 220, 40, "chat smart", size=11, accent=True)
+    o += path([(55, 110), (55, 250), (70, 250)], muted=True, arrow=False)
+    o += path([(55, 150), (70, 150)], muted=True, arrow=False) + path([(55, 200), (70, 200)], muted=True, arrow=False)
+    o += note(165, 290, "redact here · content opt-in", WARN, 9)
+    o += path([(310, 165), (370, 165)]) + tag(340, 148, "OTLP", INK, 9)
+    o += node(375, 105, 200, 120, "Collector", "redact · tail-sample · route", accent=True)
+    o += path([(575, 140), (640, 140)]) + path([(575, 190), (640, 190)], muted=True)
+    o += store(645, 100, 150, 70, "Trace store", "Langfuse, Phoenix…")
+    o += store(645, 185, 150, 60, "Metrics", "all traffic")
+    o += path([(795, 135), (830, 135), (830, 70), (850, 70)]) + path([(795, 135), (850, 135)]) + path([(795, 135), (830, 135), (830, 200), (850, 200)])
+    o += node(855, 50, 125, 40, "Ch. 38 review", size=10)
+    o += node(855, 115, 125, 40, "Ch. 42 cost", size=10)
+    o += node(855, 180, 125, 40, "Ch. 51 incidents", size=10)
+    return o + "</svg>"
+
+
+@fig("fig40-2")
+def f40_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    x0, scale = 255, 0.08   # px per ms
+    spans = [("invoke_agent Spoke", 0, 8165, "root"), ("chat smart", 0, 1384, "llm"),
+             ("execute_tool order_status", 1384, 2756, "slow"), ("chat smart", 4140, 1088, "llm"),
+             ("execute_tool request_refund", 5228, 399, "tool"), ("chat smart", 5627, 2532, "llm")]
+    for ms in range(0, 9000, 1000):
+        x = x0 + ms * scale
+        o += line(x, 40, x, 270) + text(x, 285, f"{ms // 1000} s", 9, 500, MUTED)
+    for i, (name, start, dur, kind) in enumerate(spans):
+        y = 50 + i * 36
+        o += text(x0 - 12, y + 12, name, 10, 600 if kind == "root" else 500, INK, anchor="end", family=MONO if kind != "root" else None)
+        o += bar(x0 + start * scale, y, dur * scale, 24, accent=kind == "llm", warn=kind == "slow")
+        o += text(x0 + (start + dur) * scale + 6, y + 12, f"{dur:,} ms", 9, 600, WARN if kind == "slow" else INK, anchor="start")
+    o += tag(x0 + 2070 * scale, 312, "carrier API: 34% of the wait", WARN, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
