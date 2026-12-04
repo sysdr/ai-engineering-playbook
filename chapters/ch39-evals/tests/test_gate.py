@@ -18,9 +18,10 @@ def test_checks():
 
 
 def test_v2_rubric_beats_v1():
-    t1, n1 = calibrate(labeled("v1", 2))
-    t2, n2 = calibrate(labeled("v2", 2))
-    assert t2 + n2 > t1 + n1 + 0.3
+    agree = lambda pairs: sum(h == j for h, j in pairs) / len(pairs)  # noqa: E731
+    v1, v2 = labeled("v1"), labeled("v2")
+    assert agree(v2) > agree(v1) + 0.1
+    assert calibrate(v2)[0] > 0.9
 
 
 def test_correction_undoes_known_judge_error():
