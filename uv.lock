@@ -28,6 +28,7 @@ members = [
     "spoke-gate",
     "spoke-guards",
     "spoke-hitl",
+    "spoke-incidents",
     "spoke-infra",
     "spoke-ingest",
     "spoke-long",
@@ -3610,6 +3611,23 @@ requires-dist = [
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
     { name = "spoke-skills", editable = "chapters/ch30-skills" },
     { name = "spoke-tools", editable = "chapters/ch28-tool-design" },
+]
+
+[[package]]
+name = "spoke-incidents"
+version = "0.1.0"
+source = { editable = "chapters/ch51-incidents" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+    { name = "spoke-redteam" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+    { name = "spoke-redteam", editable = "chapters/ch47-security" },
 ]
 
 [[package]]
