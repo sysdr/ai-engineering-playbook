@@ -39,6 +39,7 @@ members = [
     "spoke-skills",
     "spoke-sql",
     "spoke-store",
+    "spoke-tenants",
     "spoke-tools",
     "spoke-voice",
     "spoke-web",
@@ -3823,6 +3824,21 @@ requires-dist = [
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
 ]
 provides-extras = ["qdrant", "pg"]
+
+[[package]]
+name = "spoke-tenants"
+version = "0.1.0"
+source = { editable = "chapters/ch45-multi-tenant" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+]
 
 [[package]]
 name = "spoke-tools"
