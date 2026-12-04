@@ -26,6 +26,7 @@ members = [
     "spoke-embed",
     "spoke-errors",
     "spoke-gate",
+    "spoke-guards",
     "spoke-hitl",
     "spoke-ingest",
     "spoke-long",
@@ -3548,6 +3549,21 @@ requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 name = "spoke-gate"
 version = "0.1.0"
 source = { editable = "chapters/ch39-evals" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+]
+
+[[package]]
+name = "spoke-guards"
+version = "0.1.0"
+source = { editable = "chapters/ch48-guardrails" }
 dependencies = [
     { name = "playbook" },
     { name = "spoke-errors" },
