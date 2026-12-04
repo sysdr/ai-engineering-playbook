@@ -30,6 +30,7 @@ members = [
     "spoke-memory",
     "spoke-multi",
     "spoke-obs",
+    "spoke-ops",
     "spoke-rag",
     "spoke-rank",
     "spoke-skills",
@@ -3662,6 +3663,23 @@ requires-dist = [
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
 ]
 provides-extras = ["otlp"]
+
+[[package]]
+name = "spoke-ops"
+version = "0.1.0"
+source = { editable = "chapters/ch41-llmops" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+    { name = "spoke-gate" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+    { name = "spoke-gate", editable = "chapters/ch39-evals" },
+]
 
 [[package]]
 name = "spoke-rag"

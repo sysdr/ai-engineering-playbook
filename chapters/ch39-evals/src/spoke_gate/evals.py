@@ -70,7 +70,8 @@ class Result:
 def run(cases: list[dict], version: str, rubric: str = "v2", seed: int = 0, trials: int = 1) -> list[Result]:
     if trials > 1:  # every case several times: answers vary, so one run is one sample
         return [r for s in range(trials) for r in run(cases, version, rubric, seed + 100 * s)]
-    rng, jrng = random.Random(f"{version}-{seed}"), random.Random(f"judge-{version}-{seed}")
+    # Same seeds for every version: a difference comes from the version, not from luck.
+    rng, jrng = random.Random(seed), random.Random(f"judge-{seed}")
     out = []
     for c in cases:
         ans = respond(c, version, rng)

@@ -7,13 +7,13 @@ from .evals import calibrate, corrected, gate, run
 from .golden import CRITICAL, load
 
 
-def labeled(rubric: str, rounds: int = 4) -> list[tuple[bool, bool]]:
+def labeled(rubric: str, rounds: int = 6) -> list[tuple[bool, bool]]:
     """A person labels the judge-criterion cases once; the judge labels the same answers."""
     cases = [c for c in load() if c["judge"]]
     pairs = []
-    for v in ("v4", "v5", "v6"):
+    for i, v in enumerate(("v4", "v5", "v6")):
         for seed in range(rounds):
-            pairs += [(r.truth, r.judged) for r in run(cases, v, rubric, seed)]
+            pairs += [(r.truth, r.judged) for r in run(cases, v, rubric, 1000 + 10 * i + seed)]
     return pairs
 
 
@@ -24,7 +24,7 @@ def judge_report():
         tpr, tnr = calibrate(pairs)
         agree = sum(h == j for h, j in pairs) / len(pairs)
         k = kappa([h for h, _ in pairs], [j for _, j in pairs])
-        print(f"{name:28} {agree:>6.0%} {k:>6.2f} {tpr:>5.2f} {tnr:>5.2f}   ({len(pairs)} labels)")
+        print(f"{name:28} {agree:>6.0%} {k:>6.2f} {tpr:>5.2f} {tnr:>5.2f}   ({len(pairs)} labels, {sum(not h for h, _ in pairs)} fails)")
 
 
 def summary(results, tpr, tnr):

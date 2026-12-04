@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12"
 
 [tool.uv.workspace]
-members = ["packages/*", "chapters/ch16-embeddings", "chapters/ch17-vector-stores", "chapters/ch18-data-pipelines", "chapters/ch19-rag", "chapters/ch20-advanced-retrieval", "chapters/ch21-search-quality", "chapters/ch22-tools-sql", "chapters/ch23-memory", "chapters/ch24-ui", "chapters/ch25-voice", "chapters/ch26-prototyping", "chapters/ch27-agent-patterns", "chapters/ch28-tool-design", "chapters/ch29-mcp", "chapters/ch30-skills", "chapters/ch31-multi-agent", "chapters/ch32-frameworks", "chapters/ch33-long-horizon", "chapters/ch34-agent-evals", "chapters/ch35-coding-agents", "chapters/ch36-computer-use", "chapters/ch37-human-in-loop", "chapters/ch38-error-analysis", "chapters/ch39-evals", "chapters/ch40-observability"]
+members = ["packages/*", "chapters/ch16-embeddings", "chapters/ch17-vector-stores", "chapters/ch18-data-pipelines", "chapters/ch19-rag", "chapters/ch20-advanced-retrieval", "chapters/ch21-search-quality", "chapters/ch22-tools-sql", "chapters/ch23-memory", "chapters/ch24-ui", "chapters/ch25-voice", "chapters/ch26-prototyping", "chapters/ch27-agent-patterns", "chapters/ch28-tool-design", "chapters/ch29-mcp", "chapters/ch30-skills", "chapters/ch31-multi-agent", "chapters/ch32-frameworks", "chapters/ch33-long-horizon", "chapters/ch34-agent-evals", "chapters/ch35-coding-agents", "chapters/ch36-computer-use", "chapters/ch37-human-in-loop", "chapters/ch38-error-analysis", "chapters/ch39-evals", "chapters/ch40-observability", "chapters/ch41-llmops"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
