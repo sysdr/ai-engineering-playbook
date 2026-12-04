@@ -19,6 +19,7 @@ members = [
     "spoke-browser",
     "spoke-capstone",
     "spoke-coder",
+    "spoke-cost",
     "spoke-durable",
     "spoke-embed",
     "spoke-errors",
@@ -3430,6 +3431,21 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+]
+
+[[package]]
+name = "spoke-cost"
+version = "0.1.0"
+source = { editable = "chapters/ch42-cost-latency" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-errors" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
 ]
 
 [[package]]
