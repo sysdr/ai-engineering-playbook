@@ -14,7 +14,8 @@ def load(name: str, version: str) -> dict:
     _, head, body = raw.split("---\n", 2)
     meta = dict(line.split(": ", 1) for line in head.strip().splitlines())
     digest = hashlib.sha256(raw.encode()).hexdigest()[:10]  # (1) what ran, exactly
-    return {"name": name, "version": version, "digest": digest, "body": body.strip(), **meta}
+    return {"name": name, "version": version, "digest": digest,
+            "body": body.strip(), **meta}
 
 
 class Labels:
@@ -24,7 +25,8 @@ class Labels:
     def __init__(self, path: pathlib.Path):
         self.path = path
         if not path.exists():
-            path.write_text(json.dumps({"production": "v5", "canary": None, "canary_pct": 0}))
+            start = {"production": "v5", "canary": None, "canary_pct": 0}
+            path.write_text(json.dumps(start))
 
     def get(self) -> dict:
         return json.loads(self.path.read_text())

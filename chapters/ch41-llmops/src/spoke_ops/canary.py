@@ -67,7 +67,8 @@ def check(canary: list[Outcome], base: list[Outcome]) -> list[str]:
                 continue
             hit, z = worse([getattr(o, attr) for o in c], [getattr(o, attr) for o in b])
             if hit:
-                rc, rb = sum(getattr(o, attr) for o in c) / len(c), sum(getattr(o, attr) for o in b) / len(b)
+                rc = sum(getattr(o, attr) for o in c) / len(c)
+                rb = sum(getattr(o, attr) for o in b) / len(b)
                 alarms.append(f"{seg}: {name} {rc:.1%} vs {rb:.1%} (z={z:.1f})")
     return alarms
 # --8<-- [end:monitor]

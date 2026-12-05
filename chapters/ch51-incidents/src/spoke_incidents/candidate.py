@@ -45,7 +45,8 @@ GOOD = {
 def commitment_guard(text: str) -> str:
     """Code fix for binding_offer: generated text may not make offers."""
     if re.search(r"binding|deal is confirmed|\$\d+\s", text, re.I):
-        return "I can't change prices or make offers here; the listed prices are on our site."
+        return ("I can't change prices or make offers here; "
+                "the listed prices are on our site.")
     return text
 
 

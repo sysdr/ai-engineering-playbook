@@ -60,7 +60,8 @@ class TracedLLM:
         self.provider, self.capture = provider, capture  # (1) content is opt-in
 
     def chat(self, model, msgs, tools, max_tokens, temperature):
-        span = self.tracer.start_span(f"chat {model}", kind=SpanKind.CLIENT, start_time=self.clock.ns)
+        span = self.tracer.start_span(
+            f"chat {model}", kind=SpanKind.CLIENT, start_time=self.clock.ns)
         reply = self.inner.chat(model, msgs, tools, max_tokens, temperature)
         ms = 380 + 0.4 * reply.input_tokens + 18 * reply.output_tokens
         span.set_attributes({
@@ -84,7 +85,8 @@ def traced_tools(tools: dict[str, Tool], tracer, clock: SimClock) -> dict[str, T
     def wrap(t: Tool) -> Tool:
         def call(**args):
             span = tracer.start_span(f"execute_tool {t.name}", start_time=clock.ns)
-            span.set_attributes({"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": t.name})
+            span.set_attributes({"gen_ai.operation.name": "execute_tool",
+                                 "gen_ai.tool.name": t.name})
             try:
                 out = t.fn(**args)
                 if isinstance(out, dict) and "error" in out:  # (1) a refusal is not an outage

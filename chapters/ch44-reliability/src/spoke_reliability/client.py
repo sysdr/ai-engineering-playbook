@@ -121,7 +121,8 @@ def serve(now, primary, backup, breaker, rng, strategy: str) -> Outcome:
         if strategy == "full" and p is primary and not breaker.allow(now):
             continue  # (1) open circuit: skip straight to the backup
         try:
-            budget = 6.0 if p is primary and len(order) > 1 else 12.0 - spent  # leave time for the backup
+            # the primary leaves half the deadline for the backup
+            budget = 6.0 if p is primary and len(order) > 1 else 12.0 - spent
             took, n = with_retries(p, now + spent, rng, deadline_s=budget)
             if p is primary:
                 breaker.record(now, True)

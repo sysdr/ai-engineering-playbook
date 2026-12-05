@@ -42,7 +42,8 @@ def build(redact_at_ingest: bool, lineage: bool = True, seed: int = 49) -> list[
         if redact_at_ingest:
             msg = redact(msg)  # (1) before the first write, so no copy has the raw value
         src = t.id if lineage else None  # (2) every derived record keeps its source
-        add = lambda store, text, user=None: out.append(Record(store, text, user, src, t.id))  # noqa: E731
+        def add(store, text, user=None, src=src, origin=t.id):
+            out.append(Record(store, text, user, src, origin))
         add("traces", msg, t.user)
         if t.notes:
             add("review notes", f"{t.notes} | customer said: {msg}")

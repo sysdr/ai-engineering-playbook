@@ -52,11 +52,13 @@ def conversation(tracer, clock, t, retriever=None, capture=False):
     tools["request_refund"] = flaky(tools["request_refund"], clock.rng)
     root = tracer.start_span("invoke_agent Spoke", start_time=clock.ns, attributes={
         "gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "Spoke",
-        "gen_ai.conversation.id": t.id, "spoke.tenant": t.tenant, "spoke.channel": t.channel,
-        "spoke.intent": t.intent, "enduser.pseudo.id": user_hash(t.user),  # never the raw id
+        "gen_ai.conversation.id": t.id, "spoke.tenant": t.tenant,
+        "spoke.channel": t.channel, "spoke.intent": t.intent,
+        "enduser.pseudo.id": user_hash(t.user),  # never the raw id
     })
     with trace.use_span(root, end_on_exit=False):  # (1) children attach to this trace
-        with llm.use(TracedLLM(llm.FakeLLM(sized(agent_standin)), tracer, clock, capture=capture)):
+        model = TracedLLM(llm.FakeLLM(sized(agent_standin)), tracer, clock, capture=capture)
+        with llm.use(model):
             run = run_agent(t.question, traced_tools(tools, tracer, clock), max_steps=6)
     root.set_attribute("spoke.steps", len(run.steps))
     root.end(end_time=clock.advance(5))

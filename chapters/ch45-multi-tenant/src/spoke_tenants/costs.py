@@ -23,7 +23,8 @@ def attribute(traces, scale: float = 120.0) -> list[tuple]:
     for tenant, usd in direct.most_common():
         shared = SHARED_USD * usd / total  # (1) by usage, not split evenly
         cost = usd + shared
-        rows.append((tenant, usd, shared, cost, PLAN_USD[tenant], 1 - cost / PLAN_USD[tenant]))
+        plan = PLAN_USD[tenant]
+        rows.append((tenant, usd, shared, cost, plan, 1 - cost / plan))
     return rows
 # --8<-- [end:attribute]
 

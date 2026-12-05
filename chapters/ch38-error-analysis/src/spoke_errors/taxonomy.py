@@ -13,7 +13,8 @@ from .traffic import FAILURES, Trace
 
 # --8<-- [start:codes]
 CODES = {  # (1) written AFTER reading notes, not before
-    "missed_handoff": r"should have gone to a person|needed a human|should escalate|manager",
+    "missed_handoff": r"should have gone to a person|needed a human"
+                      r"|should escalate|manager",
     "stale_policy": r"30 days|old return|out of date|last year",
     "invented_status": r"never called|made up|not checked|doesn't exist",
     "partial_answer": r"ignored the second|half answered|missed the part|got one",

@@ -51,8 +51,23 @@ PART_TEXT = {
                "<code>spoke-hitl report</code>, checks all of it.",
         "tag": "v0.4",
     },
+    "V": {
+        "sub": "Level 4 · Chapters 38 to 51",
+        "lead": "Part IV built an agent that acts. Part V keeps it working for real customers and real shops: "
+                "reading its failures, gating every change, tracing every call, cutting its cost, surviving "
+                "provider outages, sharing it fairly between tenants, defending it from attackers, protecting "
+                "customer data, and learning from every incident. Each chapter turns one of those into a "
+                "guarantee that code can check.",
+        "cap": "<b>Part capstone · Ready for production.</b> Failure modes ranked by harm; a release gate that "
+               "blocks a bad prompt; tail sampling that keeps every error; a canary that rolls back; cost cut by "
+               "more than half at equal quality; zero raw errors in an outage; no cross-tenant leaks; a sample-ratio "
+               "check; zero successful attacks with code controls; cards redacted without wiping useful numbers; "
+               "deletions that leave no contact details; an honest service. One command, "
+               "<code>spoke-infra report</code>, checks all of it.",
+        "tag": "v1.0",
+    },
 }
-ART = {"III": "figures/part3.png", "IV": "figures/part4.png"}
+ART = {"III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:

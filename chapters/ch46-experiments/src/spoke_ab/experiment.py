@@ -47,6 +47,14 @@ def rate(convs, attr):
     return sum(getattr(c, attr) for c in convs) / max(1, len(convs))
 
 
+def wins(convs):
+    return sum(c.resolved for c in convs)
+
+
+def change(a, b, attr, fmt=".1%"):
+    return f"{rate(a, attr):{fmt}} -> {rate(b, attr):{fmt}}"
+
+
 # --8<-- [start:analyze]
 def analyze(by_day, looks_every: int = 3):
     seen, looks, report = [], [], []
@@ -55,18 +63,21 @@ def analyze(by_day, looks_every: int = 3):
         if d % looks_every == 0 and len(looks) < 5:
             A = [c for c in seen if c.arm == "A"]
             B = [c for c in seen if c.arm == "B"]
-            looks.append((sum(c.resolved for c in A), len(A), sum(c.resolved for c in B), len(B)))
+            looks.append((wins(A), len(A), wins(B), len(B)))
     A = [c for c in seen if c.arm == "A"]
     B = [c for c in seen if c.arm == "B"]
-    report.append(("sample ratio (chi-square)", f"{len(A):,} vs {len(B):,}", srm(len(A), len(B))))  # (1)
+    split = f"{len(A):,} vs {len(B):,}"
+    report.append(("sample ratio (chi-square)", split, srm(len(A), len(B))))  # (1)
     verdict, at = decide(looks)
-    report.append(("resolved", f"{rate(A, 'resolved'):.1%} -> {rate(B, 'resolved'):.1%}", f"{verdict} at look {at}"))
-    for name, attr in [("unsafe refunds", "unsafe"), ("cost per conversation", "usd"), ("seconds to answer", "seconds")]:
-        report.append((name, f"{rate(A, attr):.4g} -> {rate(B, attr):.4g}", "guardrail"))  # (2)
+    report.append(("resolved", change(A, B, "resolved"), f"{verdict} at look {at}"))
+    guards = [("unsafe refunds", "unsafe"), ("cost per conversation", "usd"),
+              ("seconds to answer", "seconds")]
+    for name, attr in guards:
+        report.append((name, change(A, B, attr, ".4g"), "guardrail"))  # (2)
     for ch in ("web", "email", "sms"):  # (3) the average can hide a loser
         a = [c for c in A if c.channel == ch]
         b = [c for c in B if c.channel == ch]
-        z = z_two_props(sum(c.resolved for c in a), len(a), sum(c.resolved for c in b), len(b))
-        report.append((f"resolved on {ch}", f"{rate(a, 'resolved'):.1%} -> {rate(b, 'resolved'):.1%}", f"z = {z:+.1f}"))
+        z = z_two_props(wins(a), len(a), wins(b), len(b))
+        report.append((f"resolved on {ch}", change(a, b, "resolved"), f"z = {z:+.1f}"))
     return report
 # --8<-- [end:analyze]

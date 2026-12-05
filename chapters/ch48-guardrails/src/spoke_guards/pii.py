@@ -30,7 +30,8 @@ def luhn(digits: str) -> bool:
 
 
 def looks_like_card(digits: str, need_luhn: bool = True) -> bool:
-    brand = any(digits.startswith(p) and len(digits) in lens for p_, lens in BRANDS for p in p_)
+    brand = any(digits.startswith(p) and len(digits) in lens
+                for prefixes, lens in BRANDS for p in prefixes)
     return brand and (luhn(digits) or not need_luhn)
 
 

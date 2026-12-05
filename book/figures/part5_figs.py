@@ -873,6 +873,20 @@ def f51_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Part opener
+@fig("open")
+def f_open():
+    W, H = 760, 150
+    o = head(W, H).replace(f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', "")
+    o += node(10, 44, 110, 52, "Change", accent=True) + path([(120, 70), (155, 70)], accent=True)
+    o += diamond(205, 70, 90, 60, "Gate", accent=True) + path([(250, 70), (285, 70)], accent=True)
+    o += node(291, 44, 110, 52, "Canary", accent=True) + path([(401, 70), (436, 70)], accent=True)
+    o += node(442, 44, 130, 52, "Production", accent=True) + path([(572, 70), (607, 70)], accent=True)
+    o += node(613, 44, 140, 52, "Traces, evals", accent=True)
+    o += path([(683, 96), (683, 128), (65, 128), (65, 102)], accent=True)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
