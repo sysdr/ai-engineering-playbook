@@ -767,6 +767,66 @@ def f49_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 50
+@fig("fig50-1")
+def f50_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += node(15, 130, 110, 60, "Customers", size=11)
+    o += path([(125, 160), (160, 160)])
+    o += node(165, 120, 140, 80, "Load balancer", "ready replicas only", size=11)
+    o += group(345, 30, 300, 270, "SPOKE REPLICAS · AT LEAST 2")
+    for i, y in enumerate((65, 175)):
+        o += path([(305, 160), (360, y + 45)])
+        o += node(365, y, 260, 95, "", None, size=11) + text(495, y + 28, f"spoke:v5 #{i + 1}", 11, 700, INK)
+        o += text(495, y + 55, "/healthz · process alive", 9, 500, MUTED)
+        o += text(495, y + 72, "/readyz · prompt loaded, not draining", 9, 500, MUTED)
+    o += path([(625, 160), (680, 160)])
+    o += node(685, 120, 140, 80, "Reliability client", "deadline, breaker", accent=True, size=11)
+    o += path([(825, 145), (860, 95)]) + path([(825, 175), (860, 225)])
+    o += node(865, 60, 120, 66, "Provider API", "per token", size=10.5)
+    o += node(865, 195, 120, 66, "Open model", "serverless GPU", size=10.5, dashed=True)
+    o += node(165, 240, 140, 60, "Orchestrator", "restarts on /healthz", size=10.5)
+    o += path([(305, 270), (360, 270)], muted=True, dashed=True)
+    o += note(755, 245, "provider health is reported,", MUTED, 9) + note(755, 261, "never a reason to go unready", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig50-2")
+def f50_2():
+    import math
+    W, H = 1000, 340
+    o = head(W, H)
+    vols = [30e3, 300e3, 1e6, 3e6, 10e6]
+    series = [("API", [202, 2019, 6730, 20190, 67300], ACCENT, False),
+              ("dedicated H100", [7520, 7520, 9680, 16160, 35600], INK, True),
+              ("serverless H100", [4136, 4670, 5669, 9687, 24569], OK, False)]
+    x0, x1, y0, y1 = 90, 760, 30, 270
+    X = lambda v: x0 + (math.log10(v) - math.log10(3e4)) / (math.log10(1e7) - math.log10(3e4)) * (x1 - x0)   # noqa: E731
+    Y = lambda c: y1 - (math.log10(c) - 2) / (math.log10(1e5) - 2) * (y1 - y0)   # noqa: E731
+    for c, lab in ((100, "$100"), (1000, "$1k"), (10000, "$10k"), (100000, "$100k")):
+        o += line(x0, Y(c), x1, Y(c), FAINT, 1)
+        o += text(x0 - 10, Y(c), lab, 9, 500, MUTED, anchor="end")
+    for v, lab in zip(vols, ["30k", "300k", "1M", "3M", "10M"]):
+        o += text(X(v), y1 + 18, lab, 9.5, 600, INK)
+    o += text((x0 + x1) / 2, y1 + 38, "conversations per month (log scale)", 9.5, 500, MUTED)
+    for k, (lab, vals, c, dash) in enumerate(series):
+        o += poly([(X(v), Y(y)) for v, y in zip(vols, vals)], c, 2.2, dashed=dash)
+        for v, y in zip(vols, vals):
+            o += dot(X(v), Y(y), 3.5, c)
+        o += line(790, 60 + k * 30, 825, 60 + k * 30, c, 2.2, dashed=dash)
+        o += text(835, 61 + k * 30, lab, 9.5, 600, INK, anchor="start")
+    xb = X(8e5)
+    o += line(xb, y0, xb, y1, WARN, 1.2, dashed=True)
+    o += text(xb + 6, y0 + 10, "~800k: serverless", 9, 600, WARN, anchor="start")
+    o += text(xb + 6, y0 + 24, "beats the API", 9, 600, WARN, anchor="start")
+    o += text(X(3e4) + 6, Y(4136) + 22, "serverless: 1,015 cold starts", 9, 600, WARN, anchor="start")
+    o += text(790, 175, "includes people time:", 9, 500, MUTED, anchor="start")
+    o += text(790, 191, "$3,200 dedicated,", 9, 500, MUTED, anchor="start")
+    o += text(790, 207, "$1,600 serverless", 9, 500, MUTED, anchor="start")
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

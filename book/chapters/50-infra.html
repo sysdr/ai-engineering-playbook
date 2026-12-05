@@ -1,0 +1,164 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">50</div>
+  </div>
+  <h1 class="ch-title">Infrastructure for AI services</h1>
+  <p class="ch-promise">Run Spoke as a real service: one container with honest health checks, enough replicas for the busiest hour, a quota sized in tokens, and a clear answer to “should we host our own model?”</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 42 Cost and latency · Ch. 44 Reliability · Ch. 45 Multi-tenant AI products</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch50-infra</code> · package <code>spoke_infra</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Should we self-host an open model to save money?” A strong answer computes break-even from traffic shape and people time, and asks about quality first</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>50.1</b>Why this matters</div><div><b>50.6</b>The Level 4 check</div>
+   <div><b>50.2</b>Health that tells the truth</div><div><b>50.7</b>Lab</div>
+   <div><b>50.3</b>One container</div><div><b>50.8</b>Pitfalls and tools</div>
+   <div><b>50.4</b>Sizing for the busiest hour</div><div><b>50.9</b>Interview lens</div>
+   <div><b>50.5</b>API, dedicated GPU or serverless</div><div><b>50.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">50.1</span>Why this matters</h2>
+<p class="lead">Spoke’s first deployment had a readiness check that called the model provider. During the Saturday outage from Chapter 44 that check failed, and it told the load balancer that every Spoke replica was unhealthy. The load balancer removed all of them. The degraded reply that was supposed to keep customers informed never ran, because no replica was receiving traffic.</p>
+<p>An AI feature is still a service. It needs to start, report its health, take traffic, shut down without dropping conversations and scale with demand. Two things make it different from a typical web service. Each request waits seconds on a model, so concurrency, not CPU, decides how many replicas you need. And the most expensive dependency is either an API billed per token or a GPU billed per hour, and choosing between them is one of the largest cost decisions the team makes. This chapter packages Spoke, sizes it, and works out when a GPU of your own pays.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Fail over to a backup model and reply when everything fails</li><li>Measure cost per conversation and limit tenants</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Write liveness and readiness checks that do not take the service down</li><li>Build a small, non-root container that shuts down gracefully</li><li>Size replicas with Little’s law and quotas in tokens per minute</li><li>Compute the break-even between an API, a dedicated GPU and a serverless GPU</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>A provider outage changes no replica’s health or readiness</li>
+    <li>A deploy finishes in-flight conversations before old replicas stop</li>
+    <li>Replicas and the provider quota are sized for the busiest hour with headroom</li>
+    <li>The hosting choice is backed by a break-even table with your own traffic shape</li>
+  </ul>
+</div>
+
+<h2><span class="sn">50.2</span>Health that tells the truth</h2>
+<p>Orchestrators ask a service two questions. Liveness: is this process alive, or should I restart it? Readiness: should this replica get traffic right now? Each answer must be about the replica itself. If a check depends on a shared outside service, then that service’s outage marks every replica unhealthy at once, and the orchestrator either restarts them all in a loop or removes them all from the load balancer. Both turn a partial outage into a full one.</p>
+{{listing:ch50-infra/src/spoke_infra/app.py:health|Listing 50.1|Liveness and readiness that check only local state}}
+<ol class="callnotes">
+<li>Liveness answers “is the process running?” and nothing more.</li>
+<li>Readiness checks what this replica controls: the prompt loaded at start-up, and whether it is shutting down.</li>
+<li>The breaker’s state is reported for dashboards, never used to fail the check. When the provider is down, Spoke should stay in rotation and serve the degraded reply from Chapter 44.</li>
+</ol>
+<figure><img src="figures/part5/fig50-1.png" class="w100"/><figcaption><b>Figure 50.1</b> Spoke in production. The load balancer sends traffic only to ready replicas, and the orchestrator restarts replicas that fail liveness. Both checks look only inside the replica. The model is reached through the reliability client, either a provider’s API or a self-hosted model on serverless GPUs.</figcaption></figure>
+<p>The same app loads the prompt during start-up, so a missing or broken prompt fails the deploy instead of the first customer. On shutdown it stops reporting ready, the load balancer moves new traffic elsewhere, and the replica finishes the conversations it has. A streaming answer can take 30 seconds, so the grace period has to be longer than that.</p>
+
+<h2><span class="sn">50.3</span>One container</h2>
+<p>The Dockerfile builds Spoke in one stage and runs it in another. The build stage installs the exact locked versions; the run stage copies only the result, runs as a user without root rights, and has a health check and a graceful shutdown long enough for the longest answer.</p>
+{{listing:ch50-infra/Dockerfile:docker|Listing 50.2|Spoke as a container}}
+<ol class="callnotes">
+<li><code>--frozen</code> installs exactly what the lockfile says, so the image is the one you tested. It installs only Spoke’s package and its dependencies, not the whole workspace’s.</li>
+<li>Uvicorn waits up to 60 seconds for open requests after the stop signal. Your orchestrator’s grace period must be at least as long, or it will kill the process first.</li>
+</ol>
+<p>Configuration that changes between environments, such as the prompt version, the model names and the provider keys, comes from environment variables and a secret store, never from the image. Then the same image moves from staging to production, and a rollback is a label change (Chapter 41), not a rebuild.</p>
+<div class="callout security"><div class="callout-h">Security · Keys belong to the platform</div>
+<p>Model provider keys are the most valuable secrets an AI service holds: anyone with one can spend your money and see your traffic. Store them in the platform’s secret manager, give each environment its own key with its own spending limit, and rotate them. Never bake them into an image or a prompt file.</p></div>
+
+<h2><span class="sn">50.4</span>Sizing for the busiest hour</h2>
+<p>Little’s law gives the number of requests in progress at once: arrival rate times the time each one takes. Spoke’s busiest hour at Spoke &amp; Chain has 480 conversations, each with four model turns of 3.5 seconds. That is 1.9 turns in flight on average. One replica can hold about 40 open requests while they wait on the model, so even with double headroom, one replica would do. Spoke runs two anyway, so a crash or a deploy never leaves it with none.</p>
+<p>Ten times the traffic still fits in two replicas. A hundred times, 48,000 conversations an hour, needs ten. Replicas are cheap; they mostly wait. The limit you hit first is the provider’s quota. At 480 conversations an hour Spoke sends about 83,000 tokens a minute, and at 48,000 it sends 8.3 million. Check your tier’s tokens-per-minute limit against the busiest hour, not the daily average, and request an increase weeks before a launch, because it is not instant.</p>
+<div class="callout insight"><div class="callout-h">Insight · Autoscale on concurrency, not CPU</div>
+<p>A replica waiting on a model uses almost no CPU, so CPU-based autoscaling never fires while requests queue. Scale on in-flight requests per replica, or on queue length. The same applies to self-hosted model servers, where the right signal is requests waiting on the GPU.</p></div>
+
+<h2><span class="sn">50.5</span>API, dedicated GPU or serverless</h2>
+<p>After Chapter 42, Spoke costs $6.73 per 1,000 conversations on the API. The alternative is to run an open-weights model on rented GPUs. The lab compares three options across five traffic levels, with the same daily shape: busy afternoons, quiet nights. A dedicated H100 at $3 an hour runs all month, sized for the peak minute plus one spare. A serverless H100 at $4.29 an hour is billed by the second and scales to zero after five quiet minutes. Both need people: the lab charges $3,200 a month of engineering time for dedicated GPUs and $1,600 for serverless.</p>
+{{listing:ch50-infra/src/spoke_infra/capacity.py:breakeven|Listing 50.3|Monthly cost of each option}}
+<ol class="callnotes">
+<li>When a request arrives and no container is warm, one has to start. That customer waits for the model to load, about 40 seconds here.</li>
+<li>Dedicated capacity is paid for every hour of the month, at the size of the busiest minute.</li>
+</ol>
+<figure><img src="figures/part5/fig50-2.png" class="w100"/><figcaption><b>Figure 50.2</b> Monthly cost against volume on a log scale. The API is cheapest below about 800,000 conversations a month. Above that, serverless GPUs win. Dedicated GPUs pay for their quiet nights and never catch serverless in this range. At low volume serverless also means about a thousand cold starts a month, each a customer waiting 40 seconds.</figcaption></figure>
+<p>The table is clear about volume. At 30,000 conversations a month, Spoke &amp; Chain’s size, the API costs $202 and serverless $4,136, most of it the people. Self-hosting starts to pay around 800,000 a month, and at 10 million serverless costs $24,569 against the API’s $67,300. Dedicated GPUs cost more than serverless at every volume here, because Spoke’s nights are quiet; they win when traffic is flat and high, or when a contract forbids sharing hardware.</p>
+<p>Three assumptions decide the answer, and the lab makes each visible. The throughput of 2,000 conversations per GPU-hour is a guess until you load-test the model on your prompts. The people cost is real and usually underestimated. And the cheaper model must pass the same release gate as the API model (Chapter 39); if it does not, there is nothing to compare.</p>
+{{listing:ch50-infra/deploy/modal_llm.py:modal|Listing 50.4|An open model on serverless GPUs with Modal and vLLM}}
+<ol class="callnotes">
+<li>A longer warm window means fewer cold starts and more idle GPU time. This is the main lever on the serverless bill.</li>
+<li>Most of a cold start is pulling weights and starting the engine, so allow for it; caching weights in a volume shortens it.</li>
+<li>How many requests one GPU takes at once. Set it from a load test on your own prompts.</li>
+</ol>
+<p class="realworld"><b>In the wild:</b> serverless GPU platforms such as Modal, Baseten, RunPod and Replicate, and managed endpoints on the large clouds, run open models without a cluster of your own. vLLM, SGLang and TensorRT-LLM are the common engines, and most expose an OpenAI-compatible API, so Spoke’s client only changes a base URL. Rental prices for an H100 range from about $2 to over $10 an hour between providers; check current prices before you decide.</p>
+
+<h2><span class="sn">50.6</span>The Level 4 check</h2>
+<p>Part V made a list of guarantees. Each chapter added one, and each can be checked by running the real code from its chapter. <code>spoke-infra report</code> runs all of them and prints a line for each: the failure modes found by error analysis, the release gate, tail sampling, the canary rollback, the cost cut, the cache savings, the outage with no raw errors, tenant isolation, the ratio check, the red-team suite, redaction, deletion, and the service itself. It is the Level 4 capstone: if it passes, Spoke is ready to serve three shops.</p>
+
+<h2><span class="sn">50.7</span>Lab: ship Spoke</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1.5 hours · offline except the optional steps</span></div>
+<ol class="steps">
+<li><b>Serve.</b> <code>uv run spoke-infra serve</code>, then request <code>/healthz</code>, <code>/readyz</code> and <code>/chat</code>. Send a message with a card number; the last row of the capstone report checks that the model never receives it.</li>
+<li><b>Size.</b> <code>uv run spoke-infra size</code>. Add a launch-day peak of 20,000 conversations an hour. What changes, replicas or quota?</li>
+<li><b>Break-even.</b> <code>uv run spoke-infra breakeven</code>. Halve the GPU throughput assumption. Where does serverless pay now?</li>
+<li><b>Container (optional, needs Docker).</b> <code>docker build -f chapters/ch50-infra/Dockerfile -t spoke:v5 .</code> and run it. Stop it mid-request and check that the request finishes.</li>
+<li><b>Capstone.</b> <code>uv run spoke-infra report</code>. All 13 must pass.</li>
+</ol>
+<pre class="out">$ uv run spoke-infra breakeven
+ conversations/month       API H100s dedicated  serverless  cold starts
+              30,000       202     2     7,520       4,136        1,015
+             300,000     2,019     2     7,520       4,670          111
+           1,000,000     6,730     3     9,680       5,669            2
+           3,000,000    20,190     6    16,160       9,687            1
+          10,000,000    67,300    15    35,600      24,569            1
+$ uv run spoke-infra report
+PASS  38 error analysis  top 3 failure modes carry 64% of harm
+PASS  39 evals           release gate blocks the warm rewrite (v6)
+PASS  40 observability   tail sampling keeps 2/2 errored traces at 15% volume
+PASS  41 LLMOps          canary of v7 rolled back; production stays on v5
+PASS  42 cost            cost per conversation down 65%, quality within 3 points
+PASS  43 caching         prompt cache saves 44% with a stable-first layout
+PASS  44 reliability     25-minute provider outage: 0 raw errors shown
+PASS  45 multi-tenant    cross-tenant attacks that leak: 0
+PASS  46 experiments     broken logging caught by the ratio check (chi-square 12.6)
+PASS  47 security        7 attacks, worst success rate 0% with code controls
+PASS  48 guardrails      cards redacted 401/401, IMEIs wrongly redacted 0
+PASS  49 privacy         25 deletions: 0 records with raw contact details left
+PASS  50 infrastructure  service is healthy, ready, answers, and the model never sees the card number
+
+13/13 guarantees hold</pre>
+<div class="lab-pass"><b>Pass bar:</b> readiness unchanged with the breaker open · a written hosting decision with your own numbers · 13/13 in the report.</div>
+</div>
+
+<h2><span class="sn">50.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">A provider outage took every replica out of rotation.</div><div class="pit-f">Health checks called the provider. Check only local state; report dependencies, do not fail on them.</div></div>
+<div class="pit"><div class="pit-s">Deploys cut answers off halfway.</div><div class="pit-f">Stop reporting ready on shutdown and set a grace period longer than the longest stream.</div></div>
+<div class="pit"><div class="pit-s">Autoscaling never triggered while customers waited.</div><div class="pit-f">CPU stays low while waiting on a model. Scale on in-flight requests.</div></div>
+<div class="pit"><div class="pit-s">Self-hosting was supposed to save money and did not.</div><div class="pit-f">Include idle hours, people and a measured throughput, and gate the model’s quality first.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Running the service</td><td>Listings 50.1 and 50.2</td><td>Kubernetes, Cloud Run, AWS ECS and Fargate, Fly.io, KEDA for concurrency scaling</td></tr>
+<tr><td>Serving open models</td><td>Listing 50.4</td><td>vLLM, SGLang, TensorRT-LLM, llama.cpp, Ollama for development</td></tr>
+<tr><td>GPU hosting</td><td>Listing 50.3</td><td>Modal, Baseten, RunPod, Replicate, Together, cloud GPU instances and managed endpoints</td></tr>
+</tbody></table>
+
+<h2><span class="sn">50.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Should we self-host an open model to save money?”</div>
+<div class="a">First, does an open model pass our release gate? If it does, compute monthly cost for the API, dedicated and serverless GPUs from our own traffic shape, with measured throughput and the engineering time to run it. Below a volume that is usually large, the API wins. Above it, serverless often beats dedicated unless traffic is flat.</div></div>
+<div class="qa"><div class="q">“What should a readiness check for an AI service check?”</div>
+<div class="a">Only things that replica controls: configuration and prompt loaded, not shutting down, maybe a local queue that is not full. Never the model provider, because its outage would remove every replica at once and stop the degraded path from serving.</div></div>
+<div class="qa"><div class="q">“How many replicas do you need?”</div>
+<div class="a">Little’s law on the busiest hour: arrivals times time per request gives requests in flight, divided by what one replica can hold, with headroom, and never fewer than two. Then check the provider’s tokens-per-minute quota, which usually binds first.</div></div>
+
+<h2><span class="sn">50.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why must readiness not depend on the model provider?</li>
+<li>What does the graceful shutdown period have to be longer than?</li>
+<li>Why does CPU-based autoscaling fail for an AI service?</li>
+<li>Why do dedicated GPUs lose to serverless for Spoke at every volume in the table?</li>
+<li>Which three assumptions decide the break-even, and how would you measure each?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Build the break-even table for an AI feature you run, with your own traffic shape by hour, your provider’s prices, a load-tested throughput for one open model, and an honest estimate of people time.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Read your AI service’s readiness check. If it calls the model provider or any shared dependency, change it to report that dependency instead of failing on it.</p>
+<p class="next"><b>Next:</b> Chapter 51 is about the day something goes wrong anyway: incidents, how to measure their impact, and how each one becomes a test that keeps it from coming back.</p>
+</div>
