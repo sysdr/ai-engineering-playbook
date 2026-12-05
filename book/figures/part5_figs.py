@@ -266,6 +266,60 @@ def f41_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 42
+@fig("fig42-1")
+def f42_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    parts = [("system", 900, 2.0), ("tool schemas", 1400, 2.0), ("help chunks", 3040, 2.0),
+             ("question + history", 160, 2.0), ("output", 220, 10.0)]
+    x0, w = 200, 760
+    for row, (label, key) in enumerate([("TOKENS", 0), ("COST", 1)]):
+        y = 60 + row * 110
+        vals = [p[1] if key == 0 else p[1] * p[2] for p in parts]
+        tot = sum(vals)
+        o += text(x0 - 16, y + 22, label, 10, 700, MUTED, anchor="end", spacing="1.2")
+        o += text(x0 - 16, y + 42, f"{tot:,} tok" if key == 0 else f"${tot / 1e6:.4f}", 9.5, 500, INK, anchor="end")
+        x = x0
+        for i, (p, v) in enumerate(zip(parts, vals)):
+            bw = v / tot * w
+            o += bar(x, y, bw, 44, accent=i == 2, warn=i == 4)
+            if bw > 70:
+                o += text(x + bw / 2, y + 22, f"{v / tot:.0%}", 10, 600, INK)
+            x += bw
+    x = x0
+    for i, p in enumerate(parts):
+        o += bar(x, 262, 16, 14, accent=i == 2, warn=i == 4) + text(x + 22, 269, p[0], 9.5, 500, INK, anchor="start")
+        x += 155
+    o += note(580, 30, "one baseline call on the smart model: input $2 / M, output $10 / M", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig42-2")
+def f42_2():
+    W, H = 1000, 360
+    o = head(W, H)
+    rows = [("baseline", 18.98, 94, 0), ("4 chunks", 14.28, 94, 0), ("4 tools", 11.86, 94, 0),
+            ("cap 120 tokens", 11.13, 94, 0), ("route easy", 6.73, 93, 1),
+            ("all on fast", 0.56, 86, 2), ("1 chunk", 4.61, 75, 2)]
+    x0, y0, h = 80, 40, 220
+    Y = lambda v: y0 + h - v / 20 * h   # noqa: E731
+    for v in (0, 5, 10, 15, 20):
+        o += line(x0, Y(v), 960, Y(v), INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x0 - 10, Y(v), f"${v}", 9, 500, MUTED, anchor="end")
+    for i, (name, usd, ps, kind) in enumerate(rows):
+        x = x0 + 30 + i * 125
+        o += bar(x, Y(usd), 70, Y(0) - Y(usd), accent=kind == 1, warn=kind == 2, hatch=False)
+        o += text(x + 35, Y(usd) - 12, f"${usd:.2f}", 9.5, 600, WARN if kind == 2 else INK)
+        o += text(x + 35, Y(0) + 18, name, 9.5, 600, INK)
+        o += text(x + 35, Y(0) + 38, f"pass {ps}%", 9.5, 600 if kind == 2 else 500, WARN if kind == 2 else (OK if kind < 2 else INK))
+    o += line(x0 + 30 + 5 * 125 - 25, 30, x0 + 30 + 5 * 125 - 25, 320, MUTED, 1.2, dashed=True)
+    o += note(x0 + 30 + 5 * 125 + 100, 30, "gate blocks", WARN, 9.5, weight=600)
+    o += note(400, 30, "kept: quality equal to baseline", OK, 9.5, weight=600)
+    o += note(480, 340, "cost per 1,000 conversations, cumulative changes", MUTED, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

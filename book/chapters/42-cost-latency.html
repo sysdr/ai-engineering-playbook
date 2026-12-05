@@ -1,0 +1,138 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">42</div>
+  </div>
+  <h1 class="ch-title">Cost and latency engineering</h1>
+  <p class="ch-promise">Find out where each dollar and each second goes in a conversation, pull the levers that cost no quality, and prove it with the gate before you pull the ones that do.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 8 Choosing a model · Ch. 39 Evals · Ch. 40 Observability</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch42-cost-latency</code> · package <code>spoke_cost</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Finance says the AI bill must halve next quarter. What do you do first?” A strong answer measures where tokens go before changing the model</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>42.1</b>Why this matters</div><div><b>42.6</b>Know when to stop</div>
+   <div><b>42.2</b>Where the money goes</div><div><b>42.7</b>Lab</div>
+   <div><b>42.3</b>Free levers: send less</div><div><b>42.8</b>Pitfalls and tools</div>
+   <div><b>42.4</b>Latency is mostly output</div><div><b>42.9</b>Interview lens</div>
+   <div><b>42.5</b>Route by difficulty</div><div><b>42.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">42.1</span>Why this matters</h2>
+<p class="lead">Spoke costs $18.98 per thousand conversations. At three shops that is a small bill. Spoke &amp; Chain’s owner has just signed two more shops at a fixed monthly price, and the margin on the smallest one is negative. Someone suggests moving everything to the cheapest model. That would cut the bill by 97% and fail 8 more conversations in every hundred.</p>
+<p>Cost and latency are design properties, not just prices. The same model can cost three times as much depending on what you send it, and the same answer can arrive in 2.4 seconds or 3.5 depending on how long you let it talk. This chapter takes Spoke from $18.98 to $6.73 per thousand conversations and cuts median response time by a third, one measured change at a time, with the Chapter 39 gate deciding whether each change is allowed. It also shows the two changes the gate rejects.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Read token counts from every model span</li><li>Gate a change on a golden set</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Break one conversation’s cost into its parts</li><li>Apply the levers that cut tokens without changing answers</li><li>Explain why output length drives latency</li><li>Route easy questions to a cheaper model and prove quality held</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Cost per thousand conversations falls by more than half, from $18.98 to under $9</li>
+    <li>Median total time falls by at least 25%</li>
+    <li>Every step’s pass rate is “equal” to the baseline by the gate’s interval</li>
+    <li>You can name the two changes that went too far and the number that shows it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">42.2</span>Where the money goes</h2>
+<p>A model call is priced by input and output tokens, at different rates. In December 2026 Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens; Claude Sonnet 5.5 costs $2 and $10. Spoke’s lab uses those two as its <code>fast</code> and <code>smart</code> models. The ratio matters more than the numbers: output costs five times as much as input, and the smart model costs twenty times as much as the fast one.</p>
+{{listing:ch42-cost-latency/src/spoke_cost/model.py:prices|Listing 42.1|Prices, speed and the cost of one call}}
+<figure><img src="figures/part5/fig42-1.png" class="w100"/><figcaption><b>Figure 42.1</b> One call of Spoke’s baseline, by tokens and by cost. Help-center chunks are the largest part of both. The tool schemas, sent on every call, cost more than the system prompt. Output is 4% of the tokens and 17% of the cost, and it decides most of the latency (Section 42.4).</figcaption></figure>
+<p>An agent makes several calls per conversation, and each one resends everything: system prompt, every tool schema, every retrieved chunk, and the growing history. A refund with two tool calls pays for the same 5,000 tokens of context three times. That is why the levers below target what is sent on every call, and why Chapter 43’s prompt cache matters so much for agents.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Price per conversation, never per call</div>
+<p>Teams compare models by their price per million tokens and get surprised by the bill. Price the unit the business sells: a conversation, a resolved ticket, a document. A cheaper model that needs two more turns, or a longer prompt to behave, can cost more per conversation than the one it replaced. Compute it from traces, with the token attributes from Chapter 40.</p></div>
+
+<h2><span class="sn">42.3</span>Free levers: send less</h2>
+<p>The first three changes do not touch the model or the prompt’s instructions, and the gate shows no change in quality for any of them. Retrieve 4 chunks instead of 8: Chapter 21’s evaluation showed recall reaches its ceiling at 4 for Spoke’s help center, so the extra four were paid for and ignored. Cost falls from $18.98 to $14.28. Send only the four tool schemas the current task can use, instead of all nine: $11.86. Cap replies at 120 tokens, which Spoke’s style guide asked for anyway: $11.13.</p>
+<p>Each lever is one field in the request shape, and the simulation replays the same 1,000 conversations with the same seeds for each, so the differences come from the change. A pass rate that stays at 94% with an interval of +0.0% to +0.0% means the changed requests produced the same answers.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · The levers in order</div>
+<p>Work down this list, gating each step: remove what is sent and unused (chunks, tools, history), cap output, cache the stable prefix (Ch. 43), move offline work to batch APIs at about half price, then route by difficulty. Changing the model for everything comes last, because it is the only lever that always changes answers.</p></div>
+
+<h2><span class="sn">42.4</span>Latency is mostly output</h2>
+<p>A model reads the input in parallel and writes the output one token at a time. Reading 5,000 tokens takes a fraction of a second; writing 220 tokens on a model that writes 85 per second takes over 2.5 seconds. So the 120-token cap, which cut cost by 6%, cut median total time from 3.5 to 2.4 seconds. Removing chunks and tools barely moved latency, because they are input.</p>
+<p>What a customer notices first is the time to the first words. Spoke streams, so that is roughly the model’s time to first token plus the time to read the prompt, about 0.9 seconds at baseline. Routing (below) makes it slightly worse, because the router is a call that happens before any answer starts: 1.07 seconds. That is the kind of trade to state plainly in the review, not discover in production.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Ask for fewer words, not a faster model</div>
+<p>Most latency complaints are answered by shorter outputs: a length rule in the prompt, a <code>max_tokens</code> that matches the style, structured output instead of prose for machine steps, and fewer agent turns. For reasoning models, the effort setting is the same lever, because thinking tokens are output tokens. Measure p95 before and after; long answers are the tail.</p></div>
+
+<h2><span class="sn">42.5</span>Route by difficulty</h2>
+<p>About half of Spoke’s traffic is easy: order status, shipping, account and returns policy. A fast model answers those as well as the smart one. A router, itself a short call on the fast model, picks the model for each conversation. The threshold is set so that when the router is unsure, it says “hard”: sending an easy question to the smart model wastes a cent, and the other mistake costs a customer.</p>
+{{listing:ch42-cost-latency/src/spoke_cost/simulate.py:route|Listing 42.2|A router that leans toward quality}}
+<ol class="callnotes">
+<li>Ten percent of easy questions still go to the smart model. That is the price of a conservative threshold, and it is worth paying.</li>
+<li>The router is a call too. At 350 input tokens on the fast model it costs almost nothing, but it adds latency before the first word.</li>
+<li>Every tool result is resent on the next turn, so tool-heavy intents are the expensive ones. Those are the hard ones, and they stay on the smart model.</li>
+</ol>
+<p>With routing, cost falls to $6.73 per thousand conversations, 65% below baseline, and the pass rate is 93% with an interval of −0.5% to +0.0%. That is within the gate’s 3-point margin, so it ships. Note what the interval says: there may be a small loss. If your margin were tighter, or if the loss fell on a critical failure mode, this lever would need a better router first.</p>
+<p class="realworld"><b>In the wild:</b> routing by difficulty is common in support and search products, and model providers now offer small, cheap models aimed squarely at it. The routers that work in practice are boring: a short classification prompt or a small fine-tuned classifier, a conservative threshold, and a gate run on every change to either.</p>
+
+<h2><span class="sn">42.6</span>Know when to stop</h2>
+<figure><img src="figures/part5/fig42-2.png" class="w100"/><figcaption><b>Figure 42.2</b> Each change, cumulative, with cost per thousand conversations and pass rate. The first four keep quality equal to the baseline. Putting everything on the fast model and cutting retrieval to one chunk are both cheaper and both fail the gate.</figcaption></figure>
+<p>Two more changes look tempting. Putting every conversation on the fast model costs $0.56 per thousand and passes 86%, between 8.9 and 5.7 points worse. Retrieving one chunk instead of four costs $4.61 and passes 75%. The gate blocks both. This is the reason to measure quality at every step: without it, the cheapest configuration always wins the meeting.</p>
+<div class="callout security"><div class="callout-h">Security · Cost is an attack surface</div>
+<p>A prompt that makes Spoke call tools in a loop, or paste a whole manual into the context, costs real money. Cap output tokens, tool calls per turn and turns per conversation, and alert on cost per conversation the same way you alert on latency. Chapter 47 tests a prompt that asks for 5,000 tool calls.</p></div>
+
+<h2><span class="sn">42.7</span>Lab: halve the bill</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Run the levers.</b> <code>uv run spoke-cost levers</code>. Which single step saved the most money, and which saved the most time?</li>
+<li><b>Price a call.</b> In a Python shell, compute <code>Call("smart", 5340, 220).usd</code>. Which part dominates?</li>
+<li><b>Tune the router.</b> Change the 0.10 in <code>route</code> to 0.0 and rerun. What happens to cost and to the interval?</li>
+<li><b>Try your own lever.</b> Trim the history to the last two tool results and rerun. Does the gate allow it?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch42-cost-latency</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-cost levers
+change (cumulative)                $/1k conv first words p50 total p95 total  pass  vs baseline
+baseline: smart model, 8 chunks        18.98       912ms   3,547ms   6,615ms   94%  -
++ retrieve 4 chunks, not 8             14.28       874ms   3,509ms   6,501ms   94%  equal (+0.0% to +0.0%)
++ send only the 4 tools in use         11.86       855ms   3,490ms   6,440ms   94%  equal (+0.0% to +0.0%)
++ cap replies at 120 tokens            11.13       855ms   2,394ms   5,258ms   94%  equal (+0.0% to +0.0%)
++ route easy questions to fast          6.73     1,071ms   2,334ms   5,632ms   93%  equal (-0.5% to +0.0%)
+(too far) everything on fast            0.56       428ms   1,117ms   2,826ms   86%  WORSE (-8.9% to -5.7%)
+(too far) 1 chunk                       4.61     1,043ms   2,293ms   5,547ms   75%  WORSE (-20.8% to -15.9%)</pre>
+<div class="lab-pass"><b>Pass bar:</b> cost under $9 per thousand conversations · p50 down 25% or more · every kept step “equal” by the gate.</div>
+</div>
+
+<h2><span class="sn">42.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The bill doubled and nobody knows why.</div><div class="pit-f">Cost is not on traces. Record tokens per call and compute cost per conversation, per tenant and per intent (Ch. 45).</div></div>
+<div class="pit"><div class="pit-s">A cheaper model made things more expensive.</div><div class="pit-f">It needed more turns or longer answers. Compare cost per conversation, not price per token.</div></div>
+<div class="pit"><div class="pit-s">Answers got faster on average and slower for some customers.</div><div class="pit-f">The router adds a call before the first token. Watch time to first token and p95, not only the mean.</div></div>
+<div class="pit"><div class="pit-s">A cost cut passed review and quality fell a week later.</div><div class="pit-f">It was not gated. Every cost change runs the same gate as a prompt change.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Cost from traces</td><td>Listing 42.1 on span tokens</td><td>Langfuse and Helicone cost tracking, provider usage and cost APIs, OpenTelemetry GenAI usage attributes</td></tr>
+<tr><td>Routing</td><td>Listing 42.2</td><td>A classifier prompt on a small model, RouteLLM, gateway routing in LiteLLM and OpenRouter</td></tr>
+<tr><td>Cheaper offline work</td><td>Batch APIs</td><td>Message Batches and other provider batch APIs, at about half price</td></tr>
+</tbody></table>
+
+<h2><span class="sn">42.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Finance says the AI bill must halve next quarter. What do you do first?”</div>
+<div class="a">Measure where tokens go per conversation, from traces. Then cut what is sent and unused: extra chunks, unused tool schemas, long history, uncapped output. Then cache the stable prefix and route easy traffic to a cheaper model. Each change goes through the release gate, so quality is proven, not assumed.</div></div>
+<div class="qa"><div class="q">“Our responses are slow. Should we switch to a faster model?”</div>
+<div class="a">Probably not first. Latency is mostly output length and number of turns. I would cap output, cut agent turns, stream, and measure time to first token and p95 before and after.</div></div>
+<div class="qa"><div class="q">“How do you know routing didn’t hurt quality?”</div>
+<div class="a">The same golden set and paired comparison as any release: the interval for the pass-rate change has to sit above the margin, and the critical failure modes cannot lose a pass. I would also check the router’s own mistakes on a labeled sample.</div></div>
+
+<h2><span class="sn">42.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why do agent conversations pay for the same context several times?</li>
+<li>Why did capping output cut latency far more than cost?</li>
+<li>What does the router cost, in money and in time?</li>
+<li>The router’s interval is −0.5% to +0.0%. Would you ship it under a 0.3-point margin?</li>
+<li>Name one lever in your own system that removes tokens without changing answers.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Compute cost per conversation for a system you run, from a day of traces. Break it into system prompt, tools, retrieved context, history and output, pick the largest part, cut it, and run your gate before and after.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add cost per conversation to the dashboard you already watch, computed from token counts on traces. Then find the biggest block of tokens you send on every call and ask whether the model needs it.</p>
+<p class="next"><b>Next:</b> Chapter 43 caches at every layer: the prompt prefix, whole answers, and the data behind them, and measures when a cache saves money and when it serves stale answers.</p>
+</div>
