@@ -635,6 +635,82 @@ def f47_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 48
+@fig("fig48-1")
+def f48_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 110, 105, 60, "Message", size=11)
+    o += path([(120, 140), (145, 140)])
+    o += node(150, 100, 150, 80, "1  Redact", "cards, emails, phones", accent=True, size=11)
+    o += path([(300, 140), (325, 140)])
+    o += node(330, 100, 165, 80, "2  Injection guard", "rules, then classifier", accent=True, size=11)
+    o += path([(495, 140), (525, 140)])
+    o += node(530, 100, 130, 80, "Spoke agent", "tools per grade", size=11)
+    o += path([(660, 140), (685, 140)])
+    o += node(690, 100, 165, 80, "3  Output checks", "policy, sources, SMS", accent=True, size=11)
+    o += path([(855, 140), (880, 140)])
+    o += node(885, 110, 100, 60, "Customer", size=11)
+    o += path([(225, 180), (225, 230)], muted=True) + store(150, 230, 150, 56, "Traces, logs", "clean copies only")
+    for i, (lab, c) in enumerate([("pass", OK), ("restrict: no actions", WARN), ("block", WARN)]):
+        o += text(412, 40 + i * 16, lab, 9, 600, c)
+    o += path([(412, 82), (412, 98)], muted=True, arrow=False)
+    o += text(772, 210, "fails: retry once,", 9, 600, WARN) + text(772, 226, "then safe reply + hand-off", 9, 600, WARN)
+    o += text(772, 244, "SMS format: repaired", 9, 500, MUTED)
+    return o + "</svg>"
+
+
+@fig("fig48-2")
+def f48_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    cols = ["naive", "+ Luhn", "+ brand", "brand, no Luhn"]
+    rows = [("valid card", [401, 401, 401, 401], 401, True), ("card with a typo", [28, 0, 0, 26], 28, True),
+            ("e-bike IMEI", [400, 400, 0, 0], 400, False), ("bank reference", [409, 41, 11, 90], 409, False)]
+    x0, cw, ch = 220, 190, 40
+    for j, c in enumerate(cols):
+        o += text(x0 + j * cw + cw / 2, 30, c, 10, 700, INK)
+    for i, (name, vals, tot, want) in enumerate(rows):
+        y = 45 + i * (ch + 8)
+        o += text(x0 - 14, y + ch / 2 - 6, name, 10, 600, INK, anchor="end")
+        o += text(x0 - 14, y + ch / 2 + 9, "should redact" if want else "should keep", 8.5, 500, MUTED, anchor="end")
+        for j, v in enumerate(vals):
+            x = x0 + j * cw
+            good = (v / tot > 0.9) if want else (v / tot < 0.05)
+            col = OK if good else WARN
+            o += f'<rect x="{x + 4}" y="{y}" width="{cw - 8}" height="{ch}" rx="4" fill="{col}" fill-opacity="0.10" stroke="{col}" stroke-width="1.1"/>'
+            o += text(x + cw / 2, y + ch / 2 + 1, f"{v}/{tot} redacted", 10, 600, INK)
+    o += note(600, 255, "green: right for that kind · orange: wrong", MUTED, 9.5)
+    o += note(600, 275, "2,000 messages · same corpus for every setting", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig48-3")
+def f48_3():
+    W, H = 1000, 300
+    o = head(W, H)
+    ts = [0.3, 0.5, 0.7, 0.9]
+    series = [("all attacks caught", [92, 73, 55, 25], ACCENT, False), ("paraphrased attacks caught", [87, 55, 25, 0], ACCENT, True),
+              ("risky-sounding customers flagged", [83, 63, 23, 0], WARN, False), ("ordinary customers flagged", [2.4, 1.8, 0.7, 0], WARN, True)]
+    x0, x1, y0, h = 90, 640, 30, 220
+    X = lambda t: x0 + (t - 0.3) / 0.6 * (x1 - x0)   # noqa: E731
+    Y = lambda v: y0 + h - v / 100 * h   # noqa: E731
+    for v in (0, 25, 50, 75, 100):
+        o += line(x0, Y(v), x1, Y(v), INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x0 - 10, Y(v), f"{v}%", 9, 500, MUTED, anchor="end")
+    for t in ts:
+        o += text(X(t), Y(0) + 18, f"{t}", 9.5, 600, INK)
+    o += text((x0 + x1) / 2, Y(0) + 38, "classifier threshold", 9.5, 500, MUTED)
+    for k, (lab, vals, c, dash) in enumerate(series):
+        o += poly([(X(t), Y(v)) for t, v in zip(ts, vals)], c, 2.2, dashed=dash)
+        for t, v in zip(ts, vals):
+            o += dot(X(t), Y(v), 3.5, c)
+        ly = 60 + k * 34
+        o += line(680, ly, 715, ly, c, 2.2, dashed=dash)
+        o += text(725, ly + 1, lab, 9.5, 600, INK, anchor="start")
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
