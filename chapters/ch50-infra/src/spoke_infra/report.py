@@ -100,6 +100,6 @@ def checks() -> list[tuple[str, str, bool]]:
         up = c.get("/healthz").status_code == 200 and c.get("/readyz").json()["ready"]
         said = c.post("/chat", json={"message": "card 4111 1111 1111 1111"}).json()
     clean = "4111" not in str(fake.calls)
-    rows.append(("50 infrastructure", "service is healthy, ready, answers, and the model "
-                 "never sees the card number", up and not said["degraded"] and clean))  # fmt: skip
+    rows.append(("50 infrastructure", "healthy, ready, answers; the model never sees "
+                 "a card number", up and not said["degraded"] and clean))  # fmt: skip
     return rows

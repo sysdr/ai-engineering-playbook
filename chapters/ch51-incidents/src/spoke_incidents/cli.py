@@ -13,10 +13,10 @@ def show():
 
 
 def run_suite():
-    print(f"{'incident':20} {'case':52} {'old':>5} {'fix':>5}  keep?")
+    print(f"{'incident':19} {'case':40} {'old':>5} {'fix':>5}  keep?")
     for (key, q, _), keep, before, after in suite():
-        print(f"{key:20} {q[:52]:52} {before:>5.0%} {after:>5.0%}  "
-              f"{'yes' if keep else 'no: cannot fail on ' + OLD.get(key, 'v5')}")  # fmt: skip
+        print(f"{key:19} {q[:40]:40} {before:>5.0%} {after:>5.0%}  "
+              f"{'yes' if keep else 'no: passes on ' + OLD.get(key, 'v5')}")  # fmt: skip
 
 
 def binding():

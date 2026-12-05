@@ -105,6 +105,14 @@ def _rest(span: str) -> str:
     return ""
 
 
+def fit_output(m: re.Match) -> str:
+    """Terminal output wraps badly; shrink a wide block to fit up to about 92 columns."""
+    width = max(len(html.unescape(l)) for l in m.group(1).splitlines())
+    if width <= 80:
+        return m.group(0)
+    return f'<pre class="out" style="font-size:{max(6.4, 7.4 * 80 / width):.2f}pt">{m.group(1)}</pre>'
+
+
 def chapter_html(n: int, title: str) -> str:
     files = sorted((BOOK / "chapters").glob(f"{n:02d}-*.html"))
     if not files:
@@ -112,6 +120,7 @@ def chapter_html(n: int, title: str) -> str:
         return ""
     ch = files[0].read_text()
     ch = re.sub(r"\{\{listing:([^:]+):(\w+)\|([^|]+)\|([^}]+)\}\}", listing, ch)
+    ch = re.sub(r'<pre class="out">(.*?)</pre>', fit_output, ch, flags=re.S)
     ch = ch.replace('<h1 class="ch-title">',
                     f'<h1 class="ch-title" style="string-set: chhead &quot;{n} · {html.escape(title)}&quot;">', 1)
     return f'<article class="chapter">\n{ch}\n</article>'

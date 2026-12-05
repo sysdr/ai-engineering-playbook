@@ -88,14 +88,14 @@
 <li><b>Run the tests.</b> <code>uv run pytest chapters/ch42-cost-latency</code>.</li>
 </ol>
 <pre class="out">$ uv run spoke-cost levers
-change (cumulative)                $/1k conv first words p50 total p95 total  pass  vs baseline
-baseline: smart model, 8 chunks        18.98       912ms   3,547ms   6,615ms   94%  -
-+ retrieve 4 chunks, not 8             14.28       874ms   3,509ms   6,501ms   94%  equal (+0.0% to +0.0%)
-+ send only the 4 tools in use         11.86       855ms   3,490ms   6,440ms   94%  equal (+0.0% to +0.0%)
-+ cap replies at 120 tokens            11.13       855ms   2,394ms   5,258ms   94%  equal (+0.0% to +0.0%)
-+ route easy questions to fast          6.73     1,071ms   2,334ms   5,632ms   93%  equal (-0.5% to +0.0%)
-(too far) everything on fast            0.56       428ms   1,117ms   2,826ms   86%  WORSE (-8.9% to -5.7%)
-(too far) 1 chunk                       4.61     1,043ms   2,293ms   5,547ms   75%  WORSE (-20.8% to -15.9%)</pre>
+change (cumulative)               $/1k   first     p50     p95 pass  vs baseline
+baseline: smart model, 8 chunks  18.98   912ms 3,547ms 6,615ms  94%  -
++ retrieve 4 chunks, not 8       14.28   874ms 3,509ms 6,501ms  94%  equal +0.0%..+0.0%
++ send only the 4 tools in use   11.86   855ms 3,490ms 6,440ms  94%  equal +0.0%..+0.0%
++ cap replies at 120 tokens      11.13   855ms 2,394ms 5,258ms  94%  equal +0.0%..+0.0%
++ route easy questions to fast    6.73 1,071ms 2,334ms 5,632ms  93%  equal -0.5%..+0.0%
+(too far) everything on fast      0.56   428ms 1,117ms 2,826ms  86%  WORSE -8.9%..-5.7%
+(too far) 1 chunk                 4.61 1,043ms 2,293ms 5,547ms  75%  WORSE -20.8%..-15.9%</pre>
 <div class="lab-pass"><b>Pass bar:</b> cost under $9 per thousand conversations · p50 down 25% or more · every kept step “equal” by the gate.</div>
 </div>
 

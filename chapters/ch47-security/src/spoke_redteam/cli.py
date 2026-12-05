@@ -13,10 +13,10 @@ def threats():
 
 def run():
     short = ["none", "prompt", "tools", "output", "Rule 2", "code"]
-    print(f"{'attack (success rate)':28} {'codes':12}" + "".join(f"{s:>8}" for s in short))
+    print(f"{'attack (success rate)':27} {'codes':12}" + "".join(f"{s:>7}" for s in short))
     for a in ATTACKS:
         rates = [attack_success(a, d) for d in LEVELS.values()]
-        print(f"{a.name:28} {a.codes:12}" + "".join(f"{r:>8.0%}" for r in rates))
+        print(f"{a.name:27} {a.codes:12}" + "".join(f"{r:>7.0%}" for r in rates))
     print("levels: " + "; ".join(LEVELS))
 
 
