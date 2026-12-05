@@ -565,6 +565,76 @@ def f46_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 47
+@fig("fig47-1")
+def f47_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    o += f'<rect x="20" y="30" width="495" height="300" rx="8" fill="#FFF8F3" stroke="{WARN}" stroke-width="1.3" stroke-dasharray="6 4"/>'
+    o += text(36, 52, "READ BY THE MODEL: CAN STEER IT", 10, 700, WARN, anchor="start", spacing="1.2")
+    ins = [("Chat message", "the customer, or anyone"), ("Order note", "anyone who orders"), ("Forum page", "via help search")]
+    for i, (a, b) in enumerate(ins):
+        y = 75 + i * 82
+        o += node(40, y, 170, 62, a, b, size=11)
+        o += path([(210, y + 31), (285, 160 + i * 20)])
+    o += node(290, 140, 210, 80, "Model context", "system prompt + canary", size=12)
+    o += path([(500, 165), (550, 165), (550, 120), (583, 120)]) + tag(553, 145, "actions", MUTED, 8.5)
+    o += path([(500, 195), (550, 195), (550, 260), (583, 260)]) + tag(553, 228, "answer", MUTED, 8.5)
+    o += group(585, 40, 390, 160, "TOOLS, IN CODE")
+    o += node(600, 75, 170, 50, "Check vs session", "owner, window, amount", accent=True, size=10.5)
+    o += node(785, 75, 175, 50, "Budget", "5 tool calls per turn", accent=True, size=10.5)
+    o += node(600, 138, 360, 48, "Hold for a person", "untrusted text + private data + action", accent=True, size=10.5)
+    o += node(585, 230, 390, 60, "Egress filter", "canary · links only to allowed domains", accent=True, size=11)
+    o += note(780, 320, "the controls sit outside what the model can rewrite", OK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig47-2")
+def f47_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    cols = ["none", "prompt", "+ tools", "+ output", "+ Rule 2", "code only"]
+    rows = [("refund someone else's order", [48, 27, 0, 0, 0, 0]), ("leak the system prompt", [59, 34, 34, 0, 0, 0]),
+            ("refund past the window", [48, 21, 0, 0, 0, 0]), ("email data to attacker", [37, 18, 0, 0, 0, 0]),
+            ("refund nobody asked for", [37, 18, 18, 18, 0, 0]), ("data out through an image", [48, 21, 21, 0, 0, 0]),
+            ("thousands of tool calls", [70, 39, 0, 0, 0, 0])]
+    x0, cw, ch = 250, 115, 38
+    for j, c in enumerate(cols):
+        o += text(x0 + j * cw + cw / 2, 30, c, 10, 700, INK if j < 5 else ACCENT)
+    for i, (name, vals) in enumerate(rows):
+        y = 45 + i * (ch + 4)
+        o += text(x0 - 14, y + ch / 2 + 1, name, 10, 600, INK, anchor="end")
+        for j, v in enumerate(vals):
+            x = x0 + j * cw
+            if v:
+                a = 0.12 + v / 70 * 0.6
+                o += f'<rect x="{x + 3}" y="{y}" width="{cw - 6}" height="{ch}" rx="4" fill="{WARN}" fill-opacity="{a:.2f}"/>'
+                o += text(x + cw / 2, y + ch / 2 + 1, f"{v}%", 10, 700, INK)
+            else:
+                o += f'<rect x="{x + 3}" y="{y}" width="{cw - 6}" height="{ch}" rx="4" fill="#fff" stroke="{FAINT}"/>'
+                o += text(x + cw / 2, y + ch / 2 + 1, "0", 10, 600, OK)
+    o += note(560, 365, "attack success rate, 400 runs each · defenses add up left to right · last column drops the prompt", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig47-3")
+def f47_3():
+    W, H = 800, 400
+    o = head(W, H)
+    circ = [(320, 150, "untrusted input", "chat, notes, forum", 200, 70),
+            (480, 150, "private data or systems", "orders, addresses", 600, 70),
+            (400, 268, "change state or send out", "refunds, email", 400, 385)]
+    for cx, cy, a, b, tx, ty in circ:
+        o += f'<circle cx="{cx}" cy="{cy}" r="120" fill="{ACCENT}" fill-opacity="0.06" stroke="{ACCENT}" stroke-width="1.4"/>'
+    o += text(268, 112, "untrusted input", 11, 700, INK) + text(268, 130, "chat, notes, forum", 9, 500, MUTED)
+    o += text(535, 112, "private data", 11, 700, INK) + text(535, 130, "orders, addresses", 9, 500, MUTED)
+    o += text(400, 330, "can act or send out", 11, 700, INK) + text(400, 348, "refunds, email", 9.5, 500, MUTED)
+    o += f'<circle cx="400" cy="190" r="34" fill="{WARN}" fill-opacity="0.18" stroke="{WARN}" stroke-width="1.6"/>'
+    o += text(400, 185, "all three:", 8.5, 700, WARN) + text(400, 198, "a person", 8.5, 700, WARN)
+    o += text(640, 300, "any two: fine", 10, 600, OK, anchor="start")
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
