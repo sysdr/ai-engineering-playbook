@@ -711,6 +711,62 @@ def f48_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 49
+@fig("fig49-1")
+def f49_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    o += node(15, 150, 120, 60, "Message", size=11)
+    o += path([(135, 180), (165, 180)])
+    o += node(170, 140, 130, 80, "Redact", "at ingestion", accent=True, size=11)
+    o += path([(300, 180), (335, 180)])
+    o += store(340, 145, 150, 70, "Traces", "user id · 30 d", accent=True)
+    stores = [("Review notes", "source · 90 d", 25), ("Answer cache", "source · 1 d", 100), ("Ticket index", "source · 365 d", 175),
+              ("Eval set", "source · forever", 250)]
+    for a, b, y in stores:
+        o += path([(490, 180), (560, y + 30)], muted=True)
+        o += store(565, y, 170, 60, a, b)
+        o += line(735, y + 30, 760, y + 30, MUTED, 1.2)
+    o += line(760, 55, 760, 280, MUTED, 1.2)
+    o += path([(760, 180), (795, 180)], muted=True)
+    o += path([(415, 215), (415, 357), (560, 357)], muted=True, dashed=True)
+    o += f'<rect x="565" y="330" width="170" height="54" rx="6" fill="#FFF8F3" stroke="{WARN}" stroke-width="1.3" stroke-dasharray="5 4"/>'
+    o += text(650, 351, "Notebook export", 11, 700, INK) + text(650, 370, "no ids · forever", 9.5, 500, WARN)
+    o += node(800, 130, 180, 100, "Deletion", "user id, then lineage, then scan", size=11)
+    o += note(890, 345, "lineage cannot", WARN, 9.5, weight=600) + note(890, 361, "reach the export", WARN, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig49-2")
+def f49_2():
+    W, H = 1000, 280
+    o = head(W, H)
+    order = ["traces", "review notes", "answer cache", "ticket index", "eval set", "notebook export"]
+    rows = [("before", {"traces": 66, "review notes": 23, "answer cache": 9, "ticket index": 7, "eval set": 2, "notebook export": 14}),
+            ("by user id", {"review notes": 23, "answer cache": 9, "ticket index": 7, "eval set": 2, "notebook export": 14}),
+            ("by lineage", {"notebook export": 14}), ("lineage + scan", {"notebook export": 11})]
+    x0, sc = 170, 5.4
+    fills = {"traces": (True, False, False), "notebook export": (False, True, False)}
+    for i, (lab, d) in enumerate(rows):
+        y = 30 + i * 48
+        o += text(x0 - 14, y + 16, lab, 10, 600, INK, anchor="end")
+        x = x0
+        for k in order:
+            v = d.get(k, 0)
+            if v:
+                a, w_, h_ = fills.get(k, (False, False, True))
+                o += bar(x, y, v * sc, 30, accent=a, warn=w_, hatch=h_)
+                x += v * sc
+        o += text(x + 10, y + 16, f"{sum(d.values())}", 10.5, 700, INK, anchor="start")
+    lx = 170
+    for k, lab in (("traces", "traces"), ("review notes", "derived copies with lineage"), ("notebook export", "notebook export")):
+        a, w_, h_ = fills.get(k, (False, False, True))
+        o += bar(lx, 236, 16, 14, accent=a, warn=w_, hatch=h_) + text(lx + 24, 243, lab, 9.5, 500, INK, anchor="start")
+        lx += 90 + len(lab) * 6.5
+    o += note(840, 243, "records left about 25 people", MUTED, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

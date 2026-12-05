@@ -1,0 +1,146 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">49</div>
+  </div>
+  <h1 class="ch-title">Privacy and compliance</h1>
+  <p class="ch-promise">Map every copy Spoke makes of what customers type, keep raw personal data out of all of them, and answer “delete everything about me” in a way you can prove.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 40 Observability · Ch. 43 Caching · Ch. 48 Guardrails</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch49-privacy</code> · package <code>spoke_privacy</code></td></tr>
+    <tr><td>Hiring signal</td><td>“A customer asks you to delete their data. Walk me through it.” A strong answer starts with the data map and ends with a check that the data is gone</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>49.1</b>Why this matters</div><div><b>49.6</b>What the rules ask</div>
+   <div><b>49.2</b>The data map</div><div><b>49.7</b>Lab</div>
+   <div><b>49.3</b>Redact at ingestion</div><div><b>49.8</b>Pitfalls and tools</div>
+   <div><b>49.4</b>Deleting a person</div><div><b>49.9</b>Interview lens</div>
+   <div><b>49.5</b>The copy nobody can find</div><div><b>49.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">49.1</span>Why this matters</h2>
+<p class="lead">A customer writes: “Please delete everything you have about me.” The engineer on duty deletes their traces by user id and closes the ticket. The customer’s words are still in review notes, the ticket search index, the eval set and a CSV an analyst exported to a notebook last month, and some of those copies hold their phone number.</p>
+<p>Every part of Part V copied customer text somewhere useful. Error analysis wrote notes that quote customers (Chapter 38). The eval set kept real conversations as test cases (Chapter 39). Traces hold everything (Chapter 40). The ticket index lets support search past cases. None of these copies is a mistake, and together they make privacy hard: you cannot protect or delete what you have not listed. This chapter maps Spoke’s copies, keeps raw contact details out of them, and runs 25 deletion requests against three ways of deleting.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Trace every conversation</li><li>Redact card numbers, emails and phone numbers</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Build a data map with a retention period for every store</li><li>Redact at ingestion so no store holds raw contact details</li><li>Delete a person through lineage, and verify the deletion</li><li>Explain what the main privacy laws ask of an AI feature</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every store that holds customer text is on the data map with an owner and a retention period</li>
+    <li>No store holds raw contact details</li>
+    <li>A deletion request removes every record derived from the person’s conversations, and a check proves it</li>
+    <li>No store keeps data “forever” without a reason someone wrote down</li>
+  </ul>
+</div>
+
+<h2><span class="sn">49.2</span>The data map</h2>
+<p>A data map lists every place customer data lives: what it is, where it came from, who owns it and how long it stays. For Spoke the lab builds six stores from a week of 1,000 conversations. Traces hold all 1,000 for 30 days. Review notes quote 373 of them for 90 days. The answer cache holds 130 generic questions for a day. The ticket index holds 84 hand-offs for a year. The eval set holds 19 real conversations, and an analyst’s notebook export holds 199 rows; both are kept until someone deletes them, which in practice means forever.</p>
+<figure><img src="figures/part5/fig49-1.png" class="w100"/><figcaption><b>Figure 49.1</b> Where one customer’s message goes. Every store except the notebook export keeps a link to the trace it came from. Retention runs from one day for the answer cache to forever for the eval set and the export. The export has no ids and no lineage, so nothing can find it.</figcaption></figure>
+<p>With messages stored as typed, 207 traces hold a raw email, phone number or card number, and so do 87 review notes, 18 indexed tickets, 4 eval cases and 40 rows of the export. Only the answer cache is clean, because Chapter 43 refused to cache personal questions. Writing this table is the most useful privacy work you will do, and it usually takes a day of asking people where they put things.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Retention is a cost lever</div>
+<p>Every day you keep a trace costs storage and raises the price of a breach. Thirty days of full traces is enough to debug and analyze most problems; keep sampled or aggregated data longer if you need trends. Short retention also makes deletion requests simpler, because most of the data is already gone.</p></div>
+
+<h2><span class="sn">49.3</span>Redact at ingestion</h2>
+<p>The cheapest way to protect personal data is never to store it. Running Chapter 48’s redactor on the message before the first write, instead of on the trace later, means every copy made from that message starts clean. With redaction at ingestion, all six stores hold zero raw contact details. The conversations are still useful for debugging, evals and analysis, because almost none of them needed the customer’s phone number in the text.</p>
+{{listing:ch49-privacy/src/spoke_privacy/stores.py:ingest|Listing 49.1|Redact before the first write, and keep the lineage}}
+<ol class="callnotes">
+<li>Redaction runs once, on the way in. Every later copy inherits the clean text.</li>
+<li>Each derived record keeps the id of the trace it came from. That one field is what makes deletion possible.</li>
+</ol>
+<p>Redaction removes contact details, not people. “The Volt 500 I bought on the 3rd for my daughter” identifies someone to the shop even with no email in it. So redaction is necessary and not sufficient: the stores still hold data about people, and a deletion request still has to find it.</p>
+
+<h2><span class="sn">49.4</span>Deleting a person</h2>
+<p>The lab runs 25 deletion requests. Before anything is deleted, 121 records across the six stores came from those customers’ conversations. Deleting by user id removes their traces and leaves 55 records, because only traces store a user id. The review notes, cached answers, tickets and eval cases were derived from traces but do not say whose trace.</p>
+{{listing:ch49-privacy/src/spoke_privacy/delete.py:delete|Listing 49.2|Three ways to delete a person}}
+<ol class="callnotes">
+<li>Find the person’s traces by user id.</li>
+<li>Delete every record whose source is one of those traces. This reaches review notes, cache entries, tickets and eval cases.</li>
+<li>Then search what is left for the person’s known identifiers, for copies that lost their lineage.</li>
+</ol>
+<figure><img src="figures/part5/fig49-2.png" class="w100"/><figcaption><b>Figure 49.2</b> Records still about 25 people after their deletion requests. Deleting by user id clears only the traces. Following lineage clears every store that kept its source. A scan for identifiers removes the export rows that contain an email or phone number. Eleven rows remain, and nothing can find them.</figcaption></figure>
+<p>Following lineage leaves 14 records, all in the notebook export. Scanning the export for the customers’ emails and phone numbers removes 3 more. Eleven rows of those customers’ words remain in a file nobody can link to them. Deletion is only as good as your ability to find the data, and the check at the end, counting what is left about each person, is what tells you whether you did it.</p>
+
+<h2><span class="sn">49.5</span>The copy nobody can find</h2>
+<p>The notebook export is the most common privacy failure in practice: a well-meant copy, made outside the systems that track data, with the ids stripped “for privacy”. Stripping ids made it impossible to delete from. The fix is a policy as much as code. Analysts query the trace store, or work on exports that keep the trace id and expire within 30 days. Exports to laptops and notebooks are logged. And the data map is reviewed when a new store appears, not once a year.</p>
+<div class="callout security"><div class="callout-h">Security · Your providers are on the map</div>
+<p>Your model provider, tracing vendor and vector database all receive customer text. Each belongs on the data map with its own retention and training terms. Check whether the provider keeps prompts and for how long, whether it trains on them, and whether a zero-retention agreement is available for your account. A deletion request that stops at your own databases is incomplete if a vendor still holds the data.</p></div>
+<p class="realworld"><b>In the wild:</b> regulators have treated AI systems that cannot honor data rights as violations. In 2023 Italy’s data protection authority briefly blocked ChatGPT and later fined OpenAI, citing the legal basis for training and transparency. Engineers rarely decide legal questions, but they decide whether the system can answer “where is this person’s data?” in an afternoon or not at all.</p>
+
+<h2><span class="sn">49.6</span>What the rules ask</h2>
+<p>The details differ by country, and a lawyer should read your data map. The engineering asks are similar everywhere. The EU’s GDPR gives people the right to access and erase their data, generally within a month of asking, and asks you to collect only what you need and keep it no longer than necessary. India’s Digital Personal Data Protection Act and California’s privacy laws give similar rights to correct and erase. The EU AI Act adds transparency duties for AI systems, starting with telling people when they are talking to one. For Spoke, all of this turns into the same few capabilities: a data map, retention on every store, redaction at the door, deletion through lineage, and a disclosure at the start of the chat.</p>
+<div class="callout insight"><div class="callout-h">Insight · Eval sets are personal data too</div>
+<p>Real conversations make the best eval cases, and they are the copies teams forget. Redact them at ingestion, keep their trace ids, and when a deletion removes an eval case, replace it with a written variant that tests the same thing. The suite stays strong and the person is gone from it.</p></div>
+
+<h2><span class="sn">49.7</span>Lab: delete a customer</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Map.</b> <code>uv run spoke-privacy map</code>. Which stores hold raw contact details, and why is the answer cache clean?</li>
+<li><b>Delete.</b> <code>uv run spoke-privacy delete</code>. Explain each line of the result.</li>
+<li><b>Fix the export.</b> Make the notebook export keep the trace id. Rerun. What is left?</li>
+<li><b>Retention.</b> Write a job that deletes records past their retention period, and choose a period for the eval set.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch49-privacy</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-privacy map
+stored as typed
+  store            records raw contact  kept for
+  traces              1000         207      30 d
+  review notes         373          87      90 d
+  answer cache         130           0       1 d
+  ticket index          84          18     365 d
+  eval set              19           4   forever
+  notebook export      199          40   forever
+redacted at ingestion: 0 raw contact details in every store
+$ uv run spoke-privacy delete
+25 deletion requests; records still about those people (raw contact details):
+  before           121
+  by user id        55
+  by lineage        14  notebook export 14 (3)
+  lineage + scan    11  notebook export 11 (0)</pre>
+<div class="lab-pass"><b>Pass bar:</b> zero raw contact details in any store · zero records left about the 25 people once the export keeps lineage · a retention period on every store.</div>
+</div>
+
+<h2><span class="sn">49.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Deleted by user id, and the data was still there.</div><div class="pit-f">Derived copies do not store the user. Keep the source trace id on every derived record and delete through it.</div></div>
+<div class="pit"><div class="pit-s">Redacted the traces, and the logs still had the phone number.</div><div class="pit-f">Redact at ingestion, before the first write, not in each store afterward.</div></div>
+<div class="pit"><div class="pit-s">“We strip ids for privacy.”</div><div class="pit-f">Stripped ids make data impossible to delete. Keep a pseudonymous source id and expire the copy.</div></div>
+<div class="pit"><div class="pit-s">The eval set keeps real conversations forever.</div><div class="pit-f">Give it a retention policy and a way to replace deleted cases.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Data maps and lineage</td><td>Section 49.2</td><td>OpenLineage, DataHub, data catalogs in your cloud</td></tr>
+<tr><td>Detection and redaction</td><td>Listing 49.1</td><td>Microsoft Presidio, cloud DLP services, redaction in tracing SDKs</td></tr>
+<tr><td>Requests and consent</td><td>Listing 49.2</td><td>Privacy request platforms such as OneTrust, Transcend and Ketch</td></tr>
+</tbody></table>
+
+<h2><span class="sn">49.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“A customer asks you to delete their data. Walk me through it.”</div>
+<div class="a">Find their traces by user id, then every record derived from those traces through lineage, then scan what remains for their identifiers. Include vendors on the data map. Finish by counting what is left about them, which should be zero, and record the request.</div></div>
+<div class="qa"><div class="q">“How do you keep personal data out of an AI system’s logs?”</div>
+<div class="a">Redact at ingestion, before the trace span or log line is written, with a redactor whose precision you have measured. Then sample stored data each week with a stricter scan to check.</div></div>
+<div class="qa"><div class="q">“Your team wants to keep real conversations for evals. Is that OK?”</div>
+<div class="a">Yes, with redaction at ingestion, a link to the source trace so deletions reach them, a retention period, and a way to replace deleted cases with written variants.</div></div>
+
+<h2><span class="sn">49.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why did deleting by user id leave 55 records?</li>
+<li>What does redaction at ingestion protect, and what does it not?</li>
+<li>Why is stripping ids from an export bad for privacy?</li>
+<li>Which of your vendors receive customer text, and how long do they keep it?</li>
+<li>What three capabilities answer most of what privacy laws ask of an AI feature?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Write the data map for one AI feature you work on: every store, what it holds, its source, its owner, its retention. Mark every store that could not be reached by a deletion request today.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Ask your team where copies of customer conversations live, including notebooks and spreadsheets. Put each on a list with a retention period. The list is the first thing a deletion request and an audit will need.</p>
+<p class="next"><b>Next:</b> Chapter 50 puts Spoke on infrastructure: a container, health checks, capacity, and when a GPU of your own beats an API.</p>
+</div>
