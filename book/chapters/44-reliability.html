@@ -1,0 +1,142 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">44</div>
+  </div>
+  <h1 class="ch-title">Reliability</h1>
+  <p class="ch-promise">Keep Spoke answering when the model provider fails: deadlines instead of timeouts, retries that do not make things worse, a backup model, a circuit breaker, and a reply that is never a raw error.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 11 Model APIs · Ch. 40 Observability · Ch. 41 LLMOps</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch44-reliability</code> · package <code>spoke_reliability</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your model provider is returning errors on 60% of calls. What does your system do?” A strong answer is already written down before the outage</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>44.1</b>Why this matters</div><div><b>44.6</b>A reply that is never an error</div>
+   <div><b>44.2</b>An afternoon outage</div><div><b>44.7</b>Lab</div>
+   <div><b>44.3</b>Deadlines and retries</div><div><b>44.8</b>Pitfalls and tools</div>
+   <div><b>44.4</b>A backup model</div><div><b>44.9</b>Interview lens</div>
+   <div><b>44.5</b>Stop calling a provider that is down</div><div><b>44.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">44.1</span>Why this matters</h2>
+<p class="lead">At 14:00 on a Saturday, the busiest afternoon for a bike shop, Spoke’s model provider starts failing 60% of requests and the rest take three times as long. It lasts 25 minutes. With the code Spoke had in Part IV, 288 customers see an error message in that window, and the ones who get an answer wait up to ten seconds for it.</p>
+<p>Every model provider has outages, rate limits and slow afternoons; they publish status pages for a reason. An AI feature that calls one provider with one model and a default timeout inherits all of it. This chapter replays a simulated day with that outage in it and adds one defense at a time: a deadline with retries, a backup provider, a circuit breaker, and a degraded reply. It measures each against what customers actually experience: answered or not, how long they waited, and how many calls it took.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Call models through one client</li><li>Trace every call with its latency and status</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Set a deadline per request and per attempt, and retry only what is retryable</li><li>Add a backup provider without doubling latency</li><li>Use a circuit breaker to stop calling a failing provider and probe it later</li><li>Write a runbook that tells the on-call person what to do and what not to do</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>During the outage at least 99% of requests are answered and none shows a raw error</li>
+    <li>p95 time to answer in the outage is under 10 seconds</li>
+    <li>Calls per request in the outage stay under 1.5, so you are not adding load to a failing provider</li>
+    <li>The runbook’s alarms are numbers the code can measure</li>
+  </ul>
+</div>
+
+<h2><span class="sn">44.2</span>An afternoon outage</h2>
+<p>The simulation runs a day at 20 requests a minute, 28,800 in all. Most of the day the primary provider fails about 1% of calls with a mix of 429 (rate limited), 500, 503 and 529 (overloaded), and an occasional slow response. From 14:00 to 14:25 the failure rate is 60% and latency triples. A backup provider, a different company’s model that passed Spoke’s gate, is available with its own independent failures.</p>
+<figure><img src="figures/part5/fig44-1.png" class="w100"/><figcaption><b>Figure 44.1</b> Spoke’s path to a model, with each defense in place. Every request has a 12-second deadline. The breaker skips the primary while it is open. Retries are jittered and bounded by the deadline. The backup gets the time that is left, and if both fail the customer gets a useful reply and a ticket, never an error.</figcaption></figure>
+<p>Over the whole day, the naive client answers 98.47% of requests. That sounds fine until you look at when the failures happen: 288 of its 440 errors land in 25 minutes. During the outage it answers 42.4%. A day-level average is the wrong number for reliability; look at the worst window.</p>
+
+<h2><span class="sn">44.3</span>Deadlines and retries</h2>
+<p>The first defense is a deadline: Spoke will spend at most 12 seconds on a request, whatever happens, because after that the customer has gone. Each attempt gets a timeout that fits inside what is left. Retries happen only for errors that might succeed next time, such as 429, 500, 503 and 529, never for a 400 that will fail the same way. Between attempts the client waits a random time that grows with each attempt, or exactly as long as the provider asked in its <code>retry-after</code> header.</p>
+{{listing:ch44-reliability/src/spoke_reliability/client.py:retry|Listing 44.1|Jittered backoff inside a deadline}}
+<ol class="callnotes">
+<li>An attempt never gets more time than the deadline has left. Without this, three 8-second attempts make a 24-second request.</li>
+<li>When the provider says when to come back, believe it. Otherwise use full jitter: a random wait between zero and the backoff, so thousands of clients do not retry at the same moment.</li>
+</ol>
+<p>Retries alone lift the outage answer rate from 42.4% to 56.4%, and the cost shows up immediately: 2.26 calls per request and a p95 of 12 seconds, the full deadline. Retrying into an outage mostly adds load to a provider that is already failing. Retries are for brief, random errors, which is why over the whole day they halve the errors shown, from 440 to 218.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Retry budgets, not retry counts</div>
+<p>“Retry three times” is safe for one client and dangerous for a fleet: during an outage every request triples. Cap retries as a share of traffic instead, for example no more than 10% extra calls per minute across the service, and keep the per-request deadline. The SDKs’ built-in retries count too, so set them deliberately rather than stacking yours on top.</p></div>
+
+<h2><span class="sn">44.4</span>A backup model</h2>
+<p>A second provider fails independently, so the chance that both fail on the same request is small. The trick is the time budget: if the primary uses all 12 seconds, there is nothing left for the backup. Spoke gives the primary 6 seconds, including its retries, and the backup whatever remains. With that, the outage answer rate jumps to 99.2% and the day’s errors fall to 5.</p>
+<p>The price is calls: 3.19 per request during the outage, because every request still tries the failing primary, retries it, then moves on. The backup must also be a real product decision, not an afterthought. It needs to pass the same release gate (Ch. 39), its prompt may need its own version (Ch. 41), and its data-handling terms must be acceptable for your customers’ data (Ch. 49).</p>
+<div class="callout security"><div class="callout-h">Security · A backup provider is a second data processor</div>
+<p>Failing over sends customer messages to a different company. Check its retention and training terms, its region, and your contracts before you turn it on, and record on the trace which provider answered. A failover that quietly moves European customers’ data to another region is an incident of its own.</p></div>
+
+<h2><span class="sn">44.5</span>Stop calling a provider that is down</h2>
+<p>A circuit breaker counts recent failures. After five in 30 seconds it opens, and for the next 60 seconds every request skips the primary and goes straight to the backup. Then it lets exactly one request through as a probe: if it succeeds the breaker closes, and if it fails the breaker opens for another 60 seconds. Chapter 44’s breaker was in the code from the start; the serving function shows where it sits.</p>
+{{listing:ch44-reliability/src/spoke_reliability/client.py:serve|Listing 44.2|Serving with breaker, backup and a degraded reply}}
+<ol class="callnotes">
+<li>While the circuit is open, the primary is not called at all. That is what takes calls per request from 3.19 down to 1.40 in the outage, and p95 from 10.8 to 9.2 seconds.</li>
+<li>When everything has failed, the customer still gets a reply.</li>
+</ol>
+<figure><img src="figures/part5/fig44-2.png" class="w100"/><figcaption><b>Figure 44.2</b> The 25-minute outage under each strategy. Retries help a little and add load. The backup provider does most of the work. The circuit breaker keeps the answer rate and cuts the calls per request from 3.19 to 1.40, which is what the failing provider needs to recover.</figcaption></figure>
+
+<h2><span class="sn">44.6</span>A reply that is never an error</h2>
+<p>When both providers fail, Spoke says so in a useful way: it apologizes, links to the help center, and opens a ticket so a person follows up. In the full strategy the number of raw errors shown is zero for the day and for the outage. That is a product decision as much as an engineering one, and it should be designed with the support team: what the message says, what the ticket contains, and how many tickets a bad afternoon will create.</p>
+<p>The last piece is a runbook, in the repo next to the code (<code>spoke-reliability runbook</code>). It lists the alarms that page, each a number the system already measures: answered rate below 99% for five minutes on any tenant, p95 above 8 seconds, the breaker open for more than two minutes, the backup serving more than 20% of traffic. It says what to do in the first five minutes, and, as importantly, what not to do: do not raise retry counts during an outage, and do not swap providers by hand while the breaker is working.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Reliability has a price</div>
+<p>The backup provider may cost more per token, and every failover pays for a call to a model that did not answer. Track failover traffic and its cost per day. If the backup is serving more than a few percent of traffic on a normal day, the primary has a problem worth a conversation with the vendor.</p></div>
+<p class="realworld"><b>In the wild:</b> gateways such as LiteLLM, Portkey and OpenRouter, and the cloud AI platforms, offer fallbacks across models and providers with retries and timeouts built in. They save you writing Listing 44.2, but not the decisions in it: the deadline, the split of time between primary and backup, which errors to retry, and what the customer sees when everything fails.</p>
+
+<h2><span class="sn">44.7</span>Lab: survive the outage</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Whole day.</b> <code>uv run spoke-reliability day</code>. Which strategy looks fine on the day and is not?</li>
+<li><b>The outage.</b> <code>uv run spoke-reliability outage</code>. Explain calls per request for each strategy.</li>
+<li><b>Break the budget.</b> Give the primary the full 12 seconds instead of 6. What happens to the backup’s answers?</li>
+<li><b>Tune the breaker.</b> Try a threshold of 20 failures. How do calls per request and p95 change?</li>
+<li><b>Read the runbook.</b> <code>uv run spoke-reliability runbook</code>. Which alarm fires first in this outage?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch44-reliability</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-reliability outage
+the 14:00 outage (25 minutes)
+strategy                               answered errors shown  p95 s calls/req
+one call, 60 s timeout                   42.40%          288   10.6      1.00
++ retries with jitter, 12 s deadline     56.40%          218   12.0      2.26
++ backup provider                        99.20%            4   10.8      3.19
++ circuit breaker, degraded reply        99.60%            0    9.2      1.40
+$ uv run spoke-reliability day
+a whole day (28,800 requests)
+one call, 60 s timeout                   98.47%          440    4.0      1.00
++ circuit breaker, degraded reply        99.99%            0    4.0      1.02</pre>
+<div class="lab-pass"><b>Pass bar:</b> 99% or more answered in the outage · zero raw errors · p95 under 10 s · under 1.5 calls per request.</div>
+</div>
+
+<h2><span class="sn">44.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The day’s uptime looks great and customers complain about Saturday.</div><div class="pit-f">Failures cluster. Alarm on short windows and per tenant, not daily averages.</div></div>
+<div class="pit"><div class="pit-s">An outage got worse after it started.</div><div class="pit-f">Retries multiplied the load. Use jitter, honor <code>retry-after</code>, cap retries by budget, and add a breaker.</div></div>
+<div class="pit"><div class="pit-s">The backup never answered.</div><div class="pit-f">The primary used the whole deadline. Split the time budget before you need it.</div></div>
+<div class="pit"><div class="pit-s">Customers saw “Error 529”.</div><div class="pit-f">There was no degraded path. Design the fallback reply and ticket with the support team.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Retries and deadlines</td><td>Listing 44.1</td><td>Provider SDK retry settings, tenacity, stamina</td></tr>
+<tr><td>Fallbacks and breakers</td><td>Listing 44.2</td><td>LiteLLM router, Portkey, OpenRouter, Envoy and service-mesh circuit breaking</td></tr>
+<tr><td>Testing failure</td><td>Fault injection on a replayed day</td><td>Toxiproxy, chaos experiments in staging, provider status feeds</td></tr>
+</tbody></table>
+
+<h2><span class="sn">44.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your model provider is returning errors on 60% of calls. What does your system do?”</div>
+<div class="a">The breaker opens after a few failures and sends traffic to a backup model that passed the same evals, within the request’s deadline. If both fail, the customer gets a useful message and a ticket. The on-call person checks the runbook, confirms the backup is healthy and does not raise retries.</div></div>
+<div class="qa"><div class="q">“Why not just retry more?”</div>
+<div class="a">Retries help with random, short errors. In an outage they multiply load on a provider that is failing, add latency up to the deadline, and still fail. Bound them by a deadline and a budget, jitter them, and stop calling a provider that is down.</div></div>
+<div class="qa"><div class="q">“What do you alarm on?”</div>
+<div class="a">Answered rate and p95 over short windows and per tenant, breaker state, and the share of traffic served by the backup. Those describe what customers feel and what the system is doing about it.</div></div>
+
+<h2><span class="sn">44.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why did the naive client look fine over the day?</li>
+<li>Which errors should never be retried, and why?</li>
+<li>Why does the primary get only 6 of the 12 seconds?</li>
+<li>What does the breaker save the failing provider, and what does it save your customers?</li>
+<li>Write the one-sentence degraded reply you would want for your own product.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Replay a day of your own traffic with an injected 20-minute outage on your model provider. Add a deadline, a backup and a breaker, and report answer rate, p95 and calls per request in the outage window.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Look up what your AI feature shows a customer when the model call fails. If it is an error message, design the degraded reply this week and put the first alarm in your runbook.</p>
+<p class="next"><b>Next:</b> Chapter 45 serves three shops from one Spoke: fair limits when one shop floods the system, cost per tenant, and data that never crosses between them.</p>
+</div>

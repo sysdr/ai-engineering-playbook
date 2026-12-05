@@ -367,6 +367,61 @@ def f43_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 44
+@fig("fig44-1")
+def f44_1():
+    W, H = 1000, 340
+    o = head(W, H)
+    o += group(150, 40, 830, 270, "DEADLINE 12 s FOR THE WHOLE REQUEST")
+    o += node(20, 140, 110, 56, "Request", size=11)
+    o += path([(130, 168), (180, 168)])
+    o += diamond(240, 168, 110, 70, "breaker open?", accent=True)
+    o += path([(295, 168), (350, 168)]) + tag(322, 152, "no", MUTED, 8.5)
+    o += node(355, 125, 190, 86, "Primary provider", "6 s budget · 2 jittered retries", accent=True)
+    o += path([(545, 168), (610, 168)]) + tag(578, 152, "failed", WARN, 8.5)
+    o += path([(240, 203), (240, 270), (700, 270), (700, 211)], muted=True)
+    o += tag(470, 270, "yes: skip the primary", MUTED, 8.5)
+    o += node(615, 125, 170, 86, "Backup provider", "gets the time left")
+    o += path([(785, 168), (830, 168)]) + tag(808, 152, "failed", WARN, 8.5)
+    o += node(835, 125, 135, 86, "Degraded reply", "apology + ticket", size=11)
+    o += path([(450, 125), (450, 85), (900, 85), (900, 125)], muted=True, dashed=True, arrow=False)
+    o += path([(700, 125), (700, 85)], muted=True, dashed=True, arrow=False)
+    o += note(560, 74, "success at any step returns an answer", OK, 9.5, weight=600)
+    o += note(450, 330, "the customer never sees a raw error", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig44-2")
+def f44_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    rows = [("naive", 42.4, 1.00), ("retries", 56.4, 2.26), ("+ backup", 99.2, 3.19), ("+ breaker", 99.6, 1.40)]
+    x0, y0, h = 90, 70, 190
+    Y = lambda v: y0 + h - v / 100 * h   # noqa: E731
+    for v in (0, 25, 50, 75, 100):
+        o += line(x0, Y(v), 520, Y(v), INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x0 - 10, Y(v), f"{v}%", 9, 500, MUTED, anchor="end")
+    o += text(300, 24, "ANSWERED DURING THE OUTAGE", 10, 700, MUTED, spacing="1.2")
+    for i, (name, a, c) in enumerate(rows):
+        x = x0 + 25 + i * 105
+        o += bar(x, Y(a), 60, Y(0) - Y(a), accent=i == 3, warn=i < 2)
+        o += text(x + 30, Y(a) - 12, f"{a}%", 9.5, 600, INK)
+        o += text(x + 30, Y(0) + 18, name, 9.5, 600, INK)
+    x1 = 600
+    Y2 = lambda v: y0 + h - v / 4 * h   # noqa: E731
+    for v in (0, 1, 2, 3, 4):
+        o += line(x1, Y2(v), 980, Y2(v), INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x1 - 10, Y2(v), f"{v}", 9, 500, MUTED, anchor="end")
+    o += text(790, 24, "MODEL CALLS PER REQUEST", 10, 700, MUTED, spacing="1.2")
+    for i, (name, a, c) in enumerate(rows):
+        x = x1 + 25 + i * 92
+        o += bar(x, Y2(c), 56, Y2(0) - Y2(c), accent=i == 3, warn=i == 2)
+        o += text(x + 28, Y2(c) - 12, f"{c:.2f}", 9.5, 600, INK)
+        o += text(x + 28, Y2(0) + 18, name, 9.5, 600, INK)
+    o += note(500, 320, "25-minute provider outage · each strategy includes the ones to its left", MUTED, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
