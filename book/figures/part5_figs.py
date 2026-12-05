@@ -827,6 +827,52 @@ def f50_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 51
+@fig("fig51-1")
+def f51_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 110, 120, 70, "Incident", "seen or reported", size=11)
+    o += path([(135, 145), (165, 145)])
+    o += store(170, 110, 140, 70, "Traces", "impact query")
+    o += path([(310, 145), (340, 145)])
+    o += node(345, 100, 160, 90, "Postmortem", "several factors, blameless", size=11)
+    o += path([(505, 145), (535, 145)])
+    o += node(540, 100, 150, 90, "Action items", "prevent · detect · mitigate", size=11)
+    o += path([(690, 145), (720, 145)]) + tag(705, 128, "prevent", MUTED, 8.5)
+    o += diamond(785, 145, 120, 84, "fails on old?", accent=True)
+    o += path([(845, 145), (870, 145)]) + tag(858, 128, "yes", OK, 8.5)
+    o += node(875, 110, 110, 70, "Release gate", "every change", accent=True, size=10.5)
+    o += path([(785, 187), (785, 245)], muted=True) + note(785, 262, "no: tests nothing,", WARN, 9, weight=600)
+    o += note(785, 277, "rewrite the case", WARN, 9, weight=600)
+    o += path([(930, 110), (930, 50), (75, 50), (75, 105)], muted=True, dashed=True)
+    o += note(500, 42, "the same failure cannot ship again unnoticed", OK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig51-2")
+def f51_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    rows = [("Air Canada, 2022 (ruled 2024)", "invents a policy", "answer from the policy page, check numbers (Ch. 48)"),
+            ("Chevrolet dealer, Dec 2023", "agrees to a $1 bike", "offers only from tools; deny unknown actions"),
+            ("DPD, Jan 2024", "swears after an update", "release gate and canary on every change (Ch. 39, 41)"),
+            ("NYC MyCity, Mar 2024", "gives legal advice", "hand off high-stakes topics (Ch. 38)"),
+            ("Cursor support, Apr 2025", "invents a policy", "no policy claim without a source (Ch. 48)"),
+            ("Replit agent, Jul 2025", "deletes during a freeze", "tool gate in code; report from audit log (Ch. 47)")]
+    xs = [20, 300, 520]
+    for x, h in zip(xs, ["PUBLIC INCIDENT", "AS A SPOKE FAILURE", "CONTROL IN THIS BOOK"]):
+        o += text(x, 30, h, 9.5, 700, MUTED, anchor="start", spacing="1.2")
+    for i, (a, b, c) in enumerate(rows):
+        y = 48 + i * 46
+        o += line(20, y - 6, 980, y - 6, FAINT, 1)
+        o += text(xs[0], y + 16, a, 10, 600, INK, anchor="start")
+        o += text(xs[1], y + 16, b, 10, 600, WARN, anchor="start")
+        o += text(xs[2], y + 16, c, 10, 500, INK, anchor="start")
+    o += line(20, 48 + 6 * 46 - 6, 980, 48 + 6 * 46 - 6, FAINT, 1)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
