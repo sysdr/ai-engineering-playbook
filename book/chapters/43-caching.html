@@ -1,0 +1,145 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">43</div>
+  </div>
+  <h1 class="ch-title">Caching at every layer</h1>
+  <p class="ch-promise">Lay out prompts so the provider’s cache can reuse them, cache answers only where a wrong hit cannot hurt, and key every cache so a policy change cannot serve yesterday’s answer.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 15 Embeddings · Ch. 42 Cost and latency</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch43-caching</code> · package <code>spoke_cache</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Would you put a semantic cache in front of a support bot?” A strong answer starts with what a wrong hit costs</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>43.1</b>Why this matters</div><div><b>43.6</b>Stale answers</div>
+   <div><b>43.2</b>Four caches, four risks</div><div><b>43.7</b>Lab</div>
+   <div><b>43.3</b>Prompt caching is a prefix match</div><div><b>43.8</b>Pitfalls and tools</div>
+   <div><b>43.4</b>Layout decides the hit rate</div><div><b>43.9</b>Interview lens</div>
+   <div><b>43.5</b>Answer caches and the threshold trap</div><div><b>43.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">43.1</span>Why this matters</h2>
+<p class="lead">Spoke’s requests start with the same 1,520 tokens every time: the system prompt and the four tool schemas. Providers will charge a twentieth of the price for tokens they have seen recently, if the request is laid out so they can tell. Spoke’s first attempt at caching made the bill 12% higher, because it put the current time at the top of the prompt.</p>
+<p>Caching is the cheapest performance work there is, and the easiest to get subtly wrong. A prompt cache that never hits costs extra for every write. An answer cache that hits on the wrong question gives a confident wrong answer, faster. And any cache that outlives a policy change serves the old policy until it expires. This chapter measures all three on Spoke’s traffic and ends with rules you can apply to any cache in an AI system.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Break a conversation’s cost into its parts</li><li>Embed questions and compare them</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Order a prompt so its stable part is cached, and verify hits from usage fields</li><li>Choose a cache lifetime from your traffic rate</li><li>Decide where an answer cache is safe, and why a similarity threshold rarely is</li><li>Key a cache so content changes invalidate it immediately</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The stable-first layout cuts input cost by at least 40% at 60 chats per hour</li>
+    <li>You can explain why the timestamp-first layout costs more than no caching</li>
+    <li>You can show, from the threshold sweep, that no threshold is both safe and useful for Spoke</li>
+    <li>A policy change produces zero stale answers from your answer cache</li>
+  </ul>
+</div>
+
+<h2><span class="sn">43.2</span>Four caches, four risks</h2>
+<p>An AI system has more places to cache than a web app, and each has a different failure. The provider’s prompt cache reuses the model’s work on a repeated prefix; it cannot change an answer, so its only risk is paying for writes that never get read. An answer cache returns a stored answer for a matching question; its risk is a wrong or stale answer. A tool-result cache stores what an API returned, such as an order’s status; its risk is stale data. An embedding cache stores vectors for text you have embedded before; it is safe as long as the embedding model is part of the key.</p>
+<figure><img src="figures/part5/fig43-1.png" class="w100"/><figcaption><b>Figure 43.1</b> Where caches sit in Spoke’s request path, and what a wrong hit would do. The prompt cache cannot change an answer, so it is always worth having. The answer cache can, so it is keyed on the exact question and the version of every document behind the answer, and never stores anything about one person.</figcaption></figure>
+
+<h2><span class="sn">43.3</span>Prompt caching is a prefix match</h2>
+<p>A provider’s prompt cache stores the model’s internal state for the start of a prompt. On the next request, if the prompt begins with exactly the same bytes up to a marked point, the provider reuses that state. You pay more than usual to write the cache, 1.25 times the input price for a 5-minute lifetime or 2 times for an hour, and much less to read it: 5% of the input price on Claude Sonnet 5.5 in December 2026. Each hit resets the lifetime. Prefixes below a model-dependent minimum length, from 512 to several thousand tokens, are not cached at all.</p>
+{{listing:ch43-caching/src/spoke_cache/prefix.py:prefix|Listing 43.1|A model of the provider’s prefix cache}}
+<ol class="callnotes">
+<li>A short prefix is silently not cached. If your system prompt is short, put the tool schemas and other stable context in the cached part too.</li>
+<li>A hit refreshes the lifetime, so steady traffic keeps the cache warm indefinitely and a 5-minute lifetime is often enough.</li>
+</ol>
+<p>The model is exact about what counts as the same prefix: one changed byte anywhere before the marker, and everything after it is new. Tools are rendered before the system prompt, so a tool list that changes order between requests breaks the cache too. Check hits in production from the usage fields of each response, such as <code>cache_read_input_tokens</code>, and record them on the model span from Chapter 40.</p>
+
+<h2><span class="sn">43.4</span>Layout decides the hit rate</h2>
+<p>Spoke’s original prompt began with a helpful line: “Current time: 1764812400. Customer: u243.” Then came the system prompt, tools, chunks and history. Because that first line changes on every request, the marked prefix was never the same twice: every request paid the write premium and none got a read. Moving the line below the stable part fixed it. Run <code>spoke-cache prompt</code>.</p>
+<figure><img src="figures/part5/fig43-2.png" class="w100"/><figcaption><b>Figure 43.2</b> The same request in two orders. With the timestamp first, the cached prefix changes every time and caching costs 12% more than none. With stable content first, system prompt and tools are read from cache; at 60 chats an hour input cost falls by 44%.</figcaption></figure>
+<p>At 60 chats an hour or more, the stable-first layout hits on every request and cuts input cost by 44%. At 6 chats an hour, gaps between chats often exceed 5 minutes, the hit rate drops to 62% and the saving to 23%. A 1-hour lifetime fixes that, at 100% hits and a 44% saving, because the higher write price is paid rarely. With the timestamp first, the 1-hour lifetime is the worst choice of all: 47% more than no caching, paying the larger write premium on every request.</p>
+<div class="callout insight"><div class="callout-h">Insider insight · Freeze the prefix in code</div>
+<p>Cache hit rates fall silently when someone adds a date, a request id or a user name near the top of a prompt, or builds the tool list from a dictionary whose order changes. Build the cached prefix in one function, test that two requests from different users produce identical bytes, and alert when the cache-read share of input tokens drops.</p></div>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Caching speeds up the first token</div>
+<p>Cached tokens do not have to be processed again, so time to first token falls along with cost, most noticeably for long prefixes. For an agent that resends a growing history on every turn, put a second marker after the history so each turn reads the previous one from cache.</p></div>
+
+<h2><span class="sn">43.5</span>Answer caches and the threshold trap</h2>
+<p>An answer cache skips the model entirely, which saves the most money and is the most dangerous. An exact-match cache, keyed on the normalized question, is safe for questions whose answer does not depend on who asks: “Do you ship to Alaska?” Anything about one person, an order, an account, “my” anything, must never be stored, because the next person to ask the same words would get someone else’s answer.</p>
+{{listing:ch43-caching/src/spoke_cache/results.py:semantic|Listing 43.2|An answer cache keyed on question and document versions}}
+<ol class="callnotes">
+<li>Personal questions are not cached, by rule, before any matching.</li>
+<li>A similar question only matches if the answer was built from the same document versions.</li>
+</ol>
+<p>A semantic cache goes further: it returns a stored answer for any question whose embedding is close enough. The trouble is that in support, questions that are worded alike often have different answers. “How long do I have to return a bike?” and “Can I return a bike after 30 days?” should share an answer; “Do you ship to Alaska?” and “Do you ship to Canada?” should not. Run <code>spoke-cache semantic</code> on 20 labeled pairs, 10 that should hit and 10 that should not. At 0.99 similarity the cache catches 1 of 10 paraphrases. At 0.95 it catches 1 and also serves 1 wrong answer. At 0.80 it catches 4 and serves 3 wrong answers.</p>
+<div class="callout security"><div class="callout-h">Security · A cache is shared memory</div>
+<p>An answer cache is shared across customers, and across tenants if you are not careful (Ch. 45). Never cache personal answers, include the tenant in every key, and treat cache poisoning as a threat: if one user’s odd question can store an answer that others receive, someone will find out how.</p></div>
+
+<h2><span class="sn">43.6</span>Stale answers</h2>
+<p>A cached answer is only as current as the documents it was built from. Spoke’s returns policy changed at hour 82 of the simulated month. With answers keyed on the question alone, a 1-hour lifetime served 2 stale answers, a 24-hour lifetime 67, and a 30-day lifetime 427. Keying on the question plus the version of every document the answer used served none at any lifetime, because the new policy document has a new version and the old answers can no longer be reached.</p>
+<p>The same rule applies to tool-result caches: include whatever makes the result change in the key, or give the entry a lifetime shorter than the time you can tolerate being wrong. An order status cached for two minutes is fine; a refund eligibility cached for a day is not.</p>
+<p class="realworld"><b>In the wild:</b> every major model provider now offers prompt caching, with automatic and explicit variants and different minimums and prices. Semantic caches are offered by gateways and libraries, and they work best on traffic where similar questions really do have one answer, such as public FAQs. In support and anything personal, the teams that keep them usually restrict them to a hand-reviewed list of questions.</p>
+
+<h2><span class="sn">43.7</span>Lab: make the cache pay</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Prompt layout.</b> <code>uv run spoke-cache prompt</code>. At what traffic rate does a 1-hour lifetime stop being worth its higher write price?</li>
+<li><b>Break the cache.</b> In <code>layouts</code>, add the customer’s name to the system prompt. What happens to the hit rate?</li>
+<li><b>Sweep the threshold.</b> <code>uv run spoke-cache semantic</code>. Find the pair that a 0.95 threshold gets wrong, and say why the embedding thinks they match.</li>
+<li><b>Change the policy.</b> <code>uv run spoke-cache stale</code>. Remove the document version from the key and rerun.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch43-caching</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-cache prompt
+traffic          layout              TTL cache hit input $/1k conv
+   6 chats/hour  timestamp first      5m        0%     11.24 (+12%)
+   6 chats/hour  stable first         5m       62%      7.75 (-23%)
+   6 chats/hour  stable first        60m      100%      5.59 (-44%)
+  60 chats/hour  stable first         5m      100%      5.60 (-44%)
+                 no caching                            10.05
+$ uv run spoke-cache semantic
+threshold right hits wrong hits
+     0.99     1/10       0/10
+     0.95     1/10       1/10
+     0.80     4/10       3/10
+$ uv run spoke-cache stale
+TTL  24 h: stale answers after the policy change: key = question only: 67,
+           key = question + doc version: 0</pre>
+<div class="lab-pass"><b>Pass bar:</b> input cost down at least 40% at 60 chats per hour · a written decision on semantic caching for Spoke, backed by the sweep · zero stale answers after a policy change.</div>
+</div>
+
+<h2><span class="sn">43.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Caching is on and the bill went up.</div><div class="pit-f">Something changing sits before the cache marker. Move timestamps, ids and names after it, and check <code>cache_read_input_tokens</code>.</div></div>
+<div class="pit"><div class="pit-s">Hit rate is high at noon and low at night.</div><div class="pit-f">Gaps exceed the cache lifetime. Use the longer lifetime for low-traffic routes.</div></div>
+<div class="pit"><div class="pit-s">A customer got another customer’s order status.</div><div class="pit-f">A personal answer was cached. Block personal questions from the answer cache by rule.</div></div>
+<div class="pit"><div class="pit-s">The new policy is live and Spoke still quotes the old one.</div><div class="pit-f">Answers are keyed by question only. Add document versions to the key.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Prompt caching</td><td>Prefix layout (Listing 43.1)</td><td>Provider prompt caching (explicit and automatic), cache usage fields in responses</td></tr>
+<tr><td>Answer and semantic caches</td><td>Listing 43.2</td><td>Redis, GPTCache, gateway caches in LiteLLM, Portkey and Cloudflare AI Gateway</td></tr>
+<tr><td>Tool and data caches</td><td>Keys that include versions</td><td>Redis, HTTP caching with ETags, your database’s change timestamps</td></tr>
+</tbody></table>
+
+<h2><span class="sn">43.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Would you put a semantic cache in front of a support bot?”</div>
+<div class="a">Only for a reviewed set of public questions, and never for anything personal. In support, similar wording often means a different answer, so any threshold low enough to hit often also hits wrongly. I would get the savings from prompt caching first, which cannot change answers.</div></div>
+<div class="qa"><div class="q">“Prompt caching is on but you see no savings. Why?”</div>
+<div class="a">Usually the prefix changes: a timestamp, a user id or a reordered tool list before the cache marker, or a prefix below the minimum length, or traffic gaps longer than the lifetime. I would check the cache-read tokens per request and diff two prompts byte by byte.</div></div>
+<div class="qa"><div class="q">“How do you stop a cache serving stale policy?”</div>
+<div class="a">Put the version of every source document in the key, so new content means a new key. Lifetimes are a backup, not the mechanism.</div></div>
+
+<h2><span class="sn">43.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why can a prompt cache never make an answer wrong?</li>
+<li>Why did the timestamp-first layout cost more than no caching?</li>
+<li>When is a 1-hour lifetime better than 5 minutes?</li>
+<li>Give one pair of questions that look alike and must not share an answer in your own domain.</li>
+<li>What belongs in the key of a cached order status?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a prompt from a system you run, mark the stable prefix, move anything per-request after it, and measure the cache-read share of input tokens for a day before and after.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Print two consecutive production prompts and diff them. Anything that differs before your cache marker is costing you money; move it below.</p>
+<p class="next"><b>Next:</b> Chapter 44 keeps Spoke answering when the model provider has a bad afternoon: timeouts, retries that do not make things worse, a circuit breaker, a fallback model and a runbook.</p>
+</div>

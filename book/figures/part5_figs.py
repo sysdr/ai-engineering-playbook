@@ -320,6 +320,53 @@ def f42_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 43
+@fig("fig43-1")
+def f43_1():
+    W, H = 1000, 320
+    o = head(W, H)
+    o += node(20, 120, 110, 56, "Question", size=11)
+    o += path([(130, 148), (170, 148)])
+    o += node(175, 105, 170, 86, "Answer cache", "question + doc versions", accent=True)
+    o += path([(345, 148), (390, 148)]) + tag(368, 130, "miss", MUTED, 8.5)
+    o += node(395, 105, 160, 86, "Spoke agent", "prompt + tools")
+    o += path([(555, 135), (600, 135)]) + node(605, 95, 170, 70, "Prompt cache", "provider · prefix", accent=True)
+    o += path([(775, 130), (810, 130)]) + node(815, 95, 160, 70, "Model", size=12)
+    o += path([(475, 191), (475, 230)]) + node(395, 235, 160, 60, "Tool-result cache", "order status, 2 min", size=11)
+    o += path([(260, 191), (260, 230)], muted=True) + node(175, 235, 170, 60, "Embedding cache", "key has model id", size=11)
+    risks = [(260, 85, "wrong or stale answer", WARN), (690, 60, "no risk: never changes answers", OK),
+             (475, 307, "stale data", WARN)]
+    for x, y, s, c in risks:
+        o += note(x, y, s, c, 9.5, weight=600)
+    o += note(75, 200, "personal:", WARN, 9) + note(75, 218, "never cached", WARN, 9)
+    return o + "</svg>"
+
+
+@fig("fig43-2")
+def f43_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    def req(y, blocks, cut, title, note_, col):
+        o_ = text(20, y - 16, title, 10, 700, INK, anchor="start")
+        x = 20
+        for lab, w, kind in blocks:
+            o_ += bar(x, y, w, 40, accent=kind == "s", warn=kind == "v")
+            o_ += text(x + w / 2, y + 20, lab, 9.5, 600, INK)
+            x += w
+        o_ += line(20 + cut, y - 8, 20 + cut, y + 48, ACCENT, 2.2)
+        o_ += text(20 + cut, y + 60, "cache marker", 8.5, 600, ACCENT)
+        o_ += text(780, y + 20, note_, 10, 700, col, anchor="start")
+        return o_
+    bad = [("time, user", 90, "v"), ("system 900", 170, "s"), ("tools 620", 130, "s"), ("chunks", 150, ""), ("history", 120, "")]
+    good = [("system 900", 170, "s"), ("tools 620", 130, "s"), ("chunks", 150, ""), ("time, user", 90, "v"), ("history", 120, "")]
+    o += req(50, bad, 390, "TIMESTAMP FIRST: the cached prefix differs every time", "+12% vs none", WARN)
+    o += req(180, good, 300, "STABLE FIRST: system and tools read from cache", "−44% at 60/h", OK)
+    o += bar(20, 292, 16, 14, accent=True) + text(44, 299, "same on every request", 9.5, 500, INK, anchor="start")
+    o += bar(240, 292, 16, 14, warn=True) + text(264, 299, "changes every request", 9.5, 500, INK, anchor="start")
+    o += bar(460, 292, 16, 14) + text(484, 299, "varies by intent or turn", 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
