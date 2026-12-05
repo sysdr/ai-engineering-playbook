@@ -26,7 +26,7 @@ class Conv:
     seconds: float
 
 
-def simulate(days: int = 14, per_day: int = 1200, seed: int = 46, broken_logging: bool = False):
+def simulate(days: int = 15, per_day: int = 1200, seed: int = 46, broken_logging: bool = False):
     rng = random.Random(seed)
     by_day = []
     for d in range(days):

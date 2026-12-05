@@ -500,6 +500,71 @@ def f45_3():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 46
+@fig("fig46-1")
+def f46_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(20, 110, 120, 70, "Customer", "id", size=11)
+    o += path([(140, 145), (175, 145)])
+    o += node(180, 105, 150, 80, "Hash", "experiment + id · 50/50", size=11, accent=True)
+    o += path([(330, 130), (375, 95)]) + path([(330, 160), (375, 195)])
+    o += node(380, 65, 120, 56, "v5 (A)", size=11) + node(380, 170, 120, 56, "v8 (B)", size=11)
+    o += path([(500, 93), (545, 135)]) + path([(500, 198), (545, 155)])
+    o += store(550, 112, 120, 66, "Traces", "version tagged")
+    o += path([(670, 145), (700, 145)])
+    o += group(705, 30, 280, 240, "READOUT, IN THIS ORDER")
+    steps = [("1  sample ratio", "chi-square &lt; 10.8 or stop", True), ("2  planned look", "z past this look's bar", False),
+             ("3  guardrails", "safety, cost, latency", False), ("4  named segments", "web, email, SMS", False)]
+    for i, (a, b, acc) in enumerate(steps):
+        y = 58 + i * 52
+        o += node(725, y, 240, 48, a, b, accent=acc, size=10.5)
+    o += note(260, 250, "same customer, same version, every visit", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig46-2")
+def f46_2():
+    W, H = 1000, 220
+    o = head(W, H)
+    rows = [("check every day, stop at p &lt; 0.05", 22.4, True), ("check once, at the end", 4.5, False),
+            ("5 planned looks, O'Brien-Fleming", 4.5, False)]
+    x0, sc = 320, 18
+    o += line(x0 + 5 * sc, 20, x0 + 5 * sc, 170, OK, 1.4, dashed=True)
+    o += note(x0 + 5 * sc, 190, "5%: what you meant", OK, 9.5, weight=600)
+    for i, (lab, v, bad) in enumerate(rows):
+        y = 30 + i * 45
+        o += text(x0 - 14, y + 16, lab, 10, 600, INK, anchor="end")
+        o += bar(x0, y, v * sc, 30, warn=bad, accent=not bad)
+        o += text(max(x0 + v * sc, x0 + 5 * sc) + 10, y + 16, f"{v}% false winners", 10, 700, WARN if bad else INK, anchor="start")
+    o += note(500, 212, "2,000 A/A tests, 14 days each, no real difference", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig46-3")
+def f46_3():
+    W, H = 1000, 250
+    o = head(W, H)
+    rows = [("all channels", 2.4, 1.4), ("web chat (60%)", 5.2, 1.8), ("email (20%)", 0.1, 3.2), ("SMS (20%)", -3.8, 3.3)]
+    x0, sc = 500, 40
+    X = lambda v: x0 + v * sc   # noqa: E731
+    for v in (-8, -4, 0, 4, 8):
+        o += line(X(v), 20, X(v), 200, INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(X(v), 216, f"{v:+d}" if v else "0", 9, 500, MUTED)
+    for i, (lab, d, ci) in enumerate(rows):
+        y = 40 + i * 44
+        c = OK if d - ci > 0 else (WARN if d + ci < 0 else MUTED)
+        o += text(160, y + 4, lab, 10, 700 if i == 0 else 600, INK, anchor="end")
+        o += line(X(d - ci), y, X(d + ci), y, c, 2.4)
+        o += dot(X(d), y, 5.5, c)
+        if d < 0:
+            o += text(X(d), y + 22, f"{d:+.1f} pts".replace("-", "−"), 9.5, 600, c)
+        else:
+            o += text(X(d + ci) + 12, y + 4, f"{d:+.1f} pts", 9.5, 600, c, anchor="start")
+    o += note(500, 240, "v8 minus v5, resolution rate in points, 95% interval", MUTED, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

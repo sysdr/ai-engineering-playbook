@@ -1,0 +1,139 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">46</div>
+  </div>
+  <h1 class="ch-title">Online experiments for AI features</h1>
+  <p class="ch-promise">Find out whether a prompt that won offline actually helps customers: a sample size before you start, sticky assignment, a check that the split is honest, a stopping rule that survives peeking, guardrails, and the segment the average hides.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 39 Evals · Ch. 40 Observability · Ch. 41 LLMOps</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch46-experiments</code> · package <code>spoke_ab</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your A/B test shows the new prompt wins after three days. Do you ship it?” A strong answer asks about the plan, the split and the segments before the p-value</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>46.1</b>Why this matters</div><div><b>46.6</b>Guardrails and segments</div>
+   <div><b>46.2</b>One metric, decided first</div><div><b>46.7</b>Lab</div>
+   <div><b>46.3</b>How many conversations</div><div><b>46.8</b>Pitfalls and tools</div>
+   <div><b>46.4</b>Is the split honest?</div><div><b>46.9</b>Interview lens</div>
+   <div><b>46.5</b>Looking early without lying</div><div><b>46.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">46.1</span>Why this matters</h2>
+<p class="lead">Prompt v8 teaches Spoke to ask one clarifying question before it answers sizing and product questions: “Which model, and how tall are you?” Offline evals liked it. On day nine of the A/B test, the dashboard says v8 wins, and the team wants to ship. But the two arms are not the same size, and that difference is the real result: the logging for v8 is broken, and the win is an artifact of it.</p>
+<p>Offline evals (Chapter 39) tell you whether a change is correct on the cases you wrote down. They cannot tell you whether customers resolve more problems, wait longer or give up on SMS. Only real traffic can, and real traffic is noisy, so the comparison needs care. This chapter runs Spoke’s first experiment, v5 against v8, and shows the four mistakes that most often turn a test into a confident wrong answer: no plan for its size, a broken split, peeking, and trusting the average.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Gate prompt changes on offline evals</li><li>Roll out with a canary and roll back by label</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Choose one success metric and compute the sample you need</li><li>Assign customers stably and check the split with a sample-ratio test</li><li>Stop early only when the evidence is strong, with a sequential rule</li><li>Read guardrails and segments before you ship a winner</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The plan names one success metric, the smallest lift worth detecting, the sample size and the looks, before the test starts</li>
+    <li>The sample-ratio check runs before any result and stops the readout when it fails</li>
+    <li>The stopping rule keeps false winners near 5% in A/A tests</li>
+    <li>The decision accounts for cost, latency, safety and every channel</li>
+  </ul>
+</div>
+
+<h2><span class="sn">46.2</span>One metric, decided first</h2>
+<p>An experiment answers one question well. For Spoke, it is the resolution rate: the share of conversations that end without a hand-off to a person and are not reopened within 72 hours. It counts what the shop cares about, and it is measured the same way for both versions. Thumbs-up rates and conversation length are tempting but easy to move without helping anyone; a version that asks more questions makes conversations longer whether or not they get better.</p>
+<p>Everything else you care about becomes a guardrail: a metric that must not get worse beyond a stated amount. For v8 the guardrails are unsafe refunds (over $500 without a hand-off), cost per conversation and seconds to answer. Write the metric, the guardrails and their limits down before the test starts, so the results cannot pick the question.</p>
+<figure><img src="figures/part5/fig46-1.png" class="w100"/><figcaption><b>Figure 46.1</b> An experiment in Spoke. A hash of customer and experiment picks the version, so each customer always sees the same one. Traces carry the version. The readout checks the split first, then looks at the success metric only at planned points, then reads guardrails and segments before anyone decides.</figcaption></figure>
+
+<h2><span class="sn">46.3</span>How many conversations</h2>
+<p>Spoke resolves about 62% of conversations. The team decides that a lift smaller than 2 points is not worth a more complex prompt. That number, the minimum detectable effect, sets the size of the test. With the usual 5% false positives and 80% power, detecting +2 points needs 9,134 conversations per version, which is 15 days at Spoke’s 1,200 a day. Detecting +5 points needs only 1,433, but a test that size will miss most real improvements, because real improvements are small.</p>
+{{listing:ch46-experiments/src/spoke_ab/stats.py:power|Listing 46.1|Sample size and a group sequential decision}}
+<p>Run this before the test, not after. A test sized for +5 points that shows +2 is not evidence that v8 helps a little; it is a test that could not tell. And notice how the duration falls out of traffic: a small shop on Spoke would need months to detect what Spoke &amp; Chain sees in two weeks, which is a good reason to test the big changes and skip the small ones.</p>
+
+<h2><span class="sn">46.4</span>Is the split honest?</h2>
+<p>Assignment uses a hash of the customer id and the experiment name, so a customer sees the same version on every visit, and two experiments do not put the same customers in the same arm. With a 50/50 split the two arms should hold nearly equal numbers. The sample-ratio mismatch (SRM) check measures how far they are apart: a chi-square above 10.8 means a split that uneven would happen by chance less than once in a thousand tests.</p>
+<p>In the broken run, the logger drops some long v8 conversations, the ones where Spoke asked a clarifying question and the customer took a while to answer. Over the run the arms are 8,984 against 8,514, chi-square 12.6. The missing conversations are not random: they are the slow ones, which resolve less often. Removing them makes v8 look better, and the sequential test declares “B wins at look 3”, on day nine. Nothing about that win is real. The SRM check comes first in the readout for this reason, and when it fails nobody reads the rest.</p>
+<div class="callout insight"><div class="callout-h">Insight · An SRM is a bug report</div>
+<p>A failed sample-ratio check almost always means the treatment changed who gets counted: a crash, a timeout in logging, a redirect, bots in one arm, a cache that serves one version. AI features add their own causes, such as long answers that time out the logger or a guard that ends some conversations early. Find the cause before rerunning; the bias it hides is usually the effect you were measuring.</p></div>
+
+<h2><span class="sn">46.5</span>Looking early without lying</h2>
+<p>Everyone looks at the dashboard every morning. The trouble is acting on it. If you stop the first time p &lt; 0.05, the chance of declaring a winner when there is no difference grows with every look. The lab runs 2,000 A/A tests, where both arms are the same prompt. Checking every day and stopping at p &lt; 0.05 declares a winner in 22.4% of them, not 5%.</p>
+<figure><img src="figures/part5/fig46-2.png" class="w100"/><figcaption><b>Figure 46.2</b> False winners in 2,000 A/A tests of 14 days. Stopping the first day p &lt; 0.05 finds a winner in more than one test in five. Checking once at the end, or at five planned looks with O’Brien-Fleming bounds, keeps the rate near the 5% you meant.</figcaption></figure>
+<p>A group sequential test fixes this without giving up early stopping. You plan five looks, and each has its own bar: the first needs a z of 4.56, which only a huge effect or a bug clears, and the last needs 2.04, close to the usual 1.96. The false-winner rate in the same A/A tests is 4.5%. You can still stop early for a disaster, and you can still look every day, as long as the decision follows the plan. Vendors call similar methods always-valid or anytime-valid inference; the idea is the same.</p>
+
+<h2><span class="sn">46.6</span>Guardrails and segments</h2>
+<p>The honest run lasts the planned 15 days, 8,986 conversations against 9,014, with a chi-square of 0.0. At the fifth look v8 wins: 61.1% resolved against 63.5%. The team is ready to ship, and the readout has more to say.</p>
+{{listing:ch46-experiments/src/spoke_ab/experiment.py:analyze|Listing 46.2|The readout: split first, planned looks, then guardrails and segments}}
+<ol class="callnotes">
+<li>The split is checked before anything else.</li>
+<li>Guardrails are read, not tested for a win. Cost per conversation rose 11%, from $0.0067 to $0.0074, and the average answer takes 1.7 seconds longer, because a clarifying question is an extra turn. Unsafe refunds did not change.</li>
+<li>The success metric is broken down by the segments you named in the plan.</li>
+</ol>
+<figure><img src="figures/part5/fig46-3.png" class="w100"/><figcaption><b>Figure 46.3</b> v8’s lift in resolution rate by channel, with 95% intervals. On the web chat the clarifying question helps a lot. By email it changes nothing. On SMS, where each extra message is a slow round trip, it hurts. The overall +2.4 points is an average of three different stories.</figcaption></figure>
+<p>On the web chat v8 lifts resolution by 5.2 points. By email it does nothing. On SMS it costs 3.8 points, with a z of −2.3: customers who get a question back by text often do not answer it. The decision that follows is better than “ship” or “don’t ship”: ship v8 on the web chat, keep v5 on SMS, and spend nothing more on email. Read segments with care, though. Segments you named before the test are evidence; a segment found by slicing the data twenty ways after the test is a lead for the next experiment, because one in twenty will look significant by chance.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Price the winner</div>
+<p>v8 costs 11% more per conversation and resolves 2.4 points more. At Spoke’s volume that is about $320 a year more model spend for roughly 10,000 more resolved conversations, which is cheap. Do this sum every time: an AI change that wins on quality by calling a bigger model can lose on margin, and the experiment readout is the place to show both.</p></div>
+<p class="realworld"><b>In the wild:</b> experimentation platforms such as Statsig, Eppo, GrowthBook, Optimizely and LaunchDarkly run the assignment, the SRM checks, sequential or always-valid statistics and segment readouts for you. Several now integrate with LLM observability tools so that a prompt version, a model and its traces line up with the experiment arm. The decisions in this chapter, the metric, the minimum effect, the guardrails and the segments, are still yours.</p>
+
+<h2><span class="sn">46.7</span>Lab: v5 against v8</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Plan.</b> <code>uv run spoke-ab plan</code>. If the team accepts only lifts of 3 points or more, how long is the test?</li>
+<li><b>Peeking.</b> <code>uv run spoke-ab peeking</code>. Change the daily threshold to p &lt; 0.01. Is daily peeking safe now?</li>
+<li><b>The honest run.</b> <code>uv run spoke-ab run</code>. Write the decision in two sentences, including SMS and cost.</li>
+<li><b>The broken run.</b> <code>uv run spoke-ab srm</code>. Which check stops you, and what would you look for in the logs?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch46-experiments</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-ab run
+sample ratio (chi-square)            8,986 vs 9,014   0.0  ok
+resolved                             61.1% -> 63.5%   B wins at look 5
+unsafe refunds                 0.001892 -> 0.001553   guardrail
+cost per conversation            0.0067 -> 0.007427   guardrail
+seconds to answer                    9.034 -> 10.75   guardrail
+resolved on web                      61.9% -> 67.1%   z = +5.6
+resolved on email                    63.0% -> 63.1%   z = +0.1
+resolved on sms                      57.0% -> 53.2%   z = -2.3
+$ uv run spoke-ab srm
+sample ratio (chi-square)            8,984 vs 8,514   12.6  STOP: broken split
+resolved                             61.1% -> 64.1%   B wins at look 3</pre>
+<div class="lab-pass"><b>Pass bar:</b> a written plan before the run · SRM checked first · a decision that names every guardrail and channel.</div>
+</div>
+
+<h2><span class="sn">46.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The test “won” on day three.</div><div class="pit-f">Early looks need a much higher bar. Plan the looks and use sequential bounds.</div></div>
+<div class="pit"><div class="pit-s">The winner disappeared after launch.</div><div class="pit-f">Check the sample ratio. A treatment that changes who gets logged creates fake wins.</div></div>
+<div class="pit"><div class="pit-s">“No significant difference,” so the change is harmless.</div><div class="pit-f">Underpowered tests cannot tell. Size the test for the smallest effect you care about.</div></div>
+<div class="pit"><div class="pit-s">The average went up and one group got worse.</div><div class="pit-f">Name segments in the plan and read them before shipping. Ship per segment when the stories differ.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Assignment and flags</td><td>Hash of user and experiment</td><td>Statsig, LaunchDarkly, GrowthBook, Unleash, OpenFeature</td></tr>
+<tr><td>Statistics</td><td>Listing 46.1, SRM</td><td>Eppo, Statsig, Optimizely stats engines; CUPED variance reduction; always-valid inference</td></tr>
+<tr><td>Linking arms to traces</td><td>Version on every trace (Ch. 40)</td><td>Langfuse, Braintrust, LangSmith experiment and prompt tags</td></tr>
+</tbody></table>
+
+<h2><span class="sn">46.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your A/B test shows the new prompt wins after three days. Do you ship it?”</div>
+<div class="a">Not yet. I check the sample ratio, then whether three days was a planned look and whether the result clears that look’s bar. Then I read the guardrails, cost, latency and safety, and the segments we named in the plan. Only then do I decide, and it may be to ship to some channels only.</div></div>
+<div class="qa"><div class="q">“Why not just use offline evals?”</div>
+<div class="a">Evals tell you a change is correct on known cases and catch regressions cheaply. They cannot measure how customers react, like whether people answer a clarifying question over SMS. Use evals as the gate and experiments as the judge of value.</div></div>
+<div class="qa"><div class="q">“How long should the test run?”</div>
+<div class="a">As long as the sample size for the smallest effect worth shipping says, rounded up to whole weeks so weekday and weekend traffic are both in it. Decide that before the test starts, not when the chart looks good.</div></div>
+
+<h2><span class="sn">46.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why is resolution rate a better success metric for Spoke than conversation length?</li>
+<li>How did broken logging create a fake winner?</li>
+<li>Why does daily peeking at p &lt; 0.05 find winners that are not there?</li>
+<li>Which segments would you name in the plan for your own product, and why those?</li>
+<li>What is the yearly cost of shipping v8 everywhere versus on the web only?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Write a one-page experiment plan for a change you want to make: success metric, minimum effect, sample size, looks, guardrails with limits, and named segments. Have a colleague sign it before the test starts.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add a sample-ratio check to the top of your experiment dashboard, and run one A/A test to see how often your current habits find a winner in nothing.</p>
+<p class="next"><b>Next:</b> Chapter 47 attacks Spoke: prompt injection, tool misuse and data exfiltration, and the controls that hold when the prompt does not.</p>
+</div>

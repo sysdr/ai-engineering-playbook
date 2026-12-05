@@ -29,8 +29,8 @@ def test_srm_catches_broken_logging_and_the_fake_winner():
     assert srm(5000, 5000) == 0
 
 
-def test_average_hides_the_sms_loser():
+def test_the_average_winner_hides_the_sms_loser():
     rows = {row[0]: row for row in analyze(simulate())}
-    assert rows["resolved"][2].startswith("no difference")
+    assert rows["resolved"][2] == "B wins at look 5"
     assert float(rows["resolved on sms"][2].split("= ")[1]) < -1.96
     assert float(rows["resolved on web"][2].split("= ")[1]) > 1.96
