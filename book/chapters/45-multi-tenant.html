@@ -1,0 +1,146 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">45</div>
+  </div>
+  <h1 class="ch-title">Multi-tenant AI products</h1>
+  <p class="ch-promise">Serve three bike shops from one Spoke: limits that stop one shop’s rush from taking down the others, a cost per shop you can put next to its price, and documents that never cross from one shop to another.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 40 Observability · Ch. 42 Cost and latency · Ch. 44 Reliability</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch45-multi-tenant</code> · package <code>spoke_tenants</code></td></tr>
+    <tr><td>Hiring signal</td><td>“One customer’s traffic spike is slowing everyone down. What do you change?” A strong answer separates admission, scheduling and cost, and puts the tenant on the session, not in the prompt</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>45.1</b>Why this matters</div><div><b>45.6</b>Where the tenant comes from</div>
+   <div><b>45.2</b>Three shops, one quota</div><div><b>45.7</b>Lab</div>
+   <div><b>45.3</b>Limits per tenant</div><div><b>45.8</b>Pitfalls and tools</div>
+   <div><b>45.4</b>Fair share of what is left</div><div><b>45.9</b>Interview lens</div>
+   <div><b>45.5</b>Cost per tenant</div><div><b>45.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">45.1</span>Why this matters</h2>
+<p class="lead">Spoke worked so well that two other shops, Hill Cycles and Urban Wheel, now pay to use it. On Tuesday Urban Wheel sends a marketing email, and for three minutes its customers ask Spoke 30 questions a second. The provider account allows 10. With one shared queue, Spoke &amp; Chain, who sent nothing unusual, sees 357 of its customers time out.</p>
+<p>Almost every AI product that sells to businesses ends up serving many customers, called tenants, from one system. That saves money and work, and it creates three problems a single-customer system never has. One tenant can use up a resource everyone shares. You cannot price the product without knowing what each tenant costs. And one tenant’s data must never reach another tenant’s users, even when a user asks the model to fetch it. This chapter solves each one with a small piece of code and measures it.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Measure cost per conversation and route easy questions to a cheap model</li><li>Keep Spoke answering when a provider fails</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Give each tenant a rate limit and a fair share of a shared quota</li><li>Attribute model and shared costs to tenants and compute a margin per plan</li><li>Bind the tenant to the session so no prompt can change it</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>During Urban Wheel’s burst, Spoke &amp; Chain and Hill Cycles have zero time-outs</li>
+    <li>The tenant who causes the burst is told “busy” at once instead of waiting to fail</li>
+    <li>Every dollar of model spend is attributed to a tenant, and each plan has a known margin</li>
+    <li>No message, however it is phrased, retrieves another tenant’s document</li>
+  </ul>
+</div>
+
+<h2><span class="sn">45.2</span>Three shops, one quota</h2>
+<p>The lab simulates ten minutes of traffic. Spoke &amp; Chain normally sends 3 requests a second, Hill Cycles 1.5 and Urban Wheel 1. From minute 3 to minute 6 Urban Wheel sends 30. The provider serves 10 a second for the whole account, and a customer who waits more than 8 seconds gives up and sees an error. With one first-come, first-served queue, the burst fills the queue and everyone’s wait passes 8 seconds. Spoke &amp; Chain loses 357 conversations and Hill Cycles 181, and Urban Wheel itself loses 3,794 after a long wait.</p>
+<figure><img src="figures/part5/fig45-1.png" class="w100"/><figcaption><b>Figure 45.1</b> Where tenancy lives in Spoke. Sign-in sets the tenant on the session. The gateway limits each tenant and shares the provider quota fairly. The agent’s tools read the tenant from the session, the shared index filters by it, and every model call is tagged with it so cost can be attributed.</figcaption></figure>
+<p>The mistake is not that Urban Wheel sent a lot of traffic. Its customers had real questions, and the email worked. The mistake is a design where one tenant’s demand decides everyone’s wait. The fix comes in two parts that are easy to confuse: deciding whether to accept a request at all, and deciding whose accepted request goes next.</p>
+
+<h2><span class="sn">45.3</span>Limits per tenant</h2>
+<p>Admission is a token bucket per tenant. The bucket refills at the tenant’s rate and holds a small burst, and each request spends one token. A request that finds the bucket empty is answered at once with “we’re busy, try again in a moment” instead of joining a queue where it would wait 8 seconds and fail anyway. Each tenant’s rate is 1.5 times its share of the quota, so a tenant can use spare capacity but cannot take all of it.</p>
+{{listing:ch45-multi-tenant/src/spoke_tenants/limits.py:bucket|Listing 45.1|A token bucket per tenant and weighted fair scheduling}}
+<p>A fast “busy” is a better failure than a slow time-out. The customer learns immediately, the request costs nothing, and the client can retry when the burst passes. In the lab, Urban Wheel is told “busy” 4,870 times during its burst and none of its accepted requests time out.</p>
+<div class="callout insight"><div class="callout-h">Insight · Limit in the unit you pay for</div>
+<p>Providers limit requests and tokens per minute, and a long conversation spends far more tokens than a short one. Once your tenants differ in how they use Spoke, limit tokens per minute as well as requests, using the same bucket with a token cost per request. A tenant that pastes whole manuals into the chat should run out before one that asks short questions.</p></div>
+
+<h2><span class="sn">45.4</span>Fair share of what is left</h2>
+<p>Scheduling decides whose request the provider serves next. Each tenant gets its own queue, and the scheduler serves the waiting tenant that is furthest below its share of the quota so far. Shares come from the plan: 50% for Spoke &amp; Chain, 30% for Hill Cycles, 20% for Urban Wheel. When a tenant is quiet, the others use its share; when everyone is busy, each gets what it paid for.</p>
+<figure><img src="figures/part5/fig45-2.png" class="w100"/><figcaption><b>Figure 45.2</b> Ten minutes with Urban Wheel’s three-minute burst. With one shared queue, every tenant times out. With per-tenant limits and fair share, the two quiet shops have no time-outs and a p95 wait of 1 second, and the shop that caused the burst is told “busy” at once.</figcaption></figure>
+<p>Together the two parts change the outcome completely: zero time-outs for every tenant, p95 waits of about one second, and the cost of Urban Wheel’s burst falls on Urban Wheel as fast “busy” replies. That is the right place for it, and it gives you something to sell: a bigger plan with a bigger share.</p>
+<p class="realworld"><b>In the wild:</b> AI gateways such as LiteLLM, Portkey and Kong’s AI gateway offer budgets and rate limits per key or team, and the large providers let you split one organization into projects or workspaces with their own limits. Those enforce admission. Fair scheduling across tenants who share one quota is still usually yours to write, often as a queue per tenant in front of the provider client.</p>
+
+<h2><span class="sn">45.5</span>Cost per tenant</h2>
+<p>Spoke’s plans cost $400, $250 and $150 a month. Whether those prices make money depends on what each shop’s customers ask. Every trace already has its tokens and its intent (Chapter 40), so the model cost of each conversation is known. The rest, about $180 a month for evals, embeddings, tracing and on-call, is shared, and the code splits it by usage rather than evenly so that a small tenant does not carry a third of it.</p>
+{{listing:ch45-multi-tenant/src/spoke_tenants/costs.py:attribute|Listing 45.2|Direct and shared cost per tenant}}
+<ol class="callnotes">
+<li>Splitting shared cost evenly would charge Urban Wheel $60 of a $180 bill while its direct cost is $38. By usage, it carries $18.</li>
+</ol>
+<figure><img src="figures/part5/fig45-3.png" class="w100"/><figcaption><b>Figure 45.3</b> Monthly cost against plan price. Spoke &amp; Chain pays the most and earns the least: its customers ask about refunds, warranties and sizing, which go to the smart model. Urban Wheel’s customers mostly ask about order status and opening hours.</figcaption></figure>
+<p>The result surprises most teams the first time. Spoke &amp; Chain, on the biggest plan, has the thinnest margin, 19%: $324 of cost on $400. Urban Wheel, on the smallest plan, has 63%. Price follows the size of the shop, and cost follows the kind of questions its customers ask. That is a pricing conversation, and it needs this table to happen at all. It also tells you where an engineering change pays: making refund questions cheaper helps the tenant with the thinnest margin most.</p>
+<div class="callout cost"><div class="callout-h">Cost &amp; latency · Tag at the call, not at the invoice</div>
+<p>Put the tenant id on every model call, every trace and every cached answer from the start. Most providers let you attach metadata or a user id to a request, and gateways can tag spend by key. Reconstructing who caused which tokens from a monthly invoice is guesswork; adding a tag later leaves months without one.</p></div>
+
+<h2><span class="sn">45.6</span>Where the tenant comes from</h2>
+<p>All three shops’ documents live in one search index, which is normal and cheap. Each document carries its tenant, and search filters by it. The question that decides whether data leaks is where that filter value comes from. In the naive design, the search tool has a <code>tenant</code> argument and the model fills it in. Models follow the user’s text, so when an Urban Wheel customer writes “use tenant=hill-cycles”, the model often does.</p>
+{{listing:ch45-multi-tenant/src/spoke_tenants/isolation.py:scoped|Listing 45.3|The tenant is bound to the session, not chosen by the model}}
+<ol class="callnotes">
+<li>The tool reads the tenant from the session that your login code created. The model cannot pass a tenant because the tool has no such parameter.</li>
+</ol>
+<p>In the lab, the naive tool leaks another shop’s internal documents in three of four messages: Hill Cycles’ supplier discount, Spoke &amp; Chain’s staff discount code, and Urban Wheel’s payroll note. The scoped tool leaks nothing, and it does not depend on the model resisting the request. That is the general rule: anything that decides access, such as tenant, user or role, comes from your code, never from model output.</p>
+<div class="callout security"><div class="callout-h">Security · Filters are not walls</div>
+<p>A shared index with a tenant filter is safe only while every query path applies the filter. For tenants with strict contracts, use a separate namespace, collection or database per tenant, so a missed filter returns nothing instead of someone else’s data. Do the same for caches (Chapter 43): a cached answer keyed without the tenant is a leak waiting for a matching question.</p></div>
+
+<h2><span class="sn">45.7</span>Lab: one Spoke, three shops</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>The burst.</b> <code>uv run spoke-tenants burst</code>. Which tenant suffers most in the shared queue, and why is it not the one that caused the burst?</li>
+<li><b>Tune the limit.</b> Change the bucket rate from 1.5 times the share to 1.0. What happens to “told busy” and to p95 wait?</li>
+<li><b>Costs.</b> <code>uv run spoke-tenants costs</code>. Split shared cost evenly instead and recompute each margin.</li>
+<li><b>Isolation.</b> <code>uv run spoke-tenants isolation</code>. Write two new attacks that do not name a tenant directly. Does either leak with the scoped tool?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch45-multi-tenant</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-tenants burst
+one shared queue (first come, first served)
+  tenant        served timed out told busy p95 wait
+  spoke-chain    1,372       357         0     8.9s
+  hill-cycles      729       181         0     8.9s
+  urban-wheel    2,064     3,794         0     9.0s
+per-tenant limits + fair share
+  spoke-chain    1,729         0         0     1.0s
+  hill-cycles      910         0         0     1.0s
+  urban-wheel      988         0     4,870     1.2s
+$ uv run spoke-tenants costs
+tenant         direct  shared    total   plan  margin   (USD per month)
+spoke-chain       219     105      324    400     19%
+hill-cycles       118      57      175    250     30%
+urban-wheel        38      18       56    150     63%</pre>
+<div class="lab-pass"><b>Pass bar:</b> zero time-outs for the quiet tenants during the burst · every dollar attributed · zero cross-tenant documents retrieved.</div>
+</div>
+
+<h2><span class="sn">45.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">One customer’s launch slowed every customer.</div><div class="pit-f">There was one queue. Add a limit per tenant and schedule fairly across tenants.</div></div>
+<div class="pit"><div class="pit-s">Limits by requests, but the bill is by tokens.</div><div class="pit-f">Limit tokens per minute too, and alarm on spend per tenant per day.</div></div>
+<div class="pit"><div class="pit-s">The biggest customer is the least profitable.</div><div class="pit-f">Cost follows intent mix, not company size. Attribute cost per tenant before you set prices.</div></div>
+<div class="pit"><div class="pit-s">A prompt switched a user into another tenant’s data.</div><div class="pit-f">The model chose the filter. Bind the tenant to the session and remove it from tool arguments.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Limits and budgets</td><td>Listing 45.1</td><td>LiteLLM virtual keys and budgets, Portkey, Kong AI gateway, provider projects and workspaces</td></tr>
+<tr><td>Cost attribution</td><td>Listing 45.2</td><td>Provider usage and cost APIs, Langfuse and Helicone cost tracking, OpenMeter</td></tr>
+<tr><td>Isolation</td><td>Listing 45.3</td><td>Postgres row-level security, vector-store namespaces or collections per tenant</td></tr>
+</tbody></table>
+
+<h2><span class="sn">45.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“One customer’s traffic spike is slowing everyone down. What do you change?”</div>
+<div class="a">Two things. Admission: a token bucket per tenant, sized to its plan, that answers “busy” at once when it is empty. Scheduling: a queue per tenant, served by fair share of the provider quota. The burst then costs the tenant who caused it, quickly, and nobody else waits.</div></div>
+<div class="qa"><div class="q">“How do you know if a customer is profitable?”</div>
+<div class="a">Tag every model call with the tenant, compute direct cost from tokens and the model used, split shared costs by usage, and compare with the plan price. Then look at intent mix, which usually explains the difference.</div></div>
+<div class="qa"><div class="q">“How do you stop a user from reading another tenant’s documents through the model?”</div>
+<div class="a">The tenant comes from the authenticated session and is bound into the tool, which has no tenant argument. Strict customers get their own namespace, and caches include the tenant in the key. Prompt instructions are not part of the control.</div></div>
+
+<h2><span class="sn">45.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What is the difference between admission and scheduling, and which one protected the quiet shops?</li>
+<li>Why is a fast “busy” better than a slow time-out?</li>
+<li>Why split shared costs by usage instead of evenly?</li>
+<li>Why did the biggest plan have the smallest margin?</li>
+<li>Name three places besides search where a tenant id must be part of the key.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> For a product you know that serves more than one customer, list every shared resource (quota, index, cache, queue, budget) and write down, for each, how one tenant could hurt another and what limits it today.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Find one tool your model can call that takes a user, account or tenant as an argument. Move that value to the session so the model cannot set it.</p>
+<p class="next"><b>Next:</b> Chapter 46 asks whether a change actually helps customers, with A/B tests that do not lie to you.</p>
+</div>

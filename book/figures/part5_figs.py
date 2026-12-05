@@ -422,6 +422,84 @@ def f44_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 45
+@fig("fig45-1")
+def f45_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    for i, (t, c) in enumerate([("Spoke &amp; Chain", "50%"), ("Hill Cycles", "30%"), ("Urban Wheel", "20%")]):
+        o += node(20, 40 + i * 80, 130, 56, t, "share " + c, size=11)
+        o += path([(150, 68 + i * 80), (195, 128 + i * 20)])
+    o += node(200, 105, 130, 86, "Sign-in", "sets session.tenant", size=11)
+    o += path([(330, 148), (370, 148)])
+    o += group(375, 40, 230, 220, "GATEWAY")
+    o += node(395, 75, 190, 60, "Bucket per tenant", "empty: say busy now", accent=True, size=11)
+    o += path([(490, 135), (490, 160)])
+    o += node(395, 165, 190, 60, "Fair-share queues", "furthest below share next", accent=True, size=11)
+    o += path([(585, 195), (640, 195)])
+    o += node(645, 160, 150, 70, "Spoke agent", "tools bound to session", size=11)
+    o += path([(795, 195), (825, 195)])
+    o += node(830, 160, 150, 70, "Provider", "10 req/s, whole account", size=11)
+    o += path([(720, 230), (720, 270)])
+    o += store(645, 275, 150, 66, "Shared index", "filter: session tenant", accent=True)
+    o += path([(905, 160), (905, 131)], muted=True)
+    o += store(830, 60, 150, 66, "Cost ledger", "every call tagged")
+    o += note(905, 262, "tenant id on calls,", MUTED, 9)
+    o += note(905, 278, "traces and cache keys", MUTED, 9)
+    o += note(265, 215, "never from the prompt", WARN, 9, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig45-2")
+def f45_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    tenants = ["spoke-chain", "hill-cycles", "urban-wheel"]
+    data = [("ONE SHARED QUEUE", [(1372, 357, 0), (729, 181, 0), (2064, 3794, 0)]),
+            ("PER-TENANT LIMITS + FAIR SHARE", [(1729, 0, 0), (910, 0, 0), (988, 0, 4870)])]
+    sc = 0.06
+    for k, (title, rows) in enumerate(data):
+        x0 = 30 + k * 490
+        o += text(x0, 30, title, 10, 700, MUTED, anchor="start", spacing="1.2")
+        for i, (t, (srv, to, busy)) in enumerate(zip(tenants, rows)):
+            y = 50 + i * 70
+            o += text(x0, y + 14, t, 9.5, 600, INK, anchor="start")
+            x = x0
+            for v, kind in ((srv, 0), (to, 1), (busy, 2)):
+                if v:
+                    o += bar(x, y + 24, v * sc * 0.6, 22, accent=kind == 0, warn=kind == 1, hatch=kind == 2)
+                    x += v * sc * 0.6
+            o += text(x + 8, y + 36, f"{srv:,} served" + (f" · {to:,} timed out" if to else "")
+                      + (f" · {busy:,} busy" if busy else ""), 9, 600 if to else 500, WARN if to else INK, anchor="start")
+    o += bar(30, 286, 16, 14, accent=True) + text(54, 293, "served", 9.5, 500, INK, anchor="start")
+    o += bar(140, 286, 16, 14, warn=True) + text(164, 293, "timed out after 8 s", 9.5, 500, INK, anchor="start")
+    o += bar(330, 286, 16, 14, hatch=True) + text(354, 293, "told busy at once", 9.5, 500, INK, anchor="start")
+    o += note(760, 293, "10 minutes · Urban Wheel bursts to 30 req/s for 3", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig45-3")
+def f45_3():
+    W, H = 1000, 260
+    o = head(W, H)
+    rows = [("Spoke &amp; Chain", 219, 105, 400, "19%"), ("Hill Cycles", 118, 57, 250, "30%"), ("Urban Wheel", 38, 18, 150, "63%")]
+    x0, sc = 170, 1.6
+    for v in (0, 100, 200, 300, 400):
+        o += line(x0 + v * sc, 30, x0 + v * sc, 210, INK if v == 0 else FAINT, 1.2 if v == 0 else 1)
+        o += text(x0 + v * sc, 226, f"${v}", 9, 500, MUTED)
+    for i, (t, d, sh, plan, m) in enumerate(rows):
+        y = 45 + i * 55
+        o += text(x0 - 14, y + 16, t, 10, 600, INK, anchor="end")
+        o += bar(x0, y, d * sc, 30, accent=True) + bar(x0 + d * sc, y, sh * sc, 30, hatch=True)
+        o += line(x0 + plan * sc, y - 6, x0 + plan * sc, y + 36, INK, 2.2)
+        o += text(x0 + plan * sc + 10, y + 11, f"plan ${plan}", 9.5, 600, INK, anchor="start")
+        o += text(x0 + plan * sc + 10, y + 27, f"margin {m}", 9.5, 700, WARN if i == 0 else OK, anchor="start")
+    o += bar(170, 240, 16, 14, accent=True) + text(194, 247, "direct model cost", 9.5, 500, INK, anchor="start")
+    o += bar(340, 240, 16, 14, hatch=True) + text(364, 247, "shared cost, split by usage", 9.5, 500, INK, anchor="start")
+    o += note(800, 247, "USD per month", MUTED, 9.5)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]
