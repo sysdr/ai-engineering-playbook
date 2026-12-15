@@ -33,6 +33,7 @@ members = [
     "spoke-choose",
     "spoke-churn",
     "spoke-coder",
+    "spoke-context",
     "spoke-cost",
     "spoke-dataprep",
     "spoke-diary",
@@ -4005,6 +4006,17 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
 ]
+
+[[package]]
+name = "spoke-context"
+version = "0.1.0"
+source = { editable = "chapters/ch11-context" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-cost"

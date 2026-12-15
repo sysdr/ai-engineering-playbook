@@ -258,6 +258,59 @@ def f10_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 11
+@fig("fig11-1")
+def f11_1():
+    W, H = 1000, 380
+    o = head(W, H)
+    cols = [("NAIVE TRUNCATION", [("history (newest part)", 250, False, False), ("question", 26, True, False)],
+             "cut from the front: rules and help gone"),
+            ("NEWEST TURNS", [("rules", 26, True, False), ("3 help sections", 90, False, False),
+                              ("recent turns only", 150, False, False), ("question", 26, True, False)],
+             "order # said dozens of turns ago: gone"),
+            ("BUDGETER", [("rules", 26, True, False), ("help sections that fit", 96, False, True),
+                          ("case notes: order #6705", 34, True, True), ("last 4 turns", 50, False, False),
+                          ("question", 26, True, False), ("unused", 44, False, False)],
+             "everything needed, 796 tokens of 1,200")]
+    for k, (title, blocks, foot) in enumerate(cols):
+        x = 20 + k * 330
+        o += text(x, 22, title, 9, 600, MUTED, anchor="start", spacing="1")
+        y = 40
+        for label, hgt, must, acc in blocks:
+            if label == "unused":
+                o += (f'<rect x="{x}" y="{y}" width="290" height="{hgt}" rx="4" fill="url(#hatch)" '
+                      f'stroke="{FAINT}"/>')
+                o += text(x + 145, y + hgt / 2, "room to spare", 9, 500, MUTED)
+            else:
+                o += node(x, y, 290, hgt - 4, label, accent=acc, size=9.5)
+            y += hgt
+        o += line(x - 6, 40, x - 6, 320, INK, 1.4)
+        o += text(x + 145, 345, foot, 9, 600, WARN if k < 2 else ACCENT)
+    o += note(500, 370, "Same 1,200-token budget, same chat. Top of each column is the start of the context.", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig11-2")
+def f11_2():
+    W, H = 1000, 320
+    o = head(W, H)
+    rows = [("naive truncation", 45, 0, 0), ("newest turns", 0, 80, 100), ("budgeter", 100, 90, 100)]
+    heads = ["order # kept", "policy fact kept", "rules kept"]
+    x0 = 200
+    for j, hname in enumerate(heads):
+        o += text(x0 + j * 250 + 75, 30, hname, 9.5, 600, MUTED)
+    for i, (name, *vals) in enumerate(rows):
+        y = 60 + i * 60
+        o += text(x0 - 15, y + 16, name, 10, 600, ACCENT if name == "budgeter" else INK, anchor="end")
+        for j, v in enumerate(vals):
+            x = x0 + j * 250
+            o += bar(x, y, 150, 32) + bar(x, y, 150 * v / 100, 32, accent=name == "budgeter", warn=v < 50)
+            o += text(x + 160, y + 16, f"{v}%", 9.5, 700, INK, anchor="start")
+    o += note(500, 270, "20 chats with 25 to 40 exchanges each, budget 1,200 tokens. The 10% the budgeter misses is a", MUTED, 9)
+    o += note(500, 290, "retrieval miss: “swap it for a bigger frame” shares no words with the exchanges article.", MUTED, 9)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
