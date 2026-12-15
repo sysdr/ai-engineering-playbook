@@ -10,3 +10,4 @@ book/sample.html
 book/part*.html
 book/*.pdf
 .spoke-mlops/
+dist/
