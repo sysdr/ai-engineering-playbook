@@ -11,8 +11,8 @@ from spoke_choose import cases, tasks
 # --8<-- [start:tool]
 REFUND_TOOL = {"type": "function", "function": {
     "name": "refund_quote",
-    "description": "Exact refund for one returned item under Spoke & Chain policy. Call once "
-                   "per item. Never compute refunds yourself.",
+    "description": "Exact refund for one returned item under Spoke & Chain policy. "
+                   "Call once per item. Never compute refunds yourself.",
     "parameters": {"type": "object", "additionalProperties": False, "properties": {
         "kind": {"enum": ["bike", "part", "clothing", "battery", "custom"]},
         "price": {"type": "number", "description": "price paid, USD"},

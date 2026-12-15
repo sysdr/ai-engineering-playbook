@@ -51,7 +51,7 @@
 
 <h2><span class="sn">13.3</span>Valid is not correct</h2>
 <p>The naive version asks once and calls <code>json.loads</code> on the reply. On the 40 invoices it accepts only 26. The other 14 fail on format: JSON wrapped in a Markdown code fence, a friendly “Here is the extracted invoice:” before it, a total written as “$1,349.34”, a date written out in words, or a missing due date on the email-style invoices that say “Net 45 days” instead of a date.</p>
-<p>Worse, 2 of the 26 accepted invoices are wrong, and nothing noticed. One has a purchase-order number the invoice never mentions; the model saw that most invoices had one and supplied a plausible one. Another has a total $9.00 off. Both are perfectly formed JSON. This is the central lesson of the chapter: a schema checks shape, and the most expensive errors have the right shape.</p>
+<p>Worse, 2 of the 26 accepted invoices are wrong, and nothing noticed. One has a purchase-order number the invoice never mentions, because the model saw that most invoices had one and supplied a plausible one, and a total $9.00 off. The other has the same $9.00 slip in its total. Both are perfectly formed JSON. This is the central lesson of the chapter: a schema checks shape, and the most expensive errors have the right shape.</p>
 {{listing:ch13-structured-output/src/spoke_extract/schema.py:checks|Listing 13.2|Checks the schema cannot express}}
 <ol class="callnotes">
 <li>Arithmetic: the lines must add up to the subtotal, and subtotal plus tax to the total. Documents carry their own checksums; use them.</li>
