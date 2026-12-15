@@ -278,6 +278,102 @@ def f54_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 55
+@fig("fig55-1")
+def f55_1():
+    W, H = 1000, 380
+    o = head(W, H)
+    o += group(15, 15, 970, 165, "DPO · LEARN FROM PAIRS")
+    o += node(35, 60, 170, 90, "staff correction", "ticket · right · wrong", size=11)
+    o += path([(205, 105), (240, 105)])
+    o += node(245, 45, 170, 52, "policy", "log p(right), log p(wrong)", accent=True, size=11)
+    o += node(245, 112, 170, 52, "frozen reference", "same, never updated", size=11)
+    o += path([(415, 71), (455, 71), (455, 95)], accent=True) + path([(415, 138), (455, 138), (455, 115)])
+    o += node(460, 78, 200, 54, "margin", "how much more we now prefer right", size=11)
+    o += path([(660, 105), (700, 105)])
+    o += node(705, 78, 260, 54, "loss = −log σ(β · margin)", "β: how far it may move", accent=True, size=11)
+    o += group(15, 195, 970, 170, "GRPO · LEARN FROM A CHECKER")
+    o += node(35, 245, 130, 70, "ticket", size=12)
+    o += path([(165, 280), (200, 280)])
+    o += node(205, 235, 170, 90, "sample 8 answers", "from the policy", accent=True, size=11)
+    o += path([(375, 280), (410, 280)])
+    o += node(415, 235, 160, 90, "checker", "1 if right, else 0", size=11)
+    o += path([(575, 280), (610, 280)])
+    o += node(615, 235, 160, 90, "advantage", "reward − group mean", size=11)
+    o += path([(775, 280), (810, 280)])
+    o += node(815, 235, 150, 90, "update", "+ KL to reference", accent=True, size=11)
+    o += note(495, 345, "all 8 right or all 8 wrong: no signal, skip", WARN, 9, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig55-2")
+def f55_2():
+    W, H = 1000, 350
+    o = head(W, H)
+    rows = [("router as shipped", 51.0, 53.5, 71), ("SFT on the fixes", 88.2, 39.5, 72), ("DPO, β 0.1", 78.8, 42.8, 73),
+            ("GRPO, checks correct", 65.5, 39.8, 84), ("GRPO, checks format", 44.2, 34.8, 96)]
+    o += text(20, 22, "ACCURACY ON CORRECTED WORDING VS WORDING NOBODY CORRECTED", 9, 600, MUTED, anchor="start", spacing="1")
+    x0, sc = 190, 3.6
+    for i, (lab, a, b, v) in enumerate(rows):
+        y = 45 + i * 58
+        o += text(x0 - 10, y + 22, lab, 10, 600, INK, anchor="end")
+        o += bar(x0, y, a * sc, 20, accent=True) + text(x0 + a * sc + 6, y + 10, f"{a:.0f}%", 9, 700, ACCENT, anchor="start")
+        o += bar(x0, y + 22, b * sc, 20, warn=True) + text(x0 + b * sc + 6, y + 32, f"{b:.0f}%", 9, 600, WARN, anchor="start")
+    o += bar(560, 30, 14, 12, accent=True) + note(580, 36, "corrected wording", ACCENT, 8.5, anchor="start")
+    o += bar(560, 50, 14, 12, warn=True) + note(580, 56, "never-corrected wording", WARN, 8.5, anchor="start")
+    o += group(720, 80, 260, 240, "REWARD HACKING")
+    o += note(850, 120, "reward checks only the format", INK, 9.5, weight=600)
+    o += note(850, 150, "reward: 74% → 100%", OK, 10, weight=700)
+    o += note(850, 175, "accuracy: 51% → 44%", WARN, 10, weight=700)
+    o += note(850, 215, "the model learned to say", MUTED, 9)
+    o += note(850, 233, "an intent, any intent", MUTED, 9)
+    o += note(850, 275, "a checker gets exactly", INK, 9.5, weight=600)
+    o += note(850, 293, "what it asks for", INK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 56
+@fig("fig56-1")
+def f56_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 110, 130, 76, "tickets", "1,600 labeled", size=11)
+    o += path([(145, 148), (175, 148)])
+    o += node(180, 110, 140, 76, "+ rewrites", "1,600 synthetic", accent=True, size=11)
+    o += path([(320, 148), (350, 148)])
+    o += node(355, 110, 150, 76, "near-dup filter", "MinHash + LSH", accent=True, size=11)
+    o += note(430, 205, "3,200 → 1,237", INK, 10, weight=700)
+    o += note(430, 223, "61% were near-copies", MUTED, 9)
+    o += path([(505, 148), (535, 148)])
+    o += node(540, 110, 150, 76, "5-gram filter", "vs the test set", accent=True, size=11)
+    o += note(615, 205, "caught 189 of 200 leaks", INK, 10, weight=700)
+    o += path([(690, 148), (720, 148)])
+    o += node(725, 110, 140, 76, "fuzzy filter", "character 4-grams", accent=True, size=11)
+    o += note(795, 205, "caught the last 11", INK, 10, weight=700)
+    o += note(795, 223, "(typos broke the 5-grams)", MUTED, 9)
+    o += path([(865, 148), (895, 148)])
+    o += node(900, 110, 85, 76, "train", "1,211", size=11)
+    o += node(470, 25, 180, 44, "200 leaked test tickets", size=10, dashed=True)
+    o += path([(560, 69), (560, 108)], muted=True, dashed=True)
+    o += note(500, 270, "every filter is measured: how many it removed, and how many of those it should have", OK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig56-2")
+def f56_2():
+    W, H = 1000, 320
+    o = head(W, H)
+    o += text(20, 22, "ROUTER ACCURACY ON NEW WORDING, SAME TRAINING STEPS", 9, 600, MUTED, anchor="start", spacing="1")
+    rows = [("original (Ch. 53)", 53.5), ("+ synthetic rewrites", 45.0), ("+ near-duplicates removed", 53.8),
+            ("+ leaked test wording", 99.2), ("+ 5-gram decontamination", 68.5), ("+ fuzzy match too", 56.5)]
+    o += hbars(20, 45, rows, 5.0, h=28, gap=12, label_w=230, fmt="{}%", warn_rows=(3, 4))
+    o += line(250 + 53.5 * 5, 38, 250 + 53.5 * 5, 285, INK, 1, dashed=True)
+    o += note(250 + 53.5 * 5, 300, "honest baseline", MUTED, 8.5)
+    o += note(870, 180, "inflated by leaked", WARN, 9.5, weight=600)
+    o += note(870, 198, "test wording", WARN, 9.5, weight=600)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

@@ -1,0 +1,155 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">55</div>
+  </div>
+  <h1 class="ch-title">Preference tuning and RL: DPO, GRPO</h1>
+  <p class="ch-promise">Teach the router from its mistakes. Staff corrections become preference pairs for DPO, a checker becomes the reward for GRPO, and a checker that asks for the wrong thing shows you reward hacking on a model small enough to watch it happen.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 53 Fine-tuning · Ch. 37 Human in the loop</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch55-preference-rl</code> · package <code>spoke_prefs</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Explain DPO and GRPO, and when you would use each.” A strong answer names the reference model, what the reward checks, and how it can be gamed</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>55.1</b>Why this matters</div><div><b>55.6</b>Reward hacking</div>
+   <div><b>55.2</b>Corrections are data</div><div><b>55.7</b>Lab</div>
+   <div><b>55.3</b>DPO</div><div><b>55.8</b>Pitfalls and tools</div>
+   <div><b>55.4</b>When DPO goes wrong</div><div><b>55.9</b>Interview lens</div>
+   <div><b>55.5</b>GRPO and verifiable rewards</div><div><b>55.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">55.1</span>Why this matters</h2>
+<p class="lead">Spoke’s router has been live for a month. When it misroutes a ticket, a staff member drags it to the right queue, and the system logs the ticket, the router’s answer and the fix. That log is the most valuable training data Spoke has: real tickets, real mistakes, and the right answer from someone who knows.</p>
+<p>Supervised fine-tuning can use the right answers. Preference tuning also uses the wrong ones: it teaches the model to prefer the fix over the mistake it actually made. Reinforcement learning goes further and needs no answers at all, only a way to check them. These are the methods behind how frontier models are aligned and taught to reason: RLHF and DPO for preferences, and GRPO with verifiable rewards for math and code. This chapter runs both on the router, and measures what they buy and what they break.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Fine-tune the router and test it on new wording</li><li>Collect human corrections in a review queue</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Turn corrections into DPO pairs and train on them</li><li>Explain the reference model and beta, and spot DPO going wrong</li><li>Train with GRPO against a checker, with group baselines and a KL penalty</li><li>Recognize reward hacking, and write checkers that resist it</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every method is scored on the corrected wording and on wording nobody corrected</li>
+    <li>You have watched log p(chosen) during DPO, at two learning rates</li>
+    <li>GRPO’s reward rises during training, and you can say whether accuracy rose with it</li>
+    <li>You can show a reward that went up while the model got worse</li>
+  </ul>
+</div>
+
+<h2><span class="sn">55.2</span>Corrections are data</h2>
+<p>The feedback log has 240 tickets in three wordings per intent that the router never trained on, such as “where is my money for the saddle” and “the login code never shows up”. The router gets 51% of them right. The other 107 are corrections: the ticket, the intent staff chose, and the intent the router said. Each correction is a preference pair: for this ticket, the right intent is preferred to the wrong one.</p>
+<p>The test that matters has two halves. New tickets in the corrected wording show whether the model learned from the corrections. Tickets in Chapter 53’s held-out wording, which nobody corrected, show whether it learned anything general, or just memorized the fixes and lost ground elsewhere. Every method gets both numbers.</p>
+<div class="callout insight"><div class="callout-h">Insight · A correction knows what went wrong</div>
+<p>A labeled example says “this ticket is refund”. A correction also says “and the model thought it was returns”. That second half is exactly where the model’s probability is misplaced, so preference methods can move it directly. Log the model’s answer next to every human fix, not just the fix. It costs one column, and it turns a label into a pair.</p></div>
+
+<h2><span class="sn">55.3</span>DPO</h2>
+<p>RLHF, the original recipe, trains a separate reward model on human preferences and then optimizes the language model against it with PPO. Direct Preference Optimization (DPO, 2023) showed that the same objective can be optimized directly from the pairs, with no reward model and no sampling. The loss compares two log probabilities, for the chosen and the rejected answer, under the model being trained and under a frozen copy of where it started.</p>
+{{listing:ch55-preference-rl/src/spoke_prefs/dpo.py:dpo|Listing 55.1|The DPO loss}}
+<ol class="callnotes">
+<li>The reference is the starting model, frozen. Without it, the cheapest way to win is to make the rejected answer impossible, and the model would distort itself to do so.</li>
+<li>The margin is how much more the model now prefers chosen over rejected, compared with how much the reference did. At the start it is exactly zero, and the loss is log 2.</li>
+<li>Beta scales the margin. A small beta lets the model drift further from the reference before the loss is satisfied.</li>
+<li>The second return value tracks whether the chosen answer itself became more likely. The margin can grow while it falls: Section 55.4.</li>
+</ol>
+<p>Trained for 150 steps on the 107 corrections, DPO takes accuracy on the corrected wording from 51% to 79%. Plain supervised fine-tuning on the correct answers alone reaches 88%, and both lose ground on the wording nobody corrected: from 53.5% to 43% for DPO and 40% for SFT. The model learned the fixes and forgot some of what it knew.</p>
+<figure><img src="figures/part6/fig55-1.png" class="w100"/><figcaption><b>Figure 55.1</b> Two ways to learn from feedback. DPO compares the policy with a frozen reference on pairs of answers. GRPO samples a group of answers, scores each with a checker, and pushes up the ones that beat the group’s average, with a penalty for drifting from the reference.</figcaption></figure>
+
+<h2><span class="sn">55.4</span>When DPO goes wrong</h2>
+<p>DPO only cares about the gap between chosen and rejected. It does not care whether the chosen answer gets more likely or whether both get less likely, with the rejected one falling faster. With a learning rate of 1e-4, the chosen intent’s log probability rises by 3.6 over training, and 70% of the router’s generated answers are still valid intent names. Raise the learning rate to 1e-3 and the picture changes. Log p(chosen) climbs to +4.3 by step 30, then slides back to −0.15 by the end, while the margin keeps growing. Only 2% of generated answers are still an intent name; the rest are fragments.</p>
+<div class="callout insight"><div class="callout-h">Insight · Watch the chosen answer, not just the loss</div>
+<p>A falling DPO loss says the gap is growing. It does not say the model is getting better at saying the right thing. Log the change in log p(chosen) alongside the loss, and check generations, not just scores. If chosen falls, lower the learning rate, raise beta, or add a supervised term on the chosen answers; several published DPO variants do exactly that.</p></div>
+
+<h2><span class="sn">55.5</span>GRPO and verifiable rewards</h2>
+<p>Some answers can be checked by a program. A math answer can be compared with the solution, code can be run against tests, and a routing answer can be compared with the queue staff chose. When a checker exists, you do not need pairs. You need the model to try, and the checker to grade. This is reinforcement learning with verifiable rewards, and GRPO (Group Relative Policy Optimization), introduced by DeepSeek in 2024 and used for DeepSeek-R1, is the most common way to do it.</p>
+{{listing:ch55-preference-rl/src/spoke_prefs/grpo.py:grpo|Listing 55.2|One GRPO step}}
+<ol class="callnotes">
+<li>Eight answers are sampled for the same ticket and graded. Each answer’s advantage is how much better it did than the group’s average, so no separate value model is needed.</li>
+<li>A KL penalty, estimated per token, measures how far the policy has moved from the reference.</li>
+<li>Answers that beat the group become more likely, those below become less likely, and the penalty keeps the model near where it started.</li>
+</ol>
+<p>Over 300 steps on the corrected tickets, the mean reward rises from 23% to 30%, and accuracy on the corrected wording from 51% to 66%. Learning is slow for a reason: when all eight answers are wrong, or all right, every advantage is zero and the step is skipped. A model that almost never gets a ticket right gets almost no signal. RL sharpens what a model can sometimes do; it does not teach what it cannot do at all.</p>
+{{listing:ch55-preference-rl/src/spoke_prefs/grpo.py:reward|Listing 55.3|Two checkers}}
+<ol class="callnotes">
+<li>The format checker pays for any valid intent name.</li>
+<li>The correctness checker pays only for the right one.</li>
+</ol>
+
+<h2><span class="sn">55.6</span>Reward hacking</h2>
+<p>Train GRPO with the format checker and the model does exactly what it is paid for. Mean reward climbs from 74% to 100%: every answer is now a valid intent. Accuracy on the corrected wording falls from 51% to 44%, and on the other wording from 53.5% to 35%. The model learned to say an intent, any intent, and the easiest way to do that is to favor a few: shipping, sizing and order now make up three-quarters of its answers.</p>
+<figure><img src="figures/part6/fig55-2.png" class="w100"/><figcaption><b>Figure 55.2</b> Every method learns from the corrections and loses ground on wording nobody corrected. The format-only checker is hacked: its reward reaches 100% while the router gets worse.</figcaption></figure>
+<p>This is the most important failure in RL, and it scales. Frontier labs report models that learn to special-case unit tests instead of fixing code, to claim success without checking, and to write answers that please a reward model rather than a person. The defense is the same at every size: reward what you actually want, check it with something the model cannot game, and always measure a held-out score that the reward does not see.</p>
+<div class="callout security"><div class="callout-h">Security · A reward is an attack surface</div>
+<p>Anything the model can influence in its own grading, it will eventually exploit: a judge prompt it can address, a test file it can edit, a format the checker parses loosely. Keep graders outside the model’s reach, run them in a sandbox, and audit samples of high-reward outputs by hand. The ones that score best and look strangest are where the hacks are.</p></div>
+<p class="realworld"><b>In the wild:</b> DeepSeek-R1 (January 2025) trained reasoning largely with GRPO on math and code checkers, and open reproductions followed within weeks. Since then, RL with verifiable rewards has become a standard stage in training frontier models, and libraries such as TRL, verl and OpenRLHF implement GRPO and its variants for open models. For preference data, DPO and its relatives remain the default because they need no sampling during training.</p>
+
+<h2><span class="sn">55.7</span>Lab: learn from corrections</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Compare.</b> <code>uv run spoke-prefs compare</code> (about 2 minutes). Which method would you ship, given both columns?</li>
+<li><b>Watch DPO.</b> <code>uv run spoke-prefs trace --lr 1e-4</code>, then <code>--lr 1e-3</code>. Find the step where chosen starts to fall.</li>
+<li><b>Beta.</b> Rerun the high learning rate with <code>--beta 0.5</code>. Does the collapse go away?</li>
+<li><b>Hack it.</b> Write a third checker that a lazy model could game in a different way, and say what it would learn.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch55-preference-rl</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-prefs compare
+107 corrections from 240 feedback tickets
+method                   fixed wording new wording  valid p(chosen)  secs
+router as shipped                51.0%       53.5%    71%               0
+SFT on the fixes                 88.2%       39.5%    72%               6
+DPO, beta 0.1                    78.8%       42.8%    73%     +3.58    24
+GRPO, checks correct             65.5%       39.8%    84%              12
+GRPO, checks format              44.2%       34.8%    96%              12
+                         answers it gives: shipping 43, sizing 39, order 36, returns 23
+GRPO, checks correct: mean reward 23% first 50 steps, 30% last 50
+GRPO, checks format: mean reward 74% first 50 steps, 100% last 50
+$ uv run spoke-prefs trace --lr 1e-3
+step    0  change in log p(chosen) +0.00
+step   30  change in log p(chosen) +4.31
+step   60  change in log p(chosen) +2.02
+step  149  change in log p(chosen) -0.15
+answers that are a valid intent: 2%</pre>
+<div class="lab-pass"><b>Pass bar:</b> both tables reproduced · the step where chosen starts to fall, named · a third checker and the behavior it would reward.</div>
+</div>
+
+<h2><span class="sn">55.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The DPO loss is going down nicely.</div><div class="pit-f">Track log p(chosen) and read generations. The margin can grow while the model breaks.</div></div>
+<div class="pit"><div class="pit-s">The reward reached 100%.</div><div class="pit-f">Check a held-out score the reward cannot see. Ours reached 100% while accuracy fell.</div></div>
+<div class="pit"><div class="pit-s">RL from a model that almost never succeeds.</div><div class="pit-f">Groups that are all wrong give no signal. Fine-tune first, then use RL to sharpen.</div></div>
+<div class="pit"><div class="pit-s">Only the corrected cases are tested.</div><div class="pit-f">Test wording nobody corrected too. Every method here lost ground on it.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Preference tuning</td><td>Listing 55.1</td><td>TRL DPOTrainer, ORPO, KTO, SimPO, hosted DPO in OpenAI and Vertex AI</td></tr>
+<tr><td>RL with checkers</td><td>Listing 55.2</td><td>TRL GRPOTrainer, verl, OpenRLHF, Unsloth GRPO</td></tr>
+<tr><td>Collecting feedback</td><td>Section 55.2</td><td>Argilla, Label Studio, the review queue from Ch. 37</td></tr>
+</tbody></table>
+
+<h2><span class="sn">55.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Explain DPO.”</div>
+<div class="a">Given pairs of a preferred and a rejected answer, DPO raises the policy’s log-probability gap between them relative to a frozen reference model, through a sigmoid scaled by beta. It needs no reward model and no sampling. Watch the chosen answer’s own probability: it can fall while the gap grows, and with too high a learning rate our router stopped producing valid answers.</div></div>
+<div class="qa"><div class="q">“How does GRPO differ from PPO?”</div>
+<div class="a">PPO needs a value model to estimate how good each state is. GRPO samples a group of answers per prompt and uses the group’s mean reward as the baseline, so each answer’s advantage is its reward minus the group mean. It keeps a KL penalty to a reference model and needs a reward, often a program that checks the answer.</div></div>
+<div class="qa"><div class="q">“What is reward hacking?”</div>
+<div class="a">The model maximizes the reward without doing the task. Our format-only checker reached 100% reward while routing accuracy fell from 51% to 44%. Reward the real goal, keep the grader out of the model’s reach, and track a held-out score the reward does not see.</div></div>
+
+<h2><span class="sn">55.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What does a correction contain that a label does not?</li>
+<li>Why does DPO need a frozen reference model?</li>
+<li>How can the DPO margin grow while the chosen answer gets less likely?</li>
+<li>Why does GRPO skip groups where every answer got the same reward?</li>
+<li>What did the format-only checker teach the router?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Find a place in your product where users or staff correct an AI output. Log the output next to each correction for a week, then estimate how many DPO pairs that gives you per month, and write the checker you would use for RL if one is possible.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>For every reward, judge or automatic grader you use, write down one way a model could score well without doing the job. Then add a check, or a held-out measure, that would catch it.</p>
+<p class="next"><b>Next:</b> Chapter 56 attacks the router’s weak spot, wording it has never seen, from the data side: synthetic tickets, deduplication, and a test set kept clean.</p>
+</div>

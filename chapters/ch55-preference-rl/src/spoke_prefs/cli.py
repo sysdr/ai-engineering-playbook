@@ -71,9 +71,11 @@ def cmd_trace(a):
     """Watch DPO: the margin grows while chosen's own probability may fall."""
     tok = base.tokenizer()
     p, ref, cfg = load()
-    trace, _ = dpo.train_dpo(p, ref, cfg, tok, corrections(p, cfg, tok), steps=a.steps, beta=a.beta)
-    for s in range(0, a.steps, max(1, a.steps // 10)):
+    trace, _ = dpo.train_dpo(p, ref, cfg, tok, corrections(p, cfg, tok), steps=a.steps, beta=a.beta, lr=a.lr)
+    for s in list(range(0, a.steps, max(1, a.steps // 5))) + [a.steps - 1]:
         print(f"step {s:>4}  change in log p(chosen) {trace[s]:+.2f}")
+    said = grpo.greedy(p, cfg, tok, [t for t, _ in tickets.make(160, "test")])
+    print(f"answers that are a valid intent: {np.mean([x in tickets.INTENTS for x in said]):.0%}")
 
 
 def main(argv=None):
@@ -82,6 +84,7 @@ def main(argv=None):
     sub.add_parser("compare")
     s = sub.add_parser("trace"); s.add_argument("--steps", type=int, default=150)
     s.add_argument("--beta", type=float, default=0.1)
+    s.add_argument("--lr", type=float, default=1e-4)
     a = ap.parse_args(argv)
     {"compare": cmd_compare, "trace": cmd_trace}[a.cmd](a)
 
