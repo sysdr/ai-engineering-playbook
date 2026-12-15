@@ -132,15 +132,18 @@ class Tensor:
 
     # ------------------------------------------------------------ autograd
     def backward(self):
-        order, seen = [], set()
-
-        def visit(t):
-            if id(t) not in seen:
-                seen.add(id(t))
-                for p in t._parents:
-                    visit(p)
+        # Topological order with an explicit stack. A recursive inner function
+        # would refer to itself, a reference cycle that keeps the whole graph
+        # (every activation) alive until Python's cycle collector happens to run.
+        order, seen, stack = [], set(), [(self, False)]
+        while stack:
+            t, done = stack.pop()
+            if done:
                 order.append(t)
-        visit(self)
+            elif id(t) not in seen:
+                seen.add(id(t))
+                stack.append((t, True))
+                stack.extend((p, False) for p in reversed(t._parents))
         self.grad = np.ones_like(self.data)
         for t in reversed(order):
             if t._backward is not None and t.grad is not None:
