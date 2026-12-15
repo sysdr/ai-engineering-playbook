@@ -322,6 +322,61 @@ def f68_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 69
+@fig("fig69-1")
+def f69_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    stages = [("claim", "paper, post, launch"), ("brief", "5 checks, one page"),
+              ("spike", "≤ 10 days, kill criteria"), ("build", "eval-gated"),
+              ("measure", "against the target")]
+    for i, (t, sub) in enumerate(stages):
+        x = 15 + i * 197
+        o += node(x, 30, 180, 64, t, sub, accent=i in (1, 2), size=11)
+        if i < 4:
+            o += path([(x + 180, 62), (x + 197, 62)], accent=True)
+    rows = [("contextual retrieval", "ready", "build now"), ("distilled router", "ready", "build now"),
+            ("voice channel", "fix 3 issues", "spike first"),
+            ("speculative decoding", "not our stack", "drop"),
+            ("long context, no RAG", "no kill criteria", "drop")]
+    o += text(20, 130, "FIVE IDEAS", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, (n, b, call) in enumerate(rows):
+        y = 145 + i * 34
+        o += text(20, y + 14, n, 10, 600, INK, anchor="start")
+        o += node(212, y, 180, 28, b, size=9.5, dashed=b != "ready")
+        if call == "drop":
+            o += text(420, y + 14, "stopped before any build cost", 9.5, 500, MUTED, anchor="start")
+            continue
+        if call == "spike first":
+            o += path([(392, y + 14), (409, y + 14)], accent=True)
+            o += node(409, y, 180, 28, "spike first", size=9.5, accent=True)
+            o += path([(589, y + 14), (606, y + 14)], accent=True)
+        else:
+            o += path([(392, y + 14), (606, y + 14)], accent=True)
+        o += node(606, y, 180, 28, "build", size=9.5, accent=True)
+    return o + "</svg>"
+
+
+@fig("fig69-2")
+def f69_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += node(15, 125, 170, 70, "voice channel", "30% chance it works", size=11)
+    o += path([(185, 145), (230, 145), (230, 60), (270, 60)])
+    o += path([(185, 175), (230, 175), (230, 250), (270, 250)], accent=True)
+    o += node(270, 30, 220, 60, "build now: $120k", "EV −$30,000", dashed=True, size=10.5)
+    o += node(270, 220, 220, 60, "spike first: $15k", "EV +$16,800", accent=True, size=10.5)
+    o += path([(490, 240), (540, 240), (540, 175), (580, 175)], accent=True)
+    o += path([(490, 260), (540, 260), (540, 290), (580, 290)])
+    o += node(580, 145, 190, 60, "passes: 41%", "now 66% likely to work", size=10.5, accent=True)
+    o += node(580, 265, 190, 50, "fails: 59%", "stop; lost $15k", size=10.5)
+    o += path([(770, 175), (800, 175)], accent=True)
+    o += node(800, 145, 185, 60, "build: $120k", "EV +$77,600", size=10.5, accent=True)
+    o += note(600, 60, "the spike is worth paying for because it changes the decision", MUTED, 9.5,
+              anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
