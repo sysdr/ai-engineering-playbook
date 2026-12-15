@@ -311,6 +311,60 @@ def f11_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 12
+@fig("fig12-1")
+def f12_1():
+    W, H = 1000, 340
+    o = head(W, H)
+    o += node(15, 120, 120, 70, "feature", "reply, triage …", size=11)
+    o += group(160, 20, 640, 300, "spoke_client.Client")
+    steps = [("cache", "exact match, free"), ("breaker", "skip a down model"), ("retry", "backoff + jitter"),
+             ("playbook.llm", "any provider")]
+    for i, (t, sub) in enumerate(steps):
+        x = 180 + i * 155
+        o += node(x, 120, 135, 70, t, sub, accent=i == 3, size=11)
+        o += path([(x - 20, 155), (x, 155)])
+    o += path([(135, 155), (160, 155)])
+    o += note(247, 210, "hit: return at once", ACCENT, 9, weight=600)
+    o += path([(557, 190), (557, 250), (640, 250)], muted=True, dashed=True)
+    o += node(645, 225, 140, 50, "fallback model", size=10)
+    o += note(560, 270, "retries used up", MUTED, 9)
+    o += path([(780, 155), (840, 155)])
+    o += node(840, 120, 145, 70, "main model", "smart", size=11)
+    o += node(840, 245, 145, 60, "ledger", "one line per call", accent=True, size=11)
+    o += path([(785, 275), (840, 275)], muted=True, dashed=True)
+    o += note(247, 60, "every call, cached or not,", MUTED, 9)
+    o += note(247, 78, "writes a ledger line", MUTED, 9)
+    return o + "</svg>"
+
+
+CH12 = [("bare", 86.3, 0.412, 300, 0.0, 300), ("retries", 100, 0.478, 347, 99.7, 1555),
+        ("+ breaker", 100, 0.478, 347, 100, 360), ("+ cache", 100, 0.196, 142, 100, 360)]
+
+
+@fig("fig12-2")
+def f12_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    panels = [("SUCCEEDED, NORMAL DAY (%)", 1, 100, "{:.1f}"), ("COST FOR 300 REQUESTS ($)", 2, 0.5, "{:.3f}"),
+              ("PROVIDER CALLS, MAIN MODEL DOWN", 5, 1600, "{:,}")]
+    for k, (title, idx, mx, fmt) in enumerate(panels):
+        x0 = 20 + k * 330
+        o += text(x0, 22, title, 9, 600, MUTED, anchor="start", spacing="1")
+        for i, row in enumerate(CH12):
+            y = 45 + i * 52
+            v = row[idx]
+            o += text(x0 + 80, y + 15, row[0], 9.5, 600, INK, anchor="end")
+            o += bar(x0 + 90, y, 160 * v / mx, 30, accent=row[0] == "+ cache" and k == 1 or
+                     row[0] == "+ breaker" and k == 2, warn=(k == 0 and v < 90) or (k == 2 and v > 1000))
+            o += text(x0 + 98 + 160 * v / mx, y + 15, fmt.format(v), 9, 600, INK, anchor="start")
+    o += note(500, 275, "Simulated provider: 8% rate limits, 3% server errors, 2% timeouts. 60% of questions repeat.",
+              MUTED, 9)
+    o += note(500, 295, "With the main model down, retries alone hammer it 1,555 times; the breaker sends 360 calls.",
+              MUTED, 9)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

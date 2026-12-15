@@ -32,6 +32,7 @@ members = [
     "spoke-capstone",
     "spoke-choose",
     "spoke-churn",
+    "spoke-client",
     "spoke-coder",
     "spoke-context",
     "spoke-cost",
@@ -3991,6 +3992,17 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "scikit-learn", specifier = ">=1.5" },
 ]
+
+[[package]]
+name = "spoke-client"
+version = "0.1.0"
+source = { editable = "chapters/ch12-model-apis" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-coder"

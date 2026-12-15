@@ -118,6 +118,7 @@ class FakeLLM:
 _backend = LiteLLMBackend()
 
 
+# --8<-- [start:core]
 @contextmanager
 def use(backend):
     """Temporarily route every call through `backend` (tests, demos)."""
@@ -129,14 +130,19 @@ def use(backend):
         _backend = old
 
 
-def complete(model: str, system: str, user: str | None = None, messages: list | None = None,
+def complete(model: str, system: str, user: str | None = None,
+             messages: list | None = None,
              max_tokens: int = 1024, temperature: float = 0.0) -> Reply:
-    return _backend.complete(model, _messages(system, user, messages), max_tokens, temperature)
+    msgs = _messages(system, user, messages)
+    return _backend.complete(model, msgs, max_tokens, temperature)
 
 
-def stream(model: str, system: str, user: str | None = None, messages: list | None = None,
+def stream(model: str, system: str, user: str | None = None,
+           messages: list | None = None,
            max_tokens: int = 1024, temperature: float = 0.0) -> Iterator[str]:
-    return _backend.stream(model, _messages(system, user, messages), max_tokens, temperature)
+    msgs = _messages(system, user, messages)
+    return _backend.stream(model, msgs, max_tokens, temperature)
+# --8<-- [end:core]
 
 
 def chat(model: str, system: str, messages: list, tools: list | None = None,
