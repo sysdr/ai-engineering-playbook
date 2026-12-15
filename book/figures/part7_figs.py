@@ -145,6 +145,58 @@ def f65_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 66
+@fig("fig66-1")
+def f66_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    o += node(15, 40, 150, 64, "customer", "cust-41, signed in", size=11)
+    o += node(15, 200, 150, 64, "agent registry", "spoke-agent: 3 scopes", size=10.5)
+    o += node(250, 110, 200, 84, "token service", "agent scopes ∩ user rights", accent=True, size=11)
+    o += path([(165, 72), (210, 72), (210, 135), (250, 135)])
+    o += path([(165, 232), (210, 232), (210, 170), (250, 170)])
+    o += node(520, 110, 190, 84, "spoke-agent", "carries the token", size=11)
+    o += path([(450, 152), (520, 152)], accent=True)
+    o += node(790, 110, 195, 84, "order tools", "verify, then check owner", size=11)
+    o += path([(710, 152), (790, 152)], accent=True)
+    o += group(450, 230, 535, 118, "THE TOKEN, SIGNED, 5 MINUTES")
+    for i, (k, v) in enumerate([("sub", "cust-41 (for whom)"), ("act", "spoke-agent (who)"),
+                                ("scope", "orders:read, refunds:create"), ("exp", "now + 300 s")]):
+        x = 470 + (i % 2) * 260
+        y = 275 + (i // 2) * 36
+        o += text(x, y, k, 10, 700, ACCENT, anchor="start", family=MONO)
+        o += text(x + 52, y, v, 10, 500, INK, anchor="start")
+    o += note(500, 30, "every allowed action is logged with both sub and act", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig66-2")
+def f66_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    sys.path.insert(0, str(HERE.parents[1] / "chapters/ch66-agent-identity/src"))
+    from spoke_identity import scenarios
+    designs = scenarios.DESIGNS
+    rows = {d: scenarios.run(d) for d in designs}
+    for j, d in enumerate(designs):
+        cx = 470 + j * 180
+        right = sum(r["right"] for r in rows[d])
+        o += text(cx, 28, d, 11, 700, INK)
+        o += text(cx, 46, f"{right} of 8 right", 9.5, 600, ACCENT if right == 8 else MUTED)
+    for i, c in enumerate(scenarios.CASES):
+        y = 66 + i * 36
+        o += line(15, y, 985, y)
+        o += text(20, y + 18, c.name, 10, 500, INK, anchor="start")
+        o += text(330, y + 18, "should allow" if c.should else "should deny", 9, 600, MUTED,
+                  anchor="start")
+        for j, d in enumerate(designs):
+            r = rows[d][i]
+            cx = 470 + j * 180
+            o += node(cx - 50, y + 5, 100, 26, "allow" if r["allowed"] else "deny",
+                      accent=r["right"], dashed=not r["right"], size=9.5)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

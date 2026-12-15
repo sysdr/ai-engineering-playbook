@@ -52,6 +52,7 @@ members = [
     "spoke-gpu",
     "spoke-guards",
     "spoke-hitl",
+    "spoke-identity",
     "spoke-incidents",
     "spoke-infra",
     "spoke-ingest",
@@ -4368,6 +4369,11 @@ requires-dist = [
     { name = "spoke-skills", editable = "chapters/ch30-skills" },
     { name = "spoke-tools", editable = "chapters/ch28-tool-design" },
 ]
+
+[[package]]
+name = "spoke-identity"
+version = "0.1.0"
+source = { editable = "chapters/ch66-agent-identity" }
 
 [[package]]
 name = "spoke-incidents"
