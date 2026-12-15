@@ -1,4 +1,5 @@
-# A complete GitHub Actions workflow for a uv project. Copy it to .github/workflows/test.yml.
+# A complete GitHub Actions workflow for a uv project.
+# Copy it to .github/workflows/test.yml.
 name: test
 on: [push, pull_request]
 jobs:

@@ -1,0 +1,149 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">2</div>
+  </div>
+  <h1 class="ch-title">Python and tooling for AI engineers</h1>
+  <p class="ch-promise">Set up a Python project the way every later chapter is set up: one tool for versions and packages, a typed command-line program, tests, and a pipeline that checks every change.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 1 What AI is, and how to use it responsibly</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch02-python-tooling</code> · package <code>spoke_tool</code></td></tr>
+    <tr><td>Hiring signal</td><td>Take-home reviewers open your repo before your code. A lockfile, tests and a green pipeline say “this person ships” in ten seconds</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>2.1</b>Why this matters</div><div><b>2.6</b>Tests and CI</div>
+   <div><b>2.2</b>One tool for Python: uv</div><div><b>2.7</b>Lab</div>
+   <div><b>2.3</b>The shape of a project</div><div><b>2.8</b>Pitfalls and tools</div>
+   <div><b>2.4</b>Settings that fail early</div><div><b>2.9</b>Interview lens</div>
+   <div><b>2.5</b>A command-line tool with a contract</div><div><b>2.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">2.1</span>Why this matters</h2>
+<p class="lead">Almost all AI engineering happens in Python. The models live behind APIs, but the code that calls them, prepares their data, checks their answers and serves them to users is ordinary Python, and it breaks in ordinary ways: a missing package on a colleague’s laptop, a setting nobody validated, a script that printed an error and still reported success.</p>
+<p>This chapter builds <code>spoke-tool</code>, a small program that looks up products in Spoke &amp; Chain’s catalog. It is deliberately boring. What matters is its shape, because every package in this book has the same one: dependencies pinned in a lockfile, settings checked at startup, typed functions, tests, and a CI pipeline that runs on every push.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Write a Python function and run a script</li><li>Use a terminal and Git at a basic level</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Create and run a project with uv, with versions that match on every machine</li><li>Load settings from the environment and reject bad ones at startup</li><li>Write a CLI whose output and exit codes other programs can trust</li><li>Test it, and run lint, format and tests in GitHub Actions</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run pytest chapters/ch02-python-tooling</code> passes, 9 tests</li>
+    <li><code>uvx ruff check</code> and <code>uvx ruff format --check</code> pass inside the chapter folder</li>
+    <li><code>spoke-tool price NOPE; echo $?</code> prints 1, and a bad <code>SPOKE_DB</code> gives 2</li>
+    <li>The workflow in Listing 2.5 runs green on a repository of your own</li>
+  </ul>
+</div>
+
+<h2><span class="sn">2.2</span>One tool for Python: uv</h2>
+<p>Python projects used to need several tools: one to install Python itself, one to create a virtual environment, one to install packages and another to pin their versions. uv, from the company Astral, does all of it, and it does it in seconds rather than minutes. This book uses uv everywhere, and it has become the default in most new Python projects.</p>
+<p>Four commands cover nearly everything. <code>uv init</code> creates a project. <code>uv add pandas</code> adds a dependency and records it. <code>uv sync</code> makes your environment match the project exactly. <code>uv run</code> runs a command inside that environment, so you never have to remember to “activate” anything. uv downloads the right Python version by itself if the project asks for one you do not have.</p>
+<p>The key file is <code>uv.lock</code>. Your <code>pyproject.toml</code> says “pandas 2.2 or newer”; the lockfile says exactly which version of pandas, and of every package pandas needs, was installed and tested. Commit it. When a colleague or the CI machine runs <code>uv sync --locked</code>, they get the same versions you had, and the command fails loudly if the lockfile is out of date.</p>
+<div class="callout insight"><div class="callout-h">Insight · Pin for apps, range for libraries</div>
+<p>An application you deploy, such as Spoke, should be reproducible: commit the lockfile and upgrade on purpose. A library other people install should state version ranges in <code>pyproject.toml</code>, because a too-narrow pin in a library breaks every project that also needs a different version. Most AI teams write applications, so most should be locking.</p></div>
+
+<h2><span class="sn">2.3</span>The shape of a project</h2>
+<p>A project is a folder with a <code>pyproject.toml</code> at the top. That one file names the package, lists its dependencies, declares the commands it installs and holds the settings for tools such as the linter. The code lives under <code>src/</code>, which keeps tests honest: they import the installed package, exactly as users will, instead of whatever file happens to sit next to them.</p>
+{{listing:ch02-python-tooling/pyproject.toml:all|Listing 2.1|The whole project definition for spoke-tool}}
+<p>The <code>[project.scripts]</code> table is what turns a function into a command. After <code>uv sync</code>, typing <code>spoke-tool</code> runs <code>spoke_tool.cli.run</code>. The <code>[tool.ruff]</code> table configures Ruff, also from Astral, which checks style and common bugs and formats code. Ruff replaced a handful of older tools (flake8, isort, black) in most projects because it is one tool and very fast.</p>
+<figure><img src="figures/part1/fig02-1.png" class="w100"/><figcaption><b>Figure 2.1</b> The project on disk and what happens on every push. The lockfile is what makes the clean CI machine install the same versions you tested.</figcaption></figure>
+<p>This book’s repository is a uv workspace: one top-level <code>pyproject.toml</code> lists every chapter’s package as a member, and they share one lockfile. Chapters can depend on each other, the way Chapter 7’s report imports every Part I package, and one <code>uv sync --all-packages</code> installs them all.</p>
+
+<h2><span class="sn">2.4</span>Settings that fail early</h2>
+<p>Every AI service has settings: which model, which database, which API key, how many retries. They usually come from environment variables, so the same code runs on your laptop and in production with different values. The mistake is reading them wherever they happen to be needed. A typo in a setting then surfaces an hour later, deep in a request, as a confusing error.</p>
+{{listing:ch02-python-tooling/src/spoke_tool/settings.py:settings|Listing 2.2|Settings read once, checked once, and typed afterward}}
+<ol class="callnotes">
+<li>Every check runs at startup and raises one kind of error with a message that says what to fix. The program refuses to start rather than half-work.</li>
+</ol>
+<p>The dataclass is frozen, so nothing can change a setting halfway through a run, and every field has a type, so your editor and a type checker know that <code>max_results</code> is an int. Larger projects often use pydantic-settings for the same job; the idea is identical.</p>
+<p>Type hints are worth the few extra characters. They document what a function takes and returns, editors use them to catch mistakes as you type, and type checkers such as mypy, pyright or Astral’s ty check a whole project in CI. In AI code, where a value might be a string, a list of messages or a model response object, they prevent a large class of bugs.</p>
+
+<h2><span class="sn">2.5</span>A command-line tool with a contract</h2>
+<p>Most AI engineering work starts as a command-line tool: a script that runs an evaluation, rebuilds an index or tries a prompt. People and other programs will call it, so it needs a contract. Data goes to standard output. Messages and logs go to standard error. The exit code says whether it worked.</p>
+{{listing:ch02-python-tooling/src/spoke_tool/cli.py:cli|Listing 2.3|A CLI whose output and exit codes other programs can trust}}
+<ol class="callnotes">
+<li>0 means success; anything else is a failure. Giving each failure its own code lets a script or CI job react to “not found” differently from “misconfigured”.</li>
+<li>Errors go to stderr, so <code>spoke-tool --json search gravel &gt; out.json</code> still produces clean JSON when something warns.</li>
+</ol>
+<figure><img src="figures/part1/fig02-2.png" class="w100"/><figcaption><b>Figure 2.2</b> The contract. Inputs arrive as arguments and environment variables; outputs leave on three separate channels, each with one job.</figcaption></figure>
+<p>The catalog functions behind the CLI follow two rules that matter far beyond this chapter. They open the database read-only, so a lookup tool can never damage it. And they pass user input as query parameters rather than pasting it into SQL, which is how you prevent SQL injection. Chapter 22 returns to both rules when a model writes the queries.</p>
+{{listing:ch02-python-tooling/src/spoke_tool/catalog.py:catalog|Listing 2.4|Typed, read-only reads over the catalog}}
+<ol class="callnotes">
+<li>Read-only mode is enforced by SQLite itself, not by good intentions; a test proves a DELETE fails.</li>
+<li>The question mark is a placeholder. The database receives the SKU as data, never as part of the SQL text.</li>
+</ol>
+
+<h2><span class="sn">2.6</span>Tests and CI</h2>
+<p>Tests are small programs that run your code and check what it does. This chapter uses pytest, the standard test runner: a test is any function whose name starts with <code>test_</code>, and a plain <code>assert</code> is the check. The nine tests here cover settings, lookups, the read-only guarantee and the CLI’s exit codes and output streams.</p>
+<p>Write tests for behavior other people rely on, not for every line. For a CLI that is the contract: exit codes, what goes to which stream, and the shape of the JSON. pytest’s <code>capsys</code> captures stdout and stderr, and <code>monkeypatch</code> sets environment variables for one test only, so tests do not leak settings into each other.</p>
+<p>Continuous integration, or CI, runs those checks on a clean machine every time anyone pushes. GitHub Actions is the most common choice for projects on GitHub. The workflow below is complete; copy it into <code>.github/workflows/test.yml</code> in any uv project.</p>
+{{listing:ch02-python-tooling/ci/test.yml:all|Listing 2.5|A complete CI workflow for a uv project}}
+<div class="callout cost"><div class="callout-h">Cost · Tests that call real models cost real money</div>
+<p>From Chapter 12 on, code calls model APIs. Tests that make real calls are slow, flaky and billed per run. Every test in this book’s repository runs offline with a stand-in model, so CI is free and fast. Real-model checks run separately, on purpose, as evaluations (Chapter 39).</p></div>
+
+<h2><span class="sn">2.7</span>Lab: a typed, tested CLI</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Install uv.</b> Follow the instructions at docs.astral.sh/uv, then run <code>uv --version</code>.</li>
+<li><b>Use the tool.</b> <code>uv run spoke-tool search gravel</code>, then the same with <code>--json</code>, then <code>uv run spoke-tool price NOPE; echo $?</code>.</li>
+<li><b>Break a setting.</b> Run with <code>SPOKE_MAX_RESULTS=ten</code>. Read the message and the exit code.</li>
+<li><b>Lint and format.</b> Inside the chapter folder, run <code>uvx ruff check</code> and <code>uvx ruff format --check</code>.</li>
+<li><b>Extend it.</b> Add a <code>category</code> command that lists every product in one category, with a test for its exit code when the category does not exist.</li>
+<li><b>Ship it.</b> Make a new repository with <code>uv init</code>, copy Listing 2.5 into it, push, and watch the workflow go green.</li>
+</ol>
+<pre class="out">$ uv run spoke-tool search gravel
+SC-TR-4040               Gravel tire 700x40       USD     62.00
+BK-DRIFT-APEX            Drift Apex               USD  1,749.00
+BK-DRIFT-GRX             Drift GRX                USD  1,999.00
+BK-DRIFT-RIVAL-XPLR      Drift Rival XPLR         USD  2,899.00
+$ uv run spoke-tool price NOPE; echo $?
+no product with SKU NOPE
+1</pre>
+<div class="lab-pass"><b>Pass bar:</b> 9 tests pass · Ruff clean · exit codes 0, 1 and 2 seen · a new command with a test · a green CI run on your own repository.</div>
+</div>
+
+<h2><span class="sn">2.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Not committing the lockfile.</div><div class="pit-f">Commit <code>uv.lock</code> and install with <code>--locked</code> in CI.</div></div>
+<div class="pit"><div class="pit-s">Reading <code>os.environ</code> all over the code.</div><div class="pit-f">Read settings once into a typed object and fail at startup.</div></div>
+<div class="pit"><div class="pit-s">Printing errors to stdout and exiting 0.</div><div class="pit-f">Errors to stderr, a nonzero exit code, and a test for both.</div></div>
+<div class="pit"><div class="pit-s">Building SQL with f-strings.</div><div class="pit-f">Use placeholders, and open databases read-only when you only read.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Python, packages, environments</td><td>Section 2.2</td><td>uv, pip with venv, Poetry, pixi, conda</td></tr>
+<tr><td>Lint, format, types</td><td>Listing 2.1</td><td>Ruff, ty, mypy, pyright, pre-commit</td></tr>
+<tr><td>Command-line interfaces</td><td>Listing 2.3</td><td>argparse, Typer, Click</td></tr>
+<tr><td>Settings</td><td>Listing 2.2</td><td>pydantic-settings, python-dotenv, Dynaconf</td></tr>
+<tr><td>Tests and CI</td><td>Section 2.6</td><td>pytest, GitHub Actions, GitLab CI, Buildkite</td></tr>
+</tbody></table>
+
+<h2><span class="sn">2.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you make sure your code runs the same everywhere?”</div>
+<div class="a">Pin the environment: a lockfile committed to the repo, installs that fail if it is stale, and the Python version declared in the project. CI installs from scratch on every push, so a missing or drifting dependency shows up there before production. For deployment, the same lockfile goes into the container image.</div></div>
+<div class="qa"><div class="q">“Where do secrets and settings go?”</div>
+<div class="a">Into environment variables or a secrets manager, never into the code or the repo. The program reads them once at startup into a typed settings object, validates them, and refuses to start with a clear message if anything is missing or malformed.</div></div>
+<div class="qa"><div class="q">“What do you test in a tool like this?”</div>
+<div class="a">The contract other code relies on: exit codes, what goes to stdout versus stderr, the output format, and the safety properties such as read-only access. Then the edge cases that would mislead a user, such as a missing product or a bad setting. I keep tests offline and fast so they run on every push.</div></div>
+
+<h2><span class="sn">2.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What is the difference between <code>pyproject.toml</code> and <code>uv.lock</code>?</li>
+<li>Why put code under <code>src/</code>?</li>
+<li>What should a CLI send to stdout, and what to stderr?</li>
+<li>Why validate settings at startup instead of when they are used?</li>
+<li>What does <code>uv sync --locked</code> do that <code>uv sync</code> does not?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a script you use at work and give it this chapter’s shape: a <code>pyproject.toml</code>, a lockfile, settings in a frozen dataclass, a test for its exit codes, and a CI workflow.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add a CI workflow to the repository you work in most, even if it only installs dependencies with <code>--locked</code> and runs the tests that exist. The first broken build it catches will pay for the hour it took.</p>
+<p class="next"><b>Next:</b> Chapter 3 puts a slow, flaky, unpredictable model call behind a web service that stays up anyway.</p>
+</div>

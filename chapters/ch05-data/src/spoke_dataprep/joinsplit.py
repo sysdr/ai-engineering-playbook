@@ -29,12 +29,12 @@ def join_customers(tickets: pd.DataFrame, cust: pd.DataFrame) -> pd.DataFrame:
 
 # --8<-- [start:split]
 def bucket(key: object, salt: str = "spoke-v1") -> float:
-    """A stable number in [0, 1) for a key: the same customer always lands in the same set."""
+    """A stable number in [0, 1): the same customer always lands in the same set."""
     h = hashlib.sha256(f"{salt}:{key}".encode()).hexdigest()
     return int(h[:8], 16) / 2**32
 
 
-def split_by_customer(df: pd.DataFrame, test: float = 0.2) -> tuple[pd.DataFrame, pd.DataFrame]:
+def split_by_customer(df: pd.DataFrame, test: float = 0.2):
     key = df["customer_id"].astype("string").fillna("walkin:" + df["ticket_id"].astype(str))
     is_test = key.map(bucket) < test                      # (1) whole customers, not rows
     return df[~is_test], df[is_test]

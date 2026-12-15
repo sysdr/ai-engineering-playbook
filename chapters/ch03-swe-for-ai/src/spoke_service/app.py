@@ -41,7 +41,8 @@ def create_app(workers: int = 4, max_waiting: int = 20, **call_opts) -> FastAPI:
         job = app.state.q.jobs.get(job_id)
         if job is None:
             raise HTTPException(404, "no such job")
-        return {"id": job.id, "status": job.status, "result": job.result, "error": job.error}
+        return {"id": job.id, "status": job.status, "result": job.result,
+                "error": job.error}
 
     @app.get("/health")
     async def health():

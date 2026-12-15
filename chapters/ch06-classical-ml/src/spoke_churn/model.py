@@ -45,10 +45,10 @@ def scorecard(model, test: pd.DataFrame, threshold: float = 0.5,
     pred = p >= threshold
     return {
         "accuracy": accuracy_score(y, pred),                          # (1) flattering when 87% stay
-        "precision": precision_score(y, pred, zero_division=0),       # of those flagged, share who leave
-        "recall": recall_score(y, pred),                              # of those who leave, share flagged
+        "precision": precision_score(y, pred, zero_division=0),       # flagged who leave
+        "recall": recall_score(y, pred),                              # leavers flagged
         "roc_auc": roc_auc_score(y, p) if p.std() else 0.5,           # (2) ranking quality, any threshold
-        "pr_auc": average_precision_score(y, p),                      # ranking quality for the rare class
+        "pr_auc": average_precision_score(y, p),                      # ranking, rare class
         "brier": brier_score_loss(y, p),                              # (3) are the probabilities honest?
     }
 # --8<-- [end:metrics]
@@ -57,7 +57,7 @@ def scorecard(model, test: pd.DataFrame, threshold: float = 0.5,
 # --8<-- [start:threshold]
 def best_threshold(model, test: pd.DataFrame, offer_cost: float = 15.0,
                    customer_value: float = 180.0, offer_works: float = 0.3):
-    """Send a retention offer to everyone above the threshold. Pick the threshold that earns most."""
+    """Send an offer to everyone above the threshold; pick the one that earns most."""
     y = test["churned"].to_numpy()
     p = model.predict_proba(test[FEATURES])[:, 1]
     rows = []

@@ -26,6 +26,19 @@ sys.path.insert(0, str(BOOK))
 from chapters import PARTS, numbered, page_starts  # noqa: E402
 
 PART_TEXT = {
+    "I": {
+        "sub": "Level 0 · Chapters 1 to 7",
+        "lead": "Before Spoke can answer a single customer, you need the ground it stands on. Part I teaches "
+                "what AI can and cannot do, sets up the Python tooling every chapter uses, wraps a flaky model "
+                "call in a service that stays up, and covers the math, the data work and the machine learning "
+                "underneath everything that follows. Every idea is code you run on Spoke &amp; Chain's own data.",
+        "cap": "<b>Part capstone · Foundations you can prove.</b> Assistants compared by checks, with no personal "
+               "data sent; a CLI whose exit codes mean something; a service that fails fast and rarely; gradient "
+               "descent that finds the exact answer; clean data that matches its source; a churn model that beats "
+               "its baseline on a later snapshot; a network that reads 95% of held-out digits. One command, "
+               "<code>spoke-digits report</code>, checks all of it.",
+        "tag": "v0.1",
+    },
     "III": {
         "sub": "Level 2 · Chapters 16 to 26",
         "lead": "Part II taught you to call a model well. Part III turns those calls into features people use: "
@@ -81,7 +94,7 @@ PART_TEXT = {
         "tag": "v1.1",
     },
 }
-ART = {"III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
+ART = {"I": "figures/part1/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:

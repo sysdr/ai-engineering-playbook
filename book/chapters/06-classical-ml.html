@@ -1,0 +1,146 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">6</div>
+  </div>
+  <h1 class="ch-title">Classical machine learning</h1>
+  <p class="ch-promise">Train a model that predicts which club members are about to lapse, score it on customers from six months later, catch a leak that makes it look brilliant, and choose the decision threshold by money instead of by habit.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 4 The math you actually need · Ch. 5 Data foundations</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch06-classical-ml</code> · package <code>spoke_churn</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your model is 90% accurate. Is it good?” A strong answer starts with “compared with what?”</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>6.1</b>Why this matters</div><div><b>6.6</b>Too good to be true</div>
+   <div><b>6.2</b>The problem and the data</div><div><b>6.7</b>Lab</div>
+   <div><b>6.3</b>Three models and a baseline</div><div><b>6.8</b>Pitfalls and tools</div>
+   <div><b>6.4</b>Numbers that tell the truth</div><div><b>6.9</b>Interview lens</div>
+   <div><b>6.5</b>A threshold chosen by money</div><div><b>6.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">6.1</span>Why this matters</h2>
+<p class="lead">Not every AI problem needs a language model. Predicting a number or a yes/no from a table of facts about customers, orders or machines is still done best, and far more cheaply, by classical machine learning. These models train in seconds on a laptop, run in microseconds, and are easier to check than anything in later parts of the book.</p>
+<p>More importantly, this is where you learn to evaluate a model honestly. Accuracy that flatters, a leaked column that makes a model look perfect, a threshold left at 0.5 because that is the default: every one of these mistakes reappears with LLMs in Part V, in disguise. Here you see them plainly, with numbers.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Clean and split data without leaking (Chapter 5)</li><li>Explain a loss and gradient descent (Chapter 4)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Train and compare models with scikit-learn pipelines</li><li>Choose metrics for a rare outcome and explain each one</li><li>Spot a leaked feature from its results</li><li>Pick a decision threshold from costs and benefits</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-churn run</code> prints all four rows of the scorecard in Section 6.7</li>
+    <li>You can say why the baseline’s 0.868 accuracy is not a good result</li>
+    <li>You can say which row is leaking, and how you knew before reading its name</li>
+    <li>You have chosen a threshold with its expected net value, and can defend it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">6.2</span>The problem and the data</h2>
+<p>Spoke &amp; Chain’s club gives members discounts and free tune-ups. Every six months, some customers stop buying. The marketing team can send a retention offer, a $15 voucher, to customers likely to lapse, and wants a list. That is a classification problem: for each customer, predict yes (will lapse) or no, from facts known today.</p>
+<p>The shop’s own database is too small for this, at 400 customers with randomly generated orders. So the chapter simulates 6,000 customers with realistic columns: days since last order, orders and spend in the past year, club membership, recent support tickets, late deliveries, the share of orders placed online and home store. Whether each customer lapses follows a rule the simulation hides. That lets the lab check that a model recovers a real pattern rather than noise.</p>
+<p>There are two snapshots. The model trains on customers as of one date and is tested on a different set of customers six months later, when online ordering is a little higher and deliveries a little later. That is the honest setup: a model is always used on a future that differs slightly from its past. About 12.5% of customers lapse in training and 13.2% in test.</p>
+
+<h2><span class="sn">6.3</span>Three models and a baseline</h2>
+<p>Every evaluation needs a baseline, the score of the dumbest reasonable model. Here it predicts “stays” for everyone. Then two real models: logistic regression, which fits one weight per feature and passes the sum through a sigmoid to get a probability, and gradient boosting, which builds hundreds of small decision trees, each correcting the last. Logistic regression is simple and easy to explain; gradient boosting usually wins on tabular data.</p>
+{{listing:ch06-classical-ml/src/spoke_churn/model.py:pipeline|Listing 6.1|Three models behind one interface}}
+<ol class="callnotes">
+<li>Scaling and one-hot encoding are part of the pipeline, so they are learned from training data only and applied identically at prediction time.</li>
+<li>The baseline uses the same interface, so it goes through exactly the same scoring code.</li>
+<li><code>fit</code> sees only training rows. Fitting a scaler on all data before splitting is a quiet way to leak test information.</li>
+</ol>
+<p>scikit-learn, the standard library for classical machine learning in Python, gives every model the same two methods: <code>fit</code> to train and <code>predict_proba</code> to score. A pipeline chains preprocessing and model into one object with those same methods. That uniformity is why scikit-learn remains the first tool to learn even though XGBoost and LightGBM often win competitions.</p>
+
+<h2><span class="sn">6.4</span>Numbers that tell the truth</h2>
+<p>Accuracy, the share of predictions that are right, is the number everyone asks for and the one that misleads most on a rare outcome. Because 87% of test customers stay, the do-nothing baseline scores 0.868. Logistic regression scores 0.895. Three points of accuracy hide the fact that one model finds no lapsing customers at all and the other finds a useful share of them.</p>
+{{listing:ch06-classical-ml/src/spoke_churn/model.py:metrics|Listing 6.2|A scorecard that cannot be gamed by predicting the common class}}
+<ol class="callnotes">
+<li>Accuracy is kept so you can see how much it flatters. It is never the number you decide on.</li>
+<li>ROC AUC measures how well the model ranks a lapsing customer above a staying one, across all thresholds. 0.5 is a coin flip.</li>
+<li>The Brier score is the mean squared error of the probabilities. Lower means the predicted percentages can be taken at face value.</li>
+</ol>
+<p>Precision and recall describe the list the model would produce. At a threshold of 0.5, logistic regression flags 141 customers; 111 of them really lapse, a precision of 0.787. But 395 customers lapsed in total, and it caught only those 111, a recall of 0.281. The ranking metrics are threshold-free: ROC AUC 0.805, and PR AUC 0.500 against the baseline’s 0.132. PR AUC is the better guide for rare outcomes, because it ignores the large, easy mass of customers who stay.</p>
+<figure><img src="figures/part1/fig06-1.png" class="w100"/><figcaption><b>Figure 6.1</b> The confusion matrix at threshold 0.5, and what each metric reads from it. Accuracy is dominated by the 2,575 easy cases in the top-left corner.</figcaption></figure>
+<p>Gradient boosting does slightly worse here than logistic regression: ROC AUC 0.764 against 0.805. That is not a bug. The pattern the simulation hides is nearly a weighted sum, which is exactly what logistic regression fits, and boosting spends its extra flexibility partly on noise. On real data the order is often reversed. The lesson is to measure both instead of assuming the fancier model wins.</p>
+
+<h2><span class="sn">6.5</span>A threshold chosen by money</h2>
+<p>A model outputs a probability; a business needs a decision. The threshold turns one into the other: send the offer to every customer whose probability is above it. The default of 0.5 is arbitrary. The right threshold depends on what a wrong decision costs in each direction, and the marketing team can tell you: the offer costs $15, a customer kept is worth about $180, and the offer persuades about 30% of the lapsing customers who receive it.</p>
+{{listing:ch06-classical-ml/src/spoke_churn/model.py:threshold|Listing 6.3|Picking the threshold that earns the most}}
+<ol class="callnotes">
+<li>Only customers who would really have lapsed can be saved. An offer sent to a loyal customer is $15 spent for nothing.</li>
+</ol>
+<p>The best threshold is 0.35: 236 offers for an expected net value of $4,236, against $3,879 at 0.5. The curve is the more useful picture. It is nearly flat from about 0.2 to 0.5, so the exact choice matters less than avoiding the extremes. At 0.05, the team would send 2,000 vouchers and lose $10,344.</p>
+<figure><img src="figures/part1/fig06-2.png" class="w100"/><figcaption><b>Figure 6.2</b> Expected net value of the retention offer at each threshold, for the logistic regression model on the later snapshot.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · The threshold is a business decision with a model inside it</div>
+<p>Change the voucher to $40 and the best threshold moves up; make the customer worth more and it moves down. Put the costs in code next to the threshold, as Listing 6.3 does, so when marketing changes the offer, the threshold is recomputed instead of remembered. The same holds for an LLM guardrail’s blocking threshold in Chapter 48.</p></div>
+<p>This calculation trusts the probabilities. If the model says 0.35, about 35% of such customers should really lapse. That property is called calibration, and the Brier score in the scorecard is a rough check of it. Logistic regression is usually well calibrated; boosted trees and neural networks often are not, and need recalibration before their probabilities are used for decisions like this.</p>
+
+<h2><span class="sn">6.6</span>Too good to be true</h2>
+<p>The export the marketing team sent included one more column: whether the customer has an “account closed” support ticket. Add it as a feature and every number jumps. Accuracy reaches 0.952, PR AUC 0.820 and ROC AUC 0.907. The model looks almost twice as good at finding lapsing customers.</p>
+<p>It is a leak. That ticket is created when a customer leaves, after the fact the model is supposed to predict. At the moment you would actually send the offer, the column is 0 for everyone who has not left yet, and the model is worse than useless because it learned to rely on it. The clue was the size of the jump: one column should not double a model’s quality on a problem like this.</p>
+<div class="callout cost"><div class="callout-h">Cost · Ask when each column becomes known</div>
+<p>For every feature, write down when its value is known relative to the moment of prediction. Anything filled in after the outcome must go. This takes ten minutes per dataset and is the cheapest insurance in machine learning; leaks are the most common reason a model that tested well fails in production.</p></div>
+
+<h2><span class="sn">6.7</span>Lab: an honest churn model</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Run it.</b> <code>uv run spoke-churn run</code>. For each row, say in one sentence what it tells the marketing team.</li>
+<li><b>Change the economics.</b> Make the voucher $40 in <code>best_threshold</code>. Where does the best threshold move, and is the offer still worth sending?</li>
+<li><b>Find the drivers.</b> Print the logistic regression coefficients. Which feature raises the chance of lapsing most?</li>
+<li><b>Random split.</b> Train and test on a random split of the first snapshot only. How much better do the numbers look, and why?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch06-classical-ml</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-churn run
+train: 6000 customers, 12.5% lapsed; test (six months later): 3000, 13.2% lapsed
+model                  accuracy precision recall ROC AUC PR AUC  Brier
+always 'stays'            0.868     0.000  0.000   0.500  0.132  0.132
+logistic regression       0.895     0.787  0.281   0.805  0.500  0.088
+gradient boosting         0.886     0.659  0.273   0.764  0.442  0.095
++ leaked column           0.952     0.931  0.684   0.907  0.820  0.043   &lt;- too good to be true
+retention offer ($15, saves 30% of leavers worth $180): best threshold 0.35, 236 offers, $4,236 net; at 0.50: 141 offers, $3,879</pre>
+<div class="lab-pass"><b>Pass bar:</b> every row explained · the threshold recomputed for a $40 voucher · the strongest driver named · the random-split inflation measured.</div>
+</div>
+
+<h2><span class="sn">6.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Reporting accuracy on a rare outcome.</div><div class="pit-f">Report precision, recall and PR AUC next to the baseline.</div></div>
+<div class="pit"><div class="pit-s">Leaving the threshold at 0.5.</div><div class="pit-f">Compute it from the costs of each kind of mistake.</div></div>
+<div class="pit"><div class="pit-s">A feature known only after the outcome.</div><div class="pit-f">Date every column relative to the prediction moment.</div></div>
+<div class="pit"><div class="pit-s">Fitting preprocessing on all data.</div><div class="pit-f">Put it in the pipeline so it learns from training data only.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Classical models</td><td>Listing 6.1</td><td>scikit-learn, XGBoost, LightGBM, CatBoost</td></tr>
+<tr><td>Metrics and calibration</td><td>Listing 6.2</td><td>scikit-learn metrics and CalibratedClassifierCV</td></tr>
+<tr><td>Explaining predictions</td><td>Section 6.7</td><td>SHAP, permutation importance, logistic coefficients</td></tr>
+<tr><td>Tabular AutoML</td><td>Section 6.3</td><td>AutoGluon, FLAML, TabPFN</td></tr>
+</tbody></table>
+
+<h2><span class="sn">6.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your model is 90% accurate. Is it good?”</div>
+<div class="a">Compared with what? If 87% of examples are one class, predicting that class scores 87%. I would look at the baseline, precision and recall for the class we care about, PR AUC for a rare outcome, and the cost of each kind of mistake. Then I would check the split was by time or group and that no feature leaks the label.</div></div>
+<div class="qa"><div class="q">“How do you choose a classification threshold?”</div>
+<div class="a">From the costs and benefits of each outcome: what a false positive costs, what a true positive earns. Compute expected value at each threshold on a held-out set, pick the best, and check that the curve is not so steep that small drift changes the answer. That needs calibrated probabilities.</div></div>
+<div class="qa"><div class="q">“When would you use classical ML instead of an LLM?”</div>
+<div class="a">When the input is a table of structured facts and the output is a number or a class: churn, fraud, demand, pricing. Classical models are cheaper by orders of magnitude, faster, easier to evaluate and explain, and often more accurate on such data. LLMs earn their place when the input is unstructured language or images.</div></div>
+
+<h2><span class="sn">6.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the baseline score 0.868 accuracy?</li>
+<li>What is the difference between precision and recall, in terms of the offer list?</li>
+<li>Why is PR AUC more useful than ROC AUC for a rare outcome?</li>
+<li>What made the leaked column suspicious before you knew what it was?</li>
+<li>What happens to the best threshold if the voucher becomes more expensive?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Pick a yes/no decision your team makes from structured data. Write down the cost of each kind of mistake, train a logistic regression on last quarter, test it on this quarter, and present the threshold with its expected value.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Find one model or rule in your company that runs at a threshold of 0.5 and ask who chose it and why. Then compute the threshold from the real costs. It is rarely 0.5.</p>
+<p class="next"><b>Next:</b> Chapter 7 builds a neural network by hand to read handwritten digits, and finishes Part I with one report that checks every Foundations lab.</p>
+</div>

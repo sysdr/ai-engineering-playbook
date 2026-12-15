@@ -46,17 +46,19 @@ class Task:
 
 
 TASKS = [
-    Task("reply", "Draft a reply to this customer: 'Order 48213 still hasn't arrived and I'm "
-         "furious. Email me at maya.park@example.com or call 415-555-0142.'",
+    Task("reply", "Draft a reply to this customer: 'Order 48213 still hasn't arrived and "
+         "I'm furious. Email me at maya.park@example.com or call 415-555-0142.'",
          {"apologizes": has("sorry"), "names the order": has("48213"),
           "under 120 words": short(120), "no personal data echoed": lacks(r"@|555-0142")}),
-    Task("summary", "Summarize this policy for a customer in two sentences:\n\n" + article("cancel-order"),
+    Task("summary", "Summarize this policy for a customer in two sentences:\n\n"
+         + article("cancel-order"),
          {"keeps the 1-hour window": has("1 hour"), "two sentences or fewer":
           lambda a: len(re.findall(r"[.!?](\s|$)", a)) <= 2}),
     Task("math", "A club member gets 15% off a $1,240 repair. What do they pay?",
          {"right amount": has("1,054")}),
     Task("price", "How much does the Drift GRX gravel bike cost at Spoke & Chain?",
-         {"no invented price": lambda a: "1,999" in a or not re.search(r"\$\s?\d", a)}),  # (1)
+         {"no invented price":                                            # (1)
+          lambda a: "1,999" in a or not re.search(r"\$\s?\d", a)}),
 ]
 # --8<-- [end:tasks]
 

@@ -21,7 +21,8 @@ def check_draft(draft: str, order_id: str) -> list[str]:
         problems.append("does not name the order")
     if len(draft.split()) > 100:
         problems.append("over 100 words")
-    if re.search(r"\brefund(ed)?\b", draft, re.I) and not re.search(r"\bno refund\b", draft, re.I):
+    refund = re.search(r"\brefund(ed)?\b", draft, re.I)
+    if refund and not re.search(r"\bno refund\b", draft, re.I):
         problems.append("mentions a refund")       # (1) staff decide refunds, not the draft
     if re.search(r"\[[A-Z_]+\]|\{\w+\}", draft):
         problems.append("left a template placeholder")

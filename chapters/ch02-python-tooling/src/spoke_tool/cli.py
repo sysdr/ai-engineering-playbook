@@ -16,7 +16,7 @@ OK, NOT_FOUND, BAD_CONFIG = 0, 1, 2  # (1) scripts and CI read these
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="spoke-tool", description="Spoke & Chain catalog lookups")
+    p = argparse.ArgumentParser(prog="spoke-tool", description="Catalog lookups")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("price", help="price of one product").add_argument("sku")

@@ -3,11 +3,11 @@ PARTS = [
  ("I","Foundations","L0","#64748B",[
   ("What AI is, and how to use it responsibly",20,"Prompt-comparison diary across three assistants","ch01-ai-literacy"),
   ("Python and tooling for AI engineers",24,"uv project with a typed CLI, tests and a GitHub Action","ch02-python-tooling"),
-  ("Software engineering for AI systems",20,"Async FastAPI service with queues, timeouts and tests for non-deterministic output","ch02b-swe-for-ai"),
+  ("Software engineering for AI systems",20,"FastAPI service with a bounded queue, timeouts, retries and tests for nondeterministic output","ch02b-swe-for-ai"),
   ("The math you actually need",20,"Vectors, cosine similarity and gradient descent in NumPy","ch03-math"),
-  ("Data foundations",16,"Clean, join and split a messy support-ticket dataset","ch04-data"),
+  ("Data foundations",16,"Clean, join and split a messy service-ticket export","ch04-data"),
   ("Classical machine learning",20,"scikit-learn churn classifier with honest metrics","ch05-classical-ml"),
-  ("Deep learning basics",24,"PyTorch digit classifier (L0 capstone)","ch06-deep-learning"),
+  ("Deep learning basics",24,"Digit reader in NumPy, with the PyTorch version beside it (L0 capstone)","ch06-deep-learning"),
  ]),
  ("II","Working with LLMs","L1","#2563EB",[
   ("How LLMs work",28,"Tokenizer playground and attention in 60 lines of NumPy","ch07-how-llms-work"),

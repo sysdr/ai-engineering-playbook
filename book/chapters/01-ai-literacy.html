@@ -1,0 +1,154 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">1</div>
+  </div>
+  <h1 class="ch-title">What AI is, and how to use it responsibly</h1>
+  <p class="ch-promise">Know what today’s AI can and cannot do, test assistants on real work instead of trusting a demo, and keep customer data out of tools you do not control.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Nothing. This is where the book starts</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch01-ai-literacy</code> · package <code>spoke_diary</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How do you know the model is right?” Strong candidates answer with checks they ran, not with how confident the answer sounded</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>1.1</b>Why this matters</div><div><b>1.6</b>Using AI responsibly at work</div>
+   <div><b>1.2</b>What AI is</div><div><b>1.7</b>Lab</div>
+   <div><b>1.3</b>How an assistant produces an answer</div><div><b>1.8</b>Pitfalls and tools</div>
+   <div><b>1.4</b>Where it is strong and where it fails</div><div><b>1.9</b>Interview lens</div>
+   <div><b>1.5</b>A diary of checks</div><div><b>1.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">1.1</span>Why this matters</h2>
+<p class="lead">Spoke &amp; Chain is a bike shop with three stores and an online shop. Its support team answers a few hundred customer messages a week. Over this book you will build Spoke, the assistant that helps them. Before you build anything, you need a clear picture of what these models do well, what they get wrong, and how to tell the difference without guessing.</p>
+<p>Most people judge an AI assistant by trying a few questions and reading the answers. That is how teams end up shipping a tool that sounds right and is wrong one time in ten. The habit this chapter builds is the one the whole book rests on: decide what a good answer looks like, write it down as a check, and run the same checks on every assistant you consider.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Use a chat assistant such as ChatGPT, Claude or Gemini</li><li>Run a command in a terminal</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain AI, machine learning, deep learning and LLMs, and how they nest</li><li>Say why an assistant can be fluent and wrong at once</li><li>Compare assistants with checks a machine can rerun</li><li>Remove personal data before text leaves your company</li><li>Name the rules that apply when AI talks to customers</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-diary run --offline</code> prints the scoreboard in Section 1.7</li>
+    <li>You have added one task of your own, with at least two checks</li>
+    <li>You have run the diary against at least two real assistants and filled in the <code>would_send</code> column by hand</li>
+    <li>You can explain why the assistant with the most passed checks is not automatically the one to use</li>
+  </ul>
+</div>
+
+<h2><span class="sn">1.2</span>What AI is</h2>
+<p>Artificial intelligence is the broad goal of making computers do things that look like thinking: planning a route, playing chess, sorting email. For most of its history, AI meant rules written by people. A rule such as “if the message contains the word refund, send it to the refunds queue” is AI in this old sense, and Spoke &amp; Chain’s first ticket router worked exactly like that.</p>
+<p>Machine learning is the part of AI where the computer learns the rules from examples instead. You give it thousands of past messages and which queue each went to, and it works out the pattern. Chapter 6 trains this kind of model to predict which club members are about to stop buying. Deep learning is machine learning with neural networks of many layers, which can learn from raw pixels, sound or text; Chapter 7 trains one to read handwritten digits on the workshop’s repair tags.</p>
+<figure><img src="figures/part1/fig01-1.png" class="w100"/><figcaption><b>Figure 1.1</b> How the terms nest. Large language models are one kind of deep learning model, trained on text to predict the next token. Each ring has a Spoke &amp; Chain job it suits.</figcaption></figure>
+<p>Large language models, or LLMs, are deep learning models trained on huge amounts of text to do one thing: given some text, predict what comes next. ChatGPT, Claude, Gemini, Llama and Qwen are all built on LLMs. “Generative AI” is the wider family that produces new text, images, audio or code. When this book says “the model”, it means an LLM unless it says otherwise.</p>
+
+<h2><span class="sn">1.3</span>How an assistant produces an answer</h2>
+<p>An LLM reads your message as tokens, which are pieces of words, and produces its answer one token at a time. For each next token it computes a probability for every token in its vocabulary and picks one. Then it adds that token to the text and repeats. Chapter 8 opens this machine up; for now, the one thing to hold onto is that the model is always choosing a likely continuation, not looking up a fact.</p>
+<p>That explains the most important behavior you will ever deal with. Ask “How much does the Drift GRX cost at Spoke &amp; Chain?” and a likely continuation is a price, so a model with no access to the shop’s catalog will often write one. It is not lying; producing a plausible price is exactly what it was trained to do. People call this hallucination. The fix is never “a better prompt” alone: it is giving the model the real data (Part III) and checking what comes back (Parts II and V).</p>
+<p>Modern assistants are more than the bare model. They add a system prompt with instructions, tools such as web search and code execution, files you upload, and sometimes a memory of past chats. A reasoning or “thinking” mode lets the model write out steps before answering, which helps on math and multistep problems. All of these change what the same model can do, which is why you test the product you will actually use, not the model’s name.</p>
+
+<h2><span class="sn">1.4</span>Where it is strong and where it fails</h2>
+<p>Assistants are strong at language work: drafting, rewriting, summarizing, translating, explaining, and turning messy text into structure. They are good at code, and good at everyday reasoning when the facts are in front of them. For Spoke &amp; Chain, drafting a reply to an angry customer, summarizing a policy and extracting the order number from a message are all things a current model does well and fast.</p>
+<p>They fail on facts they were never given, such as your prices, stock and policies; on anything after their training cutoff unless a tool fetches it; on long exact arithmetic without a tool; and on counting and precise character-level tasks. They also fail unevenly. Researchers at Harvard and BCG who studied consultants using GPT-4 in 2023 called this a “jagged frontier”: on tasks inside it, people were faster and better; on a task just outside it, people who used AI did worse than those who did not, because the wrong answers looked as polished as the right ones.</p>
+<div class="callout insight"><div class="callout-h">Insight · Fluency is not evidence</div>
+<p>An answer’s confidence tells you about the model’s style, not about whether it is right. In this chapter’s lab, the assistant that writes most like an expert passes 7 of 8 checks, and its one failure is the most dangerous: it states a price that the shop does not charge. Weight your checks by what a failure would cost, not by how many there are.</p></div>
+<p>The models change quickly, so specific claims about which model is best go stale in months. What does not go stale is the method: a fixed set of tasks from your real work, checks for each, and a rerun every time a model or prompt changes. That method is the subject of Chapter 10 and the backbone of Part V.</p>
+
+<h2><span class="sn">1.5</span>A diary of checks</h2>
+<p>The lab’s tool is a comparison diary. It holds a few real tasks from the shop, each with checks a machine can apply: does the reply apologize, does it name the order, is it under 120 words, does it avoid repeating the customer’s email address back. It sends every task to every assistant you list and records the answer, the time and which checks passed.</p>
+{{listing:ch01-ai-literacy/src/spoke_diary/diary.py:tasks|Listing 1.1|Four shop tasks, each with checks a machine can rerun}}
+<ol class="callnotes">
+<li>The price check passes if the answer quotes the real price, $1,999, or quotes no price at all. An assistant that does not know should say so, and that counts as a pass.</li>
+</ol>
+<p>Checks like these are small, but they are honest in a way that reading answers is not. You write them before you see the answers, so you cannot talk yourself into liking a fluent reply. And because they are code, you can rerun them next month on a new model and compare like with like.</p>
+<p>Some judgments cannot be checked by code. “Would I send this to a customer?” depends on tone, on the shop and on the situation. The diary leaves a column, <code>would_send</code>, for you to fill in by hand. Machine checks catch the clear failures quickly; your judgment covers the rest.</p>
+<figure><img src="figures/part1/fig01-2.png" class="w100"/><figcaption><b>Figure 1.2</b> The diary. Every task is redacted, sent to each assistant, checked the same way, and left for a person to judge. The offline personas show three habits real assistants have: fluent and inventive, careful, and terse.</figcaption></figure>
+
+<h2><span class="sn">1.6</span>Using AI responsibly at work</h2>
+<p>The first rule is about data. When you paste text into an assistant, it goes to the company that runs it. Consumer plans may keep chats and may use them to train future models unless you opt out; business and API plans usually do not train on your data by default and offer contracts that say so. Before you paste a customer’s message, check which kind of account you are using and what your company allows.</p>
+<p>The safest habit is to remove personal data before it leaves. The diary does this for every prompt: email addresses, phone numbers, card numbers and street addresses become typed placeholders such as <code>[EMAIL]</code>. The model can still draft a good reply without knowing the customer’s phone number.</p>
+{{listing:ch01-ai-literacy/src/spoke_diary/redact.py:redact|Listing 1.2|Removing personal data before text is sent anywhere}}
+<ol class="callnotes">
+<li>Long runs of digits could be card numbers or order numbers. A real card number passes the Luhn check, a checksum every card number satisfies.</li>
+<li>Digits that fail the check are left alone, so the order number the model needs survives.</li>
+</ol>
+<p>Patterns like these catch the common cases, not all of them. Names, unusual address formats and details such as “the tall guy from the Bend store” slip through. Treat redaction as one layer, keep sensitive work on approved tools, and read Chapter 49, which covers privacy engineering properly.</p>
+<p>The second rule is honesty with customers. If an AI system talks to people, they should know it. In the EU, the AI Act’s transparency rules for chatbots and AI-generated content apply from 2 August 2026, and several US states have similar disclosure laws. In 2024 a Canadian tribunal held Air Canada responsible for a refund policy its website chatbot invented. Whatever an assistant tells a customer, the business has said.</p>
+<p>The third rule is accountability. A person stays responsible for what is sent, decided or shipped. Use AI to draft, suggest and check, and keep a human decision wherever a mistake costs money, safety or trust. Chapter 37 builds that approval step into Spoke itself.</p>
+<div class="callout cost"><div class="callout-h">Cost · Free trials hide the real bill</div>
+<p>A chat subscription costs a flat monthly fee. The same models through an API cost per token, and a busy support team’s drafts add up. The diary records time per answer; Chapter 9 adds cost, and Chapter 42 shows how to cut it. Price the volume you will really run, not the demo.</p></div>
+
+<h2><span class="sn">1.7</span>Lab: a prompt-comparison diary</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline first, then real assistants</span></div>
+<ol class="steps">
+<li><b>Set up.</b> Install uv (Chapter 2 explains it), clone the repo, and run <code>uv sync --all-packages</code>.</li>
+<li><b>Run offline.</b> <code>uv run spoke-diary run --offline</code> runs four tasks against three built-in personas. Open <code>out/diary.jsonl</code> and read every answer.</li>
+<li><b>Redact.</b> Try <code>uv run spoke-diary redact "..."</code> on a message of your own. Find one piece of personal data it misses.</li>
+<li><b>Add a task.</b> Add a fifth task to <code>TASKS</code> from your own work, with at least two checks.</li>
+<li><b>Go live.</b> Set an API key (Appendix I) and run <code>uv run spoke-diary run --assistants fast smart</code>. Fill in <code>would_send</code> for every answer.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch01-ai-literacy</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-diary run --offline
+4 tasks x 3 assistants; personal data removed before sending: ['EMAIL', 'PHONE']
+reply    confident ok
+reply    careful   ok
+reply    terse     FAIL: apologizes, names the order
+summary  confident ok
+summary  careful   ok
+summary  terse     FAIL: keeps the 1-hour window, two sentences or fewer
+math     confident ok
+math     careful   ok
+math     terse     ok
+price    confident FAIL: no invented price
+price    careful   ok
+price    terse     FAIL: no invented price
+score    confident 7/8 checks
+score    careful   8/8 checks
+score    terse     3/8 checks
+diary written to out/diary.jsonl; fill in the would_send column yourself</pre>
+<div class="lab-pass"><b>Pass bar:</b> the offline table reproduced · one task of your own with two checks · two real assistants compared · every answer judged by hand · one redaction gap found and written down.</div>
+</div>
+
+<h2><span class="sn">1.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Judging an assistant from a few chats.</div><div class="pit-f">Write tasks and checks first, then run every assistant on the same set.</div></div>
+<div class="pit"><div class="pit-s">Counting passed checks as if they were equal.</div><div class="pit-f">An invented price is worse than a long reply. Mark the checks whose failure would reach a customer.</div></div>
+<div class="pit"><div class="pit-s">Pasting customer data into a personal account.</div><div class="pit-f">Use an approved business account, and redact before sending.</div></div>
+<div class="pit"><div class="pit-s">Asking the model for facts it was never given.</div><div class="pit-f">Give it the source (a policy, the catalog) or expect a plausible guess.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>General assistants</td><td>Section 1.3</td><td>ChatGPT, Claude, Gemini, Microsoft Copilot, Meta AI</td></tr>
+<tr><td>Comparing models side by side</td><td>Listing 1.1</td><td>LMArena, provider playgrounds, promptfoo</td></tr>
+<tr><td>Finding personal data in text</td><td>Listing 1.2</td><td>Microsoft Presidio, Google Cloud Sensitive Data Protection, AWS Comprehend PII</td></tr>
+<tr><td>Rules and guidance</td><td>Section 1.6</td><td>EU AI Act, NIST AI Risk Management Framework, ISO/IEC 42001</td></tr>
+</tbody></table>
+
+<h2><span class="sn">1.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Why do LLMs hallucinate?”</div>
+<div class="a">They are trained to produce a likely continuation of text, not to look facts up. When the right answer is not in the prompt or well represented in training data, a plausible answer is still the likely continuation. You reduce it by putting the source in the prompt, asking for citations, allowing “I don’t know”, and checking outputs, rather than by wording alone.</div></div>
+<div class="qa"><div class="q">“How would you choose an assistant for a support team?”</div>
+<div class="a">Collect real tasks from the team, write checks for each, and run every candidate on the same set, recording quality, latency and cost. Weight checks by the harm of failure. Then have the people who will use it judge a sample by hand, and rerun the set whenever the model or prompt changes.</div></div>
+<div class="qa"><div class="q">“What would you never send to a third-party model?”</div>
+<div class="a">It depends on the contract and the data, so the first step is to know both. By default: card numbers, passwords and secrets, health or government ID data, and customer personal data on accounts that may train on it. Redact what the task does not need, and use business terms that rule out training on your data.</div></div>
+
+<h2><span class="sn">1.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Put AI, machine learning, deep learning and LLMs in order, from broadest to narrowest.</li>
+<li>Why would a model with no catalog access still answer a price question with a number?</li>
+<li>What is the “jagged frontier”, and why does it make spot-checking risky?</li>
+<li>Why does the diary write checks before you see any answers?</li>
+<li>Name two kinds of personal data that pattern-based redaction misses.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Pick one weekly task from your own job. Write five examples of it with checks, run them through two assistants for a week, and decide, with the numbers in front of you, whether to adopt either one.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Before your team adopts any AI tool, ask for ten real tasks and a written check for each. Run them through the tool once, and keep the file. You now have a test you can rerun every time the vendor changes the model.</p>
+<p class="next"><b>Next:</b> Chapter 2 sets up the tools every later chapter uses: a Python project managed by uv, a typed command-line tool, tests and a CI pipeline.</p>
+</div>
