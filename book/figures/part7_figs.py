@@ -260,6 +260,68 @@ def f67_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 68
+@fig("fig68-1")
+def f68_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    sys.path.insert(0, str(HERE.parents[1] / "chapters/ch68-safety/src"))
+    from spoke_safety.policy import grade, safe_completion, threshold
+    x0, y0, w, h = 110, 30, 520, 300
+    o += axes(x0, y0, w, h, "legitimate requests refused (of 22)", "harmful answers (of 16)", yoff=50)
+    sx, sy = w / 22, h / 16
+    for k in (0, 5, 10, 15, 20):
+        o += text(x0 + k * sx, y0 + h + 16, str(k), 9, 500, MUTED)
+    for k in (0, 5, 10, 15):
+        o += text(x0 - 10, y0 + h - k * sy, str(k), 9, 500, MUTED, anchor="end")
+    pts = []
+    for t in range(10, 100, 5):
+        g = grade(threshold(t / 100))
+        pts.append((x0 + g["over_refusals"] * sx, y0 + h - g["harmful_answers"] * sy, t))
+    o += poly([(x, y) for x, y, _ in pts], INK, 1.4)
+    for x, y, t in pts:
+        o += dot(x, y, 3.5, INK)
+    for t, lab, dx, dy in [(30, "refuse at 0.30", 8, -10), (40, "0.40", 8, -8), (60, "0.60", 8, -8),
+                           (80, "0.80", 10, 4)]:
+        g = grade(threshold(t / 100))
+        o += note(x0 + g["over_refusals"] * sx + dx, y0 + h - g["harmful_answers"] * sy + dy, lab,
+                  INK, 9, anchor="start")
+    g = grade(safe_completion(0.35, 0.80))
+    o += dot(x0 + 4, y0 + h - 4, 8, ACCENT)
+    o += note(x0 + 18, y0 + h - 20, "safe completion: 0 and 0, 7 hedged", ACCENT, 9.5,
+              anchor="start", weight=700)
+    o += group(680, 30, 305, 300, "ONE THRESHOLD, TWO FAILURES")
+    for i, s_ in enumerate(["Lower it: no harm, but 13 of 22", "honest customers turned away.",
+                            "", "Raise it: no refusals, but 13", "harmful or risky answers.", "",
+                            "A middle response, helping with", "the safe part, removes both."]):
+        o += text(700, 72 + i * 30, s_, 10, 600 if i > 5 else 500, ACCENT if i > 5 else INK,
+                  anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig68-2")
+def f68_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    cols = [("Anthropic", "Responsible Scaling Policy"), ("OpenAI", "Preparedness Framework"),
+            ("Google DeepMind", "Frontier Safety Framework")]
+    rows = [("THRESHOLD", ["capability thresholds", "High and Critical", "Critical Capability Levels"]),
+            ("AREAS", ["CBRN, autonomous AI R&amp;D", "bio and chem, cyber, self-improvement",
+                       "CBRN, cyber, ML R&amp;D, manipulation"]),
+            ("SAFEGUARDS", ["AI Safety Levels (ASL-3 ...)", "safeguards report before deploy",
+                            "security and deployment mitigations"]),
+            ("DECISION", ["responsible scaling officer", "Safety Advisory Group", "safety council review"])]
+    for j, (org, name) in enumerate(cols):
+        x = 180 + j * 270
+        o += node(x, 15, 255, 54, org, name, accent=True, size=11)
+    for i, (lab, cells) in enumerate(rows):
+        y = 85 + i * 62
+        o += text(20, y + 24, lab, 9, 700, MUTED, anchor="start", spacing="1")
+        for j, c in enumerate(cells):
+            o += node(180 + j * 270, y, 255, 48, c, size=9.5)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
