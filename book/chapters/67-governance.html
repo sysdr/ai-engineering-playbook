@@ -1,0 +1,145 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VII · LEVEL 6 · ARCHITECTURE AND LEADERSHIP</div>
+    <div class="co-num">67</div>
+  </div>
+  <h1 class="ch-title">Regulation and governance</h1>
+  <p class="ch-promise">The retailer runs eleven AI systems. One is banned, two are high-risk and three must tell people they are dealing with an AI. Classify each system under the EU AI Act, keep a risk register that shows what nobody owns, and learn which questions belong to engineers and which to lawyers.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 49 Privacy and compliance, Ch. 65 Platforms and Ch. 66 Agent identity</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch67-governance</code> · package <code>spoke_govern</code></td></tr>
+    <tr><td>Hiring signal</td><td>Senior AI roles in regulated companies now ask how you would classify and document a system</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>67.1</b>Why this matters</div><div><b>67.6</b>Governance that does not slow teams down</div>
+   <div><b>67.2</b>The EU AI Act in one page</div><div><b>67.7</b>Lab</div>
+   <div><b>67.3</b>Classifying eleven systems</div><div><b>67.8</b>Pitfalls and tools</div>
+   <div><b>67.4</b>What each tier asks of you</div><div><b>67.9</b>Interview lens</div>
+   <div><b>67.5</b>A risk register as data</div><div><b>67.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">67.1</span>Why this matters</h2>
+<p class="lead">Regulation for AI is no longer a future concern. In the EU some practices have been banned since February 2025, transparency duties apply from August 2026, and high-risk systems have firm duties on the way. Engineers do not need to become lawyers, but they must know which systems are in scope, because only they know what each system actually does.</p>
+<p>This chapter is not legal advice, and the dates in it are as of December 2026. The skill it teaches lasts longer than any date: describe each system by what it does, map that to the rules, write down the risks with owners and controls, and keep all of it in the repository where it is checked like code.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Handle personal data and data residency (Chapter 49)</li><li>Keep an inventory of AI features with owners (Chapter 65)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain the EU AI Act’s four tiers and their dates</li><li>Classify a system from what it does and state the reason</li><li>List what a provider and a deployer of a high-risk system must do</li><li>Keep a risk register that finds its own gaps</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-govern</code> classifies 11 systems: 1 prohibited, 2 high-risk, 3 transparency, 5 minimal</li>
+    <li><code>uv run spoke-govern register</code> lists 7 gaps, and you have closed the top three</li>
+    <li>You can say why the fraud checker is not high-risk while the finance scorer is</li>
+    <li>All 4 tests pass with <code>uv run pytest chapters/ch67-governance</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">67.2</span>The EU AI Act in one page</h2>
+<p>The EU AI Act sorts AI systems by what they are used for, not by how they are built. A small model that ranks job applicants is regulated more strictly than a frontier model that writes product descriptions. It applies to anyone who places a system on the EU market or whose system’s output is used in the EU, wherever the company is based.</p>
+<p>There are four tiers. <b>Prohibited</b> practices, such as social scoring or inferring emotions of employees and students, have been banned since 2 February 2025, with fines up to €35 million or 7% of worldwide turnover. <b>High-risk</b> systems, listed in Annex III, include those used in hiring, credit scoring, education and access to essential services; they carry heavy duties. <b>Transparency</b> duties in Article 50 apply to systems that talk to people or generate content. Everything else is <b>minimal</b> risk, with no specific duties.</p>
+<p>The dates moved in 2026. The original text applied Annex III duties from 2 August 2026. A provisional “digital omnibus” agreement reached on 7 May 2026 moves them to 2 December 2027, and moves high-risk systems covered by product safety law (Annex I) to 2 August 2028. Article 50 transparency applies from 2 August 2026, with the marking of generated content from 2 December 2026. Treat these as the agreed dates and check the Official Journal before relying on them. Separately, duties for providers of general-purpose AI models have applied since 2 August 2025; they fall on model developers, not on companies that call those models through an API.</p>
+<figure><img src="figures/part7/fig67-1.png" class="w100"/><figcaption><b>Figure 67.1</b> The retailer’s eleven AI systems in the Act’s four tiers.</figcaption></figure>
+
+<h2><span class="sn">67.3</span>Classifying eleven systems</h2>
+<p>Classification starts from a plain description of each system: what it is for, who it affects and whether it talks to people or produces content. The code below turns those facts into a tier and a reason. It is a first pass that a lawyer confirms, but it makes the reasoning visible and repeatable, and it runs again whenever a system’s purpose changes.</p>
+{{listing:ch67-governance/src/spoke_govern/classify.py:classify|Listing 67.1|A first-pass classifier, from what a system does}}
+<ol class="callnotes">
+<li>Check prohibited practices first. Inferring staff mood from store cameras is emotion recognition at work, banned unless it serves a medical or safety purpose.</li>
+<li>The fraud checker looks like credit scoring but is not high-risk: Annex III point 5(b) explicitly excludes systems used to detect financial fraud.</li>
+<li>Generated images must be marked in a machine-readable way, for example with metadata or a watermark, by the provider of the generating system.</li>
+<li>Credit scoring for consumers is high-risk, and its deployers must also assess the impact on fundamental rights before use.</li>
+</ol>
+<p>The results surprise most teams in two ways. The impressive systems, such as product copy and search rewriting, are minimal risk. The quiet ones, a finance scorer built by the payments team and a CV ranker bought from a vendor, are high-risk. And one system, the store camera pilot, should be switched off today.</p>
+<div class="callout insight"><div class="callout-h">Insight · Purpose decides, so write the purpose down</div>
+<p>The same model can sit in every tier depending on its use. A chatbot that answers return questions is a transparency case; the same chatbot deciding who gets financing is high-risk. Put the intended purpose in each feature’s config (Chapter 65) and re-run classification when it changes, because purpose creep is how minimal systems become high-risk ones without anyone deciding it.</p></div>
+
+<h2><span class="sn">67.4</span>What each tier asks of you</h2>
+<p>Duties depend on your role. A <b>provider</b> builds a system or puts it on the market under its own name. A <b>deployer</b> uses a system someone else built. The retailer is a provider of the finance scorer, which it built, and a deployer of the CV ranker, which it bought. Fine-tuning a vendor’s model and shipping it under your own name can make you a provider.</p>
+<p>A provider of a high-risk system needs a risk management process, data governance, technical documentation, automatic logging, a design for human oversight, measured accuracy and robustness, a conformity assessment with CE marking and an entry in the EU database. Most of these map to things this book already builds: eval suites are accuracy evidence (Part V), traces are logs (Chapter 40), approval flows are human oversight (Chapter 37). A deployer must use the system as instructed, assign trained people to oversee it, keep its logs for at least six months and inform the people it affects, including workers before it is used at work.</p>
+<p>For transparency systems the duties are short but easy to miss. Spoke must tell customers they are talking to an AI unless it is obvious, and the HR bot must tell staff the same. The image generator must mark its output as AI-made in a machine-readable way. Each is a small engineering task, and each is cheaper than explaining its absence to a regulator.</p>
+
+<h2><span class="sn">67.5</span>A risk register as data</h2>
+<p>A <b>risk register</b> lists what could go wrong, how likely and how bad it is, who owns it and what control reduces it. Most companies keep one in a spreadsheet that nobody reads. Kept as data in the repository, it can check itself.</p>
+{{listing:ch67-governance/src/spoke_govern/register.py:gaps|Listing 67.2|Finding gaps in the risk register}}
+<ol class="callnotes">
+<li>Every system above minimal risk must appear in the register. A new chatbot added without a risk entry fails the check.</li>
+<li>A risk scoring 12 or more out of 25 with no control is a gap, whoever owns it.</li>
+</ol>
+<p>The retailer’s register has ten risks. Spoke’s three are all owned and controlled by work from earlier chapters: evals, scoped tokens and redaction. The check finds seven gaps elsewhere. The banned camera pilot scores 25 with no control. The finance scorer has two high risks without controls, one of them unowned: applicants cannot get a reason for a refusal, and approval rates may differ by gender or age. The CV ranker may penalize career gaps. The HR bot and image generator have risks with no owner.</p>
+<figure><img src="figures/part7/fig67-2.png" class="w100"/><figcaption><b>Figure 67.2</b> The risk register as a heat map. Solid dots have an owner and a control; dashed dots are gaps.</figcaption></figure>
+<div class="callout cost"><div class="callout-h">Cost · Compliance work is mostly work you should do anyway</div>
+<p>For the finance scorer, the expensive items are a bias evaluation, explanations for refusals, logs and a human review path. All four also reduce complaints and bad loans. The documentation itself is a few days of work when the evals and traces already exist, and weeks when they do not.</p></div>
+
+<h2><span class="sn">67.6</span>Governance that does not slow teams down</h2>
+<p>Governance fails in two ways: as a committee that reviews everything and approves nothing, or as a policy document that nobody follows. The pattern that works puts the cheap checks in code and saves people for judgment. The classifier and register run in CI with the golden-path linter (Chapter 65). A feature whose purpose changes, or whose tier rises, gets routed to a short review with legal and the risk owner. Minimal-risk features, most of them, go straight through.</p>
+<p>Frameworks help structure the work. The NIST AI Risk Management Framework organizes it into govern, map, measure and manage. ISO/IEC 42001 defines an AI management system that can be certified, which some customers now ask for. You do not need either to start; you need an inventory, a classification and a register with owners. Both frameworks will feel familiar once you have those.</p>
+
+<h2><span class="sn">67.7</span>Lab: classify and register the fleet</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Classify.</b> <code>uv run spoke-govern</code>. For each system, check the reason against the Act’s text for that article.</li>
+<li><b>Read the duties.</b> <code>uv run spoke-govern duties bike-finance</code> and <code>duties cv-screen</code>. Which duties does this book already help you meet?</li>
+<li><b>Close gaps.</b> <code>uv run spoke-govern register</code>. Add owners and controls for the top three gaps and rerun.</li>
+<li><b>Add a system.</b> Add a loyalty chatbot to <code>SYSTEMS</code> and watch the register check fail until you register its risks.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch67-governance</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-govern register
+top risks:
+  25  store-mood-cam   banned practice in use
+  16  bike-finance     applicant cannot get a reason for a refusal
+  15  bike-finance     approval rates differ by gender or age
+  12  cv-screen        ranking penalizes career gaps
+  10  spoke-chat       customer data sent to a provider unredacted
+7 gaps:
+  store-mood-cam: 'banned practice in use' scores 25 with no control
+  bike-finance: 'applicant cannot get a reason for a refusal' has no owner
+  (5 more)</pre>
+<div class="lab-pass"><b>Pass bar:</b> each classification checked against its article · three gaps closed with a named owner and control · a new system caught by the check · all tests pass.</div>
+</div>
+
+<h2><span class="sn">67.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Classifying by technology.</div><div class="pit-f">Classify by intended purpose and who is affected.</div></div>
+<div class="pit"><div class="pit-s">Assuming bought systems are the vendor’s problem.</div><div class="pit-f">Deployers have duties too: oversight, logs, informing people.</div></div>
+<div class="pit"><div class="pit-s">A register in a spreadsheet nobody opens.</div><div class="pit-f">Keep it in the repository and check it in CI.</div></div>
+<div class="pit"><div class="pit-s">Risks owned by “the AI team”.</div><div class="pit-f">Name the team that runs the system.</div></div>
+<div class="pit"><div class="pit-s">Quoting dates from memory.</div><div class="pit-f">Check the Official Journal; dates moved in 2026.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Legal text and guidance</td><td>Section 67.2</td><td>EU AI Act, Commission guidelines on prohibited practices and on AI system definition, AI Office</td></tr>
+<tr><td>Risk frameworks</td><td>Section 67.6</td><td>NIST AI RMF and its generative AI profile, ISO/IEC 42001, ISO/IEC 23894</td></tr>
+<tr><td>Inventory and registers</td><td>Listing 67.2</td><td>Credo AI, Holistic AI, OneTrust AI governance, model cards</td></tr>
+<tr><td>Content marking</td><td>Section 67.4</td><td>C2PA content credentials, SynthID</td></tr>
+</tbody></table>
+
+<h2><span class="sn">67.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How would you work out whether our AI features fall under the EU AI Act?”</div>
+<div class="a">Inventory every system, describe its intended purpose and who it affects, then check in order: prohibited practices, Annex III high-risk uses, Article 50 transparency, and minimal. Record the reason and our role, provider or deployer, and confirm the result with legal. Re-run it whenever a purpose changes.</div></div>
+<div class="qa"><div class="q">“We use a vendor’s model through an API. Are we affected?”</div>
+<div class="a">The general-purpose model duties fall on the vendor. But the system we build on it is ours: if it talks to people we have transparency duties, and if it is used for something like hiring or credit we are the provider of a high-risk system.</div></div>
+<div class="qa"><div class="q">“What makes a risk register useful?”</div>
+<div class="a">Every risk has a named owner, a likelihood and impact, and a control that someone can check. It lives where engineers work and fails a check when a new system has no entry or a high risk has no control.</div></div>
+
+<h2><span class="sn">67.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why is the store camera pilot prohibited while the fraud checker is minimal risk?</li>
+<li>What is the difference between a provider and a deployer, and which is the retailer for the CV ranker?</li>
+<li>Which two transparency duties apply to the retailer’s systems?</li>
+<li>Which high-risk duties do eval suites and traces help you meet?</li>
+<li>What two kinds of gap does the register check find?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Classify five AI products you use. Which one would change tier if its purpose changed slightly?</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Ask each team for a one-line purpose of every AI system they run. Put the list in the repository and classify it. The first pass usually finds one system nobody knew was high-risk.</p>
+<p class="next"><b>Next:</b> Chapter 68 looks at the risks regulation does not yet cover: how frontier labs reason about dangerous capabilities, and how to measure the tradeoff between harmful answers and over-refusal in your own product.</p>
+</div>

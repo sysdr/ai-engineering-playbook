@@ -48,6 +48,7 @@ members = [
     "spoke-errors",
     "spoke-extract",
     "spoke-gate",
+    "spoke-govern",
     "spoke-gpt",
     "spoke-gpu",
     "spoke-guards",
@@ -4293,6 +4294,11 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
 ]
+
+[[package]]
+name = "spoke-govern"
+version = "0.1.0"
+source = { editable = "chapters/ch67-governance" }
 
 [[package]]
 name = "spoke-gpt"

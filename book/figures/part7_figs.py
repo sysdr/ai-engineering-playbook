@@ -197,6 +197,69 @@ def f66_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 67
+@fig("fig67-1")
+def f67_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    tiers = [("prohibited", "banned since 2 Feb 2025", ["store-mood-cam"]),
+             ("high-risk", "Annex III duties from 2 Dec 2027*", ["bike-finance", "cv-screen"]),
+             ("transparency", "Art. 50 from 2 Aug 2026", ["spoke-chat", "hr-policy-bot",
+                                                          "lifestyle-images"]),
+             ("minimal", "no specific duties", ["product-copy", "fraud-check", "returns-triage",
+                                                "invoice-extract", "search-rewrite"])]
+    for i, (t, when, systems) in enumerate(tiers):
+        y = 20 + i * 78
+        w = 220 + i * 90
+        x = 250 - w / 2 + 40
+        o += node(x, y, w, 62, t, when, accent=i < 2, size=11.5)
+        sx = 560
+        for j, n in enumerate(systems):
+            cx = sx + (j % 3) * 142
+            cy = y + 8 + (j // 3) * 28
+            o += node(cx, cy, 134, 24 if len(systems) > 3 else 46, n, size=9.5,
+                      dashed=i == 0)
+    o += note(20, 345, "* date in the May 2026 omnibus deal; check the Official Journal", MUTED, 9,
+              anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig67-2")
+def f67_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    sys.path.insert(0, str(HERE.parents[1] / "chapters/ch67-governance/src"))
+    from spoke_govern.register import REGISTER
+    x0, y0, c = 120, 20, 62
+    for i in range(5):
+        for j in range(5):
+            sc = (i + 1) * (5 - j)
+            o += (f'<rect x="{x0 + i * c}" y="{y0 + j * c}" width="{c}" height="{c}" '
+                  f'fill="{ACCENT_BG if sc >= 12 else "#FFFFFF"}" stroke="{FAINT}"/>')
+    for k in range(5):
+        o += text(x0 + k * c + c / 2, y0 + 5 * c + 16, str(k + 1), 9.5, 500, MUTED)
+        o += text(x0 - 10, y0 + (4 - k) * c + c / 2, str(k + 1), 9.5, 500, MUTED, anchor="end")
+    o += text(x0 + 2.5 * c, y0 + 5 * c + 38, "likelihood", 10, 600, INK)
+    o += text(x0 - 40, y0 + 2.5 * c, "impact", 10, 600, INK, anchor="end")
+    seen = {}
+    for n, r in enumerate(sorted(REGISTER, key=lambda r: -r.score)):
+        k = (r.likelihood, r.impact)
+        off = seen.get(k, 0)
+        seen[k] = off + 1
+        cx = x0 + (r.likelihood - 1) * c + c / 2 - 12 + off * 22
+        cy = y0 + (5 - r.impact) * c + c / 2
+        gap = not r.control and r.score >= 12 or not r.owner
+        o += (f'<circle cx="{cx}" cy="{cy}" r="10" fill="{"#FFFFFF" if gap else ACCENT}" '
+              f'stroke="{INK if gap else ACCENT}" stroke-width="1.4"'
+              f'{" stroke-dasharray=\'3 2\'" if gap else ""}/>')
+        o += text(cx, cy + 0.5, str(n + 1), 8.5, 700, INK if gap else "#FFFFFF")
+        o += text(470, 34 + n * 31, f"{n + 1}", 9.5, 700, ACCENT if not gap else INK, anchor="end")
+        o += text(482, 34 + n * 31, f"{r.system}: {r.risk}", 9.5, 500, INK, anchor="start")
+        o += text(985, 34 + n * 31, "gap" if gap else "controlled", 9, 600,
+                  MUTED if gap else ACCENT, anchor="end")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
