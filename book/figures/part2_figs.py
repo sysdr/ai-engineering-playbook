@@ -365,6 +365,56 @@ def f12_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 13
+@fig("fig13-1")
+def f13_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    o += node(15, 60, 130, 70, "invoice text", "3 layouts", size=11)
+    o += node(180, 60, 130, 70, "model", "JSON reply", accent=True, size=11)
+    steps = [("parse", "find the JSON"), ("schema", "types, required"), ("checks", "sums, grounding")]
+    for i, (t, sub) in enumerate(steps):
+        x = 345 + i * 165
+        o += node(x, 60, 135, 70, t, sub, size=11)
+        o += path([(x - 35, 95), (x, 95)])
+    o += path([(145, 95), (180, 95)])
+    o += path([(810, 95), (850, 95)], accent=True)
+    o += node(850, 60, 135, 70, "accept", "store the row", accent=True, size=11)
+    o += path([(577, 130), (577, 200), (245, 200), (245, 130)], muted=True, dashed=True)
+    o += note(411, 218, "errors go back as a message: “subtotal + tax = 1,349.34 but total is 1,358.34”",
+              MUTED, 9)
+    o += path([(742, 130), (742, 265), (850, 265)], muted=True, dashed=True)
+    o += node(850, 235, 135, 60, "quarantine", "after 3 tries", size=10.5)
+    o += note(400, 300, "Schema validity is necessary, not sufficient: 3 of 40 invoices passed the schema with a wrong",
+              INK, 9.5)
+    o += note(400, 322, "total or an invented PO number. The checks caught all 3.", INK, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig13-2")
+def f13_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    lanes = [("customer", 90), ("model", 330), ("your code", 570)]
+    for name, x in lanes:
+        o += node(x - 70, 15, 140, 36, name, accent=name == "your code", size=11)
+        o += line(x, 51, x, 350, FAINT, 1.2, dashed=True)
+    msgs = [(90, 330, 85, "“bike $1,999 by mail, ridden 12 miles”"),
+            (330, 570, 140, "refund_quote(kind=bike, price=1999, returned_by=mail, miles=12)"),
+            (570, 330, 205, "1940.0"),
+            (330, 90, 270, "“REFUND: 1940.00”")]
+    for x1, x2, y, label in msgs:
+        o += path([(x1, y), (x2 + (-6 if x2 > x1 else 6), y)], accent=x2 == 570)
+        o += text((x1 + x2) / 2, y - 14, label, 8.5, 500, INK)
+    o += note(570, 235, "policy in 15 lines of Python", ACCENT, 9, weight=600)
+    o += group(690, 70, 295, 250, "REFUND CASES, CHAPTER 9")
+    for i, (s_, c) in enumerate([("middle model alone: 7 of 10", WARN), ("large model + thinking: 10 of 10", INK),
+                                 ("  at 38x the cost, 16 s p95", MUTED), ("middle model + tool: 10 of 10", ACCENT),
+                                 ("  two short calls, exact math", MUTED)]):
+        o += text(710, 115 + i * 40, s_, 9.5, 600 if c in (WARN, ACCENT) else 500, c, anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

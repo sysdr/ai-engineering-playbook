@@ -45,6 +45,7 @@ members = [
     "spoke-embed",
     "spoke-embtune",
     "spoke-errors",
+    "spoke-extract",
     "spoke-gate",
     "spoke-gpt",
     "spoke-gpu",
@@ -4228,6 +4229,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
+
+[[package]]
+name = "spoke-extract"
+version = "0.1.0"
+source = { editable = "chapters/ch13-structured-output" }
+dependencies = [
+    { name = "playbook" },
+    { name = "pydantic" },
+    { name = "spoke-choose" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "spoke-choose", editable = "chapters/ch09-choosing-models" },
+]
 
 [[package]]
 name = "spoke-gate"
