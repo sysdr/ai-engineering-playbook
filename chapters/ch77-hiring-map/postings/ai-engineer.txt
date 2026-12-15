@@ -1,0 +1,17 @@
+AI Engineer, Customer Support Platform (a mid-size online retailer)
+
+About the role
+You will build and run the AI features that answer customer questions across chat and email.
+
+Requirements
+- 3+ years writing production Python and SQL
+- Built retrieval-augmented generation (RAG) over company documents
+- Designed evaluations that gate releases, with offline and online metrics
+- Shipped LLM features with monitoring, tracing and cost and latency budgets
+- Built agents that call tools or APIs safely, including guardrails against prompt injection
+- Can explain system design tradeoffs to engineers and product managers
+
+Nice to have
+- Fine-tuning or distilling smaller models
+- Experience with Kubernetes or a major cloud provider
+- Voice or real-time interfaces

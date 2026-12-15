@@ -53,6 +53,7 @@ members = [
     "spoke-gpt",
     "spoke-gpu",
     "spoke-guards",
+    "spoke-hire",
     "spoke-hitl",
     "spoke-identity",
     "spoke-incidents",
@@ -4354,6 +4355,11 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
 ]
+
+[[package]]
+name = "spoke-hire"
+version = "0.1.0"
+source = { editable = "chapters/ch77-hiring-map" }
 
 [[package]]
 name = "spoke-hitl"
