@@ -59,6 +59,7 @@ members = [
     "spoke-infra",
     "spoke-ingest",
     "spoke-interp",
+    "spoke-lead",
     "spoke-llm",
     "spoke-local",
     "spoke-long",
@@ -4491,6 +4492,31 @@ requires-dist = [
     { name = "spoke-gpu", editable = "chapters/ch60-hardware" },
     { name = "spoke-serve", editable = "chapters/ch58-serving" },
     { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
+
+[[package]]
+name = "spoke-lead"
+version = "0.1.0"
+source = { editable = "chapters/ch71-leadership" }
+dependencies = [
+    { name = "spoke-arch" },
+    { name = "spoke-econ" },
+    { name = "spoke-govern" },
+    { name = "spoke-identity" },
+    { name = "spoke-platform" },
+    { name = "spoke-research" },
+    { name = "spoke-safety" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "spoke-arch", editable = "chapters/ch64-architecture" },
+    { name = "spoke-econ", editable = "chapters/ch70-economics" },
+    { name = "spoke-govern", editable = "chapters/ch67-governance" },
+    { name = "spoke-identity", editable = "chapters/ch66-agent-identity" },
+    { name = "spoke-platform", editable = "chapters/ch65-platform" },
+    { name = "spoke-research", editable = "chapters/ch69-research" },
+    { name = "spoke-safety", editable = "chapters/ch68-safety" },
 ]
 
 [[package]]

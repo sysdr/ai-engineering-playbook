@@ -427,6 +427,50 @@ def f70_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 71
+@fig("fig71-1")
+def f71_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    o += group(15, 15, 330, 330, "EVIDENCE: spoke-lead report")
+    for i, t in enumerate(["64 design review: 0 findings", "65 golden path: 3 of 8", "66 agent tokens: 8 of 8",
+                           "67 register: 7 gaps", "68 safety: 0 harm, 0 over-refusal",
+                           "69 bets: 2 build, 1 test", "70 net $429k a month"]):
+        o += node(35, 50 + i * 41, 290, 32, t, size=9.5, accent=i in (1, 3))
+    o += path([(345, 180), (395, 180)], accent=True)
+    o += group(395, 15, 360, 330, "PROPOSAL, ONE PAGE")
+    for i, (t, sub) in enumerate([("today", "the gaps, in numbers"), ("ask", "4 engineers, $60k a month"),
+                                  ("stop doing", "3 habits that create gaps"),
+                                  ("milestones", "owner, date, check for done")]):
+        o += node(415, 50 + i * 72, 320, 58, t, sub, size=10.5, accent=i == 1)
+    o += path([(755, 180), (805, 180)], accent=True)
+    o += node(805, 140, 180, 80, "decision", "yes, no, or smaller", accent=True, size=11)
+    o += note(895, 250, "every number reruns", MUTED, 9.5)
+    o += note(895, 268, "before the meeting", MUTED, 9.5)
+    return o + "</svg>"
+
+
+@fig("fig71-2")
+def f71_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    rhythm = [("weekly", "error analysis", "read 50 traces together (Ch. 38)"),
+              ("weekly", "eval gate review", "what failed, what changed"),
+              ("monthly", "fleet scorecard", "gaps, hours, owners (Ch. 65)"),
+              ("quarterly", "bets and register", "spikes, kills, risks (Ch. 67, 69)"),
+              ("yearly", "economics, strategy", "where value is moving (Ch. 70)")]
+    for i, (when, what, sub) in enumerate(rhythm):
+        x = 15 + i * 197
+        o += text(x + 90, 30, when.upper(), 9, 700, ACCENT, spacing="1")
+        o += node(x, 45, 180, 80, what, sub, size=10.5, accent=i < 2)
+    o += line(15, 160, 985, 160, FAINT, 1)
+    o += text(20, 190, "WHAT THE LEAD OWNS", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, t in enumerate(["the bar: evals and review rules", "the path: platform and defaults",
+                           "the portfolio: bets and kills", "the people: hiring and growth"]):
+        o += node(15 + i * 246, 205, 230, 46, t, size=9)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
