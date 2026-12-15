@@ -27,6 +27,7 @@ members = [
     "spoke-adv",
     "spoke-agent-evals",
     "spoke-agents",
+    "spoke-arch",
     "spoke-browser",
     "spoke-cache",
     "spoke-capstone",
@@ -3926,6 +3927,11 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-rag", editable = "chapters/ch19-rag" },
 ]
+
+[[package]]
+name = "spoke-arch"
+version = "0.1.0"
+source = { editable = "chapters/ch64-architecture" }
 
 [[package]]
 name = "spoke-browser"

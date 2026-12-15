@@ -106,8 +106,22 @@ PART_TEXT = {
                "<code>spoke-models report</code>, checks all of it.",
         "tag": "v1.1",
     },
+    "VII": {
+        "sub": "Level 6 · Chapters 64 to 71",
+        "lead": "Parts I to VI taught you to build and run AI systems. Part VII is about the decisions other "
+                "people build on: architecture at a million users, a platform that makes the right way the easy "
+                "way, identity for agents, regulation, safety, research bets, the economics of a feature and "
+                "leading a practice. Every chapter still ends in code you run, because decisions you can test "
+                "are decisions you can defend.",
+        "cap": "<b>Part capstone · A platform proposal you can defend.</b> A design review with no blockers at "
+               "a million users; a golden path every new feature passes; agents with scoped, short-lived "
+               "tokens; a risk register with every system classified; a safety eval that measures both "
+               "harm and over-refusal; a research bet with kill criteria; a feature with positive unit "
+               "economics. One command, <code>spoke-lead report</code>, checks all of it.",
+        "tag": "v0.7",
+    },
 }
-ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
+ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png", "VII": "figures/part7/open.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:
