@@ -95,7 +95,8 @@ def audit(chats: list[dict], budget: int) -> dict[str, dict]:
                          "rules": SYSTEM.lower() in ctx,           # (3) instructions intact
                          "fits": tokens(ctx) <= budget})
         n = len(rows)
-        out[name] = {k: sum(r[k] for r in rows) / n for k in ("order", "policy", "rules", "fits")}
+        keys = ("order", "policy", "rules", "fits")
+        out[name] = {k: sum(r[k] for r in rows) / n for k in keys}
         out[name]["tokens"] = sum(r["tokens"] for r in rows) / n
     return out
 # --8<-- [end:audit]

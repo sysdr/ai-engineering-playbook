@@ -58,7 +58,7 @@
 <li>Keep the customer lines that carry facts: order numbers, amounts and dates. A real system adds product names and anything a tool returned.</li>
 <li>Say how much was left out, so neither the model nor a person reading a log thinks the notes are the whole conversation.</li>
 </ol>
-<p>The notes for a 70-turn chat come out as one line: the order number, product and purchase date, followed by “75 turns of small talk left out”. That is a deliberately simple rule, and it is often better than a summary for support work, because what the reply needs later is almost always a fact. When you do use a model to compact, ask it for structured notes, a list of facts with their sources, and test that the facts survive with the same audit as below.</p>
+<p>The notes for an 80-turn chat come out as one line: the order number, product and purchase date, followed by “75 turns of small talk left out”. That is a deliberately simple rule, and it is often better than a summary for support work, because what the reply needs later is almost always a fact. When you do use a model to compact, ask it for structured notes, a list of facts with their sources, and test that the facts survive with the same audit as below.</p>
 
 <h2><span class="sn">11.5</span>The budgeter</h2>
 <p>The budgeter builds the context in a fixed order and fits it to the budget. The parts that must always be present are placed first: instructions, case notes, the last few turns and the question. Then the help sections, best match first, go in as long as they fit. A section that does not fit is skipped, so a smaller, lower-ranked section can still take the remaining room.</p>
