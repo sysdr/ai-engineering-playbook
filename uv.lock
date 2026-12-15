@@ -64,6 +64,7 @@ members = [
     "spoke-ops",
     "spoke-prefs",
     "spoke-privacy",
+    "spoke-prompt",
     "spoke-rag",
     "spoke-rank",
     "spoke-redteam",
@@ -4627,6 +4628,17 @@ requires-dist = [
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
     { name = "spoke-guards", editable = "chapters/ch48-guardrails" },
 ]
+
+[[package]]
+name = "spoke-prompt"
+version = "0.1.0"
+source = { editable = "chapters/ch10-prompting" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-rag"

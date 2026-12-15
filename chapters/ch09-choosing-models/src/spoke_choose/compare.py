@@ -16,16 +16,19 @@ from .cases import all_cases
 # --8<-- [start:harness]
 def run(profile: sims.Profile, cases: list[dict], live: bool = False) -> list[dict]:
     rows = []
-    with nullcontext() if live else llm.use(sims.fake(profile)):    # (1) same code, real or fake
+    backend = nullcontext() if live else llm.use(sims.fake(profile))
+    with backend:                                     # (1) same code, real or fake
         for c in cases:
             t0 = time.perf_counter()
-            r = llm.complete(profile.model, tasks.SYSTEM[c["task"]], c["input"], max_tokens=1500)
+            system = tasks.SYSTEM[c["task"]]
+            r = llm.complete(profile.model, system, c["input"], max_tokens=1500)
             secs = time.perf_counter() - t0
-            if not live:                                             # (2) simulated wall time
+            if not live:                              # (2) simulated wall time
                 secs = profile.ttft + r.output_tokens / profile.tps
-            cost = (r.input_tokens * profile.price_in + r.output_tokens * profile.price_out) / 1e6
+            cost = (r.input_tokens * profile.price_in
+                    + r.output_tokens * profile.price_out) / 1e6
             rows.append({"model": profile.name, "task": c["task"], "id": c["id"],
-                         "ok": tasks.grade(c, r.text),               # (3) graded from the text alone
+                         "ok": tasks.grade(c, r.text),   # (3) from the text alone
                          "cost": r.cost or cost, "secs": secs})
     return rows
 
@@ -38,14 +41,16 @@ def summarize(rows: list[dict]) -> dict:
     for (task, model), g in groups.items():
         secs = sorted(r["secs"] for r in g)
         out[task][model] = {"acc": sum(r["ok"] for r in g) / len(g),
-                            "cost_10k": 10_000 * statistics.mean(r["cost"] for r in g),  # (4)
+                            "cost_10k": 10_000 * statistics.mean(  # (4)
+                                r["cost"] for r in g),
                             "p95": secs[min(len(secs) - 1, round(0.95 * (len(secs) - 1)))]}
     return out
 # --8<-- [end:harness]
 
 
 # --8<-- [start:choose]
-BARS = {"triage": (0.90, 2.0), "reply": (0.90, 4.0), "refund": (0.95, 30.0)}   # (1) accuracy, p95 secs
+# (1) per task: minimum accuracy, maximum p95 seconds
+BARS = {"triage": (0.90, 2.0), "reply": (0.90, 4.0), "refund": (0.95, 30.0)}
 
 
 def choose(summary: dict, bars: dict = BARS) -> dict:
@@ -60,7 +65,7 @@ def choose(summary: dict, bars: dict = BARS) -> dict:
 
 
 def wilson_low(k: int, n: int, z: float = 1.96) -> float:
-    """Lower end of a 95% interval for an accuracy of k out of n: how good it might really be."""
+    """Lower end of a 95% interval for k right out of n: how good it might really be."""
     if n == 0:
         return 0.0
     p = k / n

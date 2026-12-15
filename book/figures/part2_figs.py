@@ -203,6 +203,61 @@ def f09_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 10
+@fig("fig10-1")
+def f10_1():
+    W, H = 1000, 350
+    o = head(W, H)
+    x0, y0, w, h = 70, 30, 560, 240
+    o += axes(x0, y0, w, h, "", "cases passing, of 30")
+    o += note(x0 + w / 2, y0 + h + 54, "prompt version", MUTED, 9)
+    Y = lambda v: y0 + h - v / 30 * h  # noqa: E731
+    for v in (0, 10, 20, 30):
+        o += line(x0, Y(v), x0 + w, Y(v), GRID) + text(x0 - 8, Y(v), str(v), 8.5, 500, MUTED, anchor="end")
+    data = [("v1", 0, "no policy"), ("v2", 12, "+ policy"), ("v3", 28, "+ rules, example"),
+            ("v4", 25, "“be warm”"), ("v5", 30, "+ 2 fixes")]
+    for i, (v, n, sub) in enumerate(data):
+        x = x0 + 30 + i * 108
+        o += bar(x, Y(n), 70, Y(0) - Y(n), accent=v in ("v3", "v5"), warn=v == "v4")
+        o += text(x + 35, Y(n) - 12, str(n), 10, 700, WARN if v == "v4" else INK)
+        o += text(x + 35, y0 + h + 14, v, 9.5, 600, INK)
+        o += text(x + 35, y0 + h + 30, sub, 8.5, 500, MUTED)
+    o += group(660, 30, 325, 280, "WHAT EACH CHANGE DID")
+    for i, (s_, c) in enumerate([("v2: the policy makes 12 answers right;", INK),
+                                 ("paraphrased numbers fail the rest", MUTED),
+                                 ("v3: rules and one example: 28", INK),
+                                 ("v4: one friendly line breaks", WARN),
+                                 ("all 3 safety replies (too long)", WARN),
+                                 ("v5: two targeted fixes: 30", ACCENT),
+                                 ("30/30 is a floor, not a proof", MUTED)]):
+        o += text(680, 70 + i * 34, s_, 9.5, 600 if c in (WARN, ACCENT) else 500, c, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig10-2")
+def f10_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    parts = [("role", "who is speaking, for whom", 50), ("context in tags", "<policy> … </policy>", 50),
+             ("numbered rules", "one behavior each, testable", 110), ("examples", "the hard cases, shown", 70)]
+    y = 20
+    o += group(20, 10, 380, 350, "THE PROMPT, TOP TO BOTTOM")
+    for i, (t, sub, hgt) in enumerate(parts):
+        o += node(40, y + 25, 340, hgt - 6, t, sub.replace("<", "&lt;"), accent=i == 2, size=11)
+        y += hgt + 12
+    rows = [("role", "sets the voice and the audience", 45),
+            ("context in tags", "p-cases: answers from the policy", 107),
+            ("rule 1: quote numbers exactly", "fixes “a few days” for “3 to 5”", 155),
+            ("rule 2: at most 3 sentences", "keeps safety replies short", 197),
+            ("rules 3 to 6", "out of scope, no promises, stop riding, no leaks", 239),
+            ("examples", "the 80-mile bike case (p16)", 305)]
+    for i, (t, r, yy) in enumerate(rows):
+        o += path([(380, yy + 25), (470, yy + 25)], muted=True)
+        o += text(480, yy + 18, t, 9.5, 600, INK, anchor="start")
+        o += text(480, yy + 36, r, 9, 500, MUTED, anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
