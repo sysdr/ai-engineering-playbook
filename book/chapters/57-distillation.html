@@ -1,0 +1,134 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">57</div>
+  </div>
+  <h1 class="ch-title">Distillation and small models</h1>
+  <p class="ch-promise">Make the router 80 times faster. A student a quarter of its size learns from the router’s answers, and from how sure the router was, and keeps most of its accuracy on wording neither model has seen.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 53 Fine-tuning · Ch. 42 Cost and latency engineering</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch57-distillation</code> · package <code>spoke_distill</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Your model is too slow and expensive. What do you do?” A strong answer measures the gap, distills with soft labels, and keeps the big model as the teacher and fallback</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>57.1</b>Why this matters</div><div><b>57.6</b>When to distill</div>
+   <div><b>57.2</b>Teacher and student</div><div><b>57.7</b>Lab</div>
+   <div><b>57.3</b>Three ways to teach</div><div><b>57.8</b>Pitfalls and tools</div>
+   <div><b>57.4</b>Soft labels and temperature</div><div><b>57.9</b>Interview lens</div>
+   <div><b>57.5</b>Speed, size and what is lost</div><div><b>57.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">57.1</span>Why this matters</h2>
+<p class="lead">The router from Chapter 53 works, but it is slow for what it does. It scores each of the eight intents by asking the language model how likely that intent’s text is, so every ticket costs eight forward passes. At Spoke’s scale that is fine. At a thousand tickets a second, or on a phone, it is not.</p>
+<p>Distillation is how almost every small, fast model you use today was made. A large model, the teacher, labels a lot of data, and a small model, the student, learns to copy it. Frontier labs ship small models distilled from their largest ones, and product teams distill an expensive API model into a cheap one for a single task. This chapter distills the router into a student with under a quarter of its parameters and measures exactly what the student keeps and what it loses.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Fine-tune a model and score it on new wording</li><li>Measure the cost and latency of a model call</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Train a student on true labels, teacher labels and teacher soft labels, and compare them</li><li>Explain temperature and why it helps a student</li><li>Use a teacher to label traffic nobody labeled</li><li>Decide when a distilled model is worth building</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Teacher and three students are scored on the same 400 new-wording tickets</li>
+    <li>You can say how many times faster and smaller the student is, and what share of accuracy it keeps</li>
+    <li>You have tried at least two temperatures and can explain the difference</li>
+    <li>The best student is saved for the next three chapters</li>
+  </ul>
+</div>
+
+<h2><span class="sn">57.2</span>Teacher and student</h2>
+<p>The teacher is the router: 136,448 parameters, two layers, fine-tuned in Chapter 53. It scores 53.5% on the new-wording test and takes about 15 ms per ticket on one CPU core. The student has 30,824 parameters, one layer and a smaller context of 48 tokens. Instead of scoring eight intent texts, it reads the ticket once and outputs eight numbers through a small classification head. That design change matters as much as the size: one forward pass instead of eight.</p>
+<p>The student starts from random weights. It does not inherit anything from the teacher except what it is taught, which keeps the comparison honest: any accuracy it has came from the labels.</p>
+<figure><img src="figures/part6/fig57-1.png" class="w100"/><figcaption><b>Figure 57.1</b> Distillation. The teacher reads each ticket and produces a probability for every intent. The student learns from those probabilities, which say not only “refund” but also that “returns” was a close second.</figcaption></figure>
+
+<h2><span class="sn">57.3</span>Three ways to teach</h2>
+<p>The same student is trained three times, with the same steps and settings, on three kinds of target. First, the true labels on Spoke’s 1,600 labeled tickets. Second, the teacher’s answers, on those 1,600 plus 1,600 more tickets that nobody labeled: rewritten traffic of the kind Chapter 56 generated. Third, the teacher’s full probability distribution over the eight intents on the same 3,200 tickets.</p>
+<p>On true labels alone, the student scores 18.5% on new wording, little better than guessing one of eight. With the teacher’s answers it reaches 38.2%. With the teacher’s soft labels it reaches 44.0%, keeping 82% of the teacher’s accuracy with under a quarter of its parameters.</p>
+<figure><img src="figures/part6/fig57-2.png" class="w100"/><figcaption><b>Figure 57.2</b> One student, three teaching signals. The teacher’s labels let the student use 1,600 unlabeled tickets, and soft labels carry more information per ticket than a single answer.</figcaption></figure>
+<p>Two different effects are stacked in that result. The jump from 18.5% to 38.2% is mostly data: the teacher can label traffic that no human labeled, so the student sees twice as many tickets. The jump from 38.2% to 44.0% is the signal: the same tickets, but each one now tells the student how the teacher’s belief was spread across all eight intents.</p>
+<div class="callout insight"><div class="callout-h">Insight · The teacher’s best gift is labels for free</div>
+<p>Most teams have far more unlabeled traffic than labeled examples. A good teacher turns all of it into training data at the cost of inference. This is why distilling from a frontier model works so well in practice: you are not just copying the model, you are buying a large labeled set for the price of API calls. Check the provider’s terms first; some restrict using outputs to train competing models.</p></div>
+
+<h2><span class="sn">57.4</span>Soft labels and temperature</h2>
+<p>A hard label says “refund”. The teacher’s probabilities say “refund 55%, returns 30%, order 10%”, which also tells the student that refund and returns tickets look alike and that sizing is nothing like either. Geoffrey Hinton and colleagues called this dark knowledge in 2015: the information hidden in the wrong answers’ probabilities.</p>
+{{listing:ch57-distillation/src/spoke_distill/distill.py:distill|Listing 57.1|Training a student on hard or soft targets}}
+<ol class="callnotes">
+<li>With soft targets, the student’s scores are divided by the temperature T and matched against the teacher’s probabilities, also computed at T.</li>
+<li>Dividing by T shrinks the gradients by T², so the loss is multiplied back up. Without this, a higher temperature would also act as a lower learning rate.</li>
+<li>With hard targets, the student is trained like any classifier on the teacher’s single answer.</li>
+</ol>
+<p>Temperature controls how much of the dark knowledge the student sees. At T = 1 the teacher’s probabilities are often close to one-hot and look like hard labels. At T = 2 or 4, the smaller probabilities grow, and the student learns the teacher’s view of which intents resemble each other. Chapter 59 trains students at T = 1, 2 and 4 and tracks them: accuracy rises from 44.8% to 45.5% to 53.0%, but the T = 4 student never predicts refund at all. Higher temperature is not free.</p>
+
+<h2><span class="sn">57.5</span>Speed, size and what is lost</h2>
+<p>The student takes about 0.2 ms per ticket against the teacher’s 15, about 80 times faster on the same core. Its weights take 128 KB against 553 KB. Most of the speed comes from the single forward pass and the smaller model; the rest comes from not generating any text.</p>
+<p>What it loses is not spread evenly. Overall accuracy hides that some intents survive distillation better than others, and that the student’s mistakes are different from the teacher’s. Before shipping a student, compare per-intent accuracy with the teacher’s and read a sample of the tickets where they disagree. Chapter 59 builds exactly that check into a promotion gate, and the gate rejects the T = 4 student despite its better average.</p>
+<div class="callout cost"><div class="callout-h">Cost · Price the whole pipeline</div>
+<p>Distillation has a cost up front: teacher inference on all the training traffic, training runs and an evaluation that you will repeat each time the teacher improves. It pays back when volume is high or latency is tight. At a few thousand requests a day, a cheaper hosted model and a cached prompt usually beat building and maintaining your own student.</p></div>
+
+<h2><span class="sn">57.6</span>When to distill</h2>
+<p>Distill when one narrow task runs at high volume, when the task is stable enough that the student will not need retraining every week, and when you have a strong teacher and unlabeled traffic to label. Spoke’s router fits: eight intents, thousands of tickets, and a teacher that already exists.</p>
+<p>Keep the teacher. A common production shape sends every request to the student and sends the cases where the student is unsure, measured by its top probability, to the teacher. The teacher’s answers on those cases become the next round of training data. That loop, student first and teacher as fallback and labeler, is how many teams run small models in production.</p>
+<p class="realworld"><b>In the wild:</b> DistilBERT (2019) kept about 97% of BERT’s benchmark performance with 40% fewer parameters. More recently, labs have released small open models distilled from their larger ones, and DeepSeek published Qwen- and Llama-based models distilled from DeepSeek-R1’s reasoning traces. Hosted platforms, including OpenAI’s and Google’s, offer distillation workflows that store a large model’s outputs and fine-tune a smaller one on them.</p>
+
+<h2><span class="sn">57.7</span>Lab: distill the router</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Compare.</b> <code>uv run spoke-distill compare --save</code> (about 2 minutes). It saves the soft-label student, which Chapters 62 and 63 use again.</li>
+<li><b>Temperature.</b> Rerun with <code>--T 1</code> and <code>--T 4</code>. Which intents change?</li>
+<li><b>Data or signal?</b> Change the code so the hard-label student sees only the 1,600 labeled tickets. How much of the gain was data?</li>
+<li><b>Fallback.</b> Send the student’s least confident 10% of test tickets to the teacher. What accuracy does the pair reach, and at what average latency?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch57-distillation</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-distill compare --save
+1600 labeled tickets, 1600 unlabeled; test on 400 new-wording tickets
+model                           params    size ms/ticket new wording
+teacher: router (Ch 53)        136,448   553KB     14.77       53.5%
+student, true labels            30,824   128KB      0.17       18.5%
+student, teacher hard labels    30,824   128KB      0.29       38.2%
+student, teacher soft (T=2)     30,824   128KB      0.18       44.0%</pre>
+<p>Timings vary from run to run and with whatever else the machine is doing; the accuracy column does not.</p>
+<div class="lab-pass"><b>Pass bar:</b> the table reproduced · results at two other temperatures · the data-versus-signal split measured · a fallback threshold chosen with its accuracy and latency.</div>
+</div>
+
+<h2><span class="sn">57.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Training the student only on the few human labels.</div><div class="pit-f">Let the teacher label your unlabeled traffic. Our student went from 18.5% to 38.2%.</div></div>
+<div class="pit"><div class="pit-s">Judging the student by its average.</div><div class="pit-f">Compare per-intent accuracy with the teacher’s. The T = 4 student lost refund entirely.</div></div>
+<div class="pit"><div class="pit-s">Soft labels without the T² factor.</div><div class="pit-f">The temperature then also shrinks the learning rate, and comparisons across T are meaningless.</div></div>
+<div class="pit"><div class="pit-s">Throwing the teacher away.</div><div class="pit-f">Keep it as a fallback for unsure cases and as the labeler for the next round.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Distillation training</td><td>Listing 57.1</td><td>TRL GKDTrainer, DistillKit, Hugging Face Transformers with a custom loss</td></tr>
+<tr><td>Hosted distillation</td><td>Section 57.3</td><td>OpenAI stored completions and fine-tuning, Vertex AI distillation, Amazon Bedrock model distillation</td></tr>
+<tr><td>Small open models</td><td>Section 57.6</td><td>Qwen3 small sizes, Gemma 3, Llama 3.2 1B and 3B, Phi-4-mini, SmolLM</td></tr>
+</tbody></table>
+
+<h2><span class="sn">57.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“What is knowledge distillation?”</div>
+<div class="a">Training a small student to match a large teacher. The teacher can label data nobody labeled, and its full probability distribution, softened by a temperature, tells the student which answers are close. In our lab, a student under a quarter of the teacher’s size kept 82% of its accuracy on new wording and ran about 80 times faster.</div></div>
+<div class="qa"><div class="q">“Why use a temperature?”</div>
+<div class="a">A confident teacher’s probabilities are nearly one-hot, so they carry little more than the label. Dividing logits by T above 1 flattens them and exposes how the teacher ranks the wrong answers. Multiply the loss by T² to keep the gradient scale. Too high a temperature can wash out rare classes, so check per-class results.</div></div>
+<div class="qa"><div class="q">“How would you ship a distilled model safely?”</div>
+<div class="a">Gate it against the teacher on a held-out set with per-class checks, not just the average. In production, route the student’s low-confidence cases to the teacher, and use those teacher answers as the next round of training data.</div></div>
+
+<h2><span class="sn">57.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why is the student faster, apart from having fewer parameters?</li>
+<li>Which part of the gain from 18.5% to 44.0% came from data, and which from the signal?</li>
+<li>What does a soft label tell the student that a hard label does not?</li>
+<li>Why is the soft loss multiplied by T²?</li>
+<li>When would you not bother distilling?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Pick one narrow, high-volume task that calls a large model in your product. Log a week of the large model’s answers, estimate what a small student would cost to train and serve, and write down the per-class checks it would have to pass.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Start logging the inputs and outputs of your most expensive high-volume model call, with the model’s confidence if you can get it. That log is your future student’s training set, and it costs nothing to start.</p>
+<p class="next"><b>Next:</b> Chapter 58 turns to serving: how a model generates tokens fast, why batching decides the bill, and what quantization does to the router’s answers.</p>
+</div>

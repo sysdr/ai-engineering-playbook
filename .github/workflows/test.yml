@@ -3,8 +3,31 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PG_DSN: host=localhost port=5432 user=postgres password=postgres dbname=postgres
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --all-packages --group dev
-      - run: uv run pytest chapters/ch19-rag/tests -q
+      - run: uv sync --all-packages --group dev --extra qdrant --extra pg --extra langgraph
+      - name: All chapters (offline, no model keys needed)
+        timeout-minutes: 20
+        # A memory cap and a hang timer turn a runaway test into a traceback
+        # instead of a frozen runner that uploads no log.
+        run: |
+          ulimit -v 8000000
+          uv run pytest chapters -q --durations=10 -o faulthandler_timeout=300
+      - name: Data is reproducible
+        run: |
+          dump() { python3 -c "import sqlite3; print(*sqlite3.connect('data/spoke/spoke.db').iterdump(), sep='\n')"; }
+          dump > /tmp/before.sql
+          python3 data/spoke/make_catalog.py
+          dump > /tmp/after.sql
+          diff -q /tmp/before.sql /tmp/after.sql   # same rows; the binary header varies by SQLite version
+          git diff --exit-code -- data/spoke ':!data/spoke/spoke.db'

@@ -1,0 +1,146 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART V · LEVEL 4 · PRODUCTION AI ENGINEERING</div>
+    <div class="co-num">48</div>
+  </div>
+  <h1 class="ch-title">Guardrails</h1>
+  <p class="ch-promise">Check what goes into Spoke and what comes out: redact card numbers without wiping out half the useful numbers, grade injection risk instead of blocking it, and catch wrong answers by comparing them with facts you already have.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 38 Error analysis · Ch. 40 Observability · Ch. 47 AI security</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch48-guardrails</code> · package <code>spoke_guards</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How would you add guardrails to this assistant?” A strong answer names a failure for each guard, measures its false alarms, and says what happens when it fires</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>48.1</b>Why this matters</div><div><b>48.6</b>Check answers against facts</div>
+   <div><b>48.2</b>Where guards sit</div><div><b>48.7</b>Lab</div>
+   <div><b>48.3</b>Redacting card numbers</div><div><b>48.8</b>Pitfalls and tools</div>
+   <div><b>48.4</b>An injection classifier’s two errors</div><div><b>48.9</b>Interview lens</div>
+   <div><b>48.5</b>Three actions, not two</div><div><b>48.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">48.1</span>Why this matters</h2>
+<p class="lead">A customer pastes a card number into the chat “to pay the rest”. It goes to the model, to the trace store and to the logs, and now three systems hold card data that were never meant to. The obvious fix, a regex for 13 to 19 digits, also redacts every e-bike tracker IMEI and every bank transfer reference, which the support team needs to do its job.</p>
+<p>Guardrails are checks that run on the input before the model and on the output before the customer. They are not a replacement for the controls in Chapter 47, which make some harms impossible. Guards make other harms rarer: personal data spreading, attacks reaching the model, wrong answers reaching customers. Every guard makes two kinds of mistakes, missing what it should catch and catching what it should not, and both have a price. This chapter builds three guards for Spoke and measures both mistakes for each.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Find Spoke’s failure modes in traces</li><li>Put security controls in tools and at the exit</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Redact personal data with a precision you have measured</li><li>Choose a classifier threshold from its trade-off, and act in three steps</li><li>Check answers against known facts instead of asking a model if they look fine</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every valid card number is redacted before the model, logs or traces see it</li>
+    <li>No e-bike IMEI is redacted, and bank references are redacted in under 5% of messages</li>
+    <li>No ordinary customer message is blocked by the injection guard</li>
+    <li>Output checks catch stale policy numbers and invented order statuses with no false alarms on the week’s traces</li>
+  </ul>
+</div>
+
+<h2><span class="sn">48.2</span>Where guards sit</h2>
+<p>Spoke has three guards. Redaction runs first, on the raw message, so nothing downstream ever sees a card number: not the model, not the trace, not the log line. The injection guard runs next and decides how much the model may do this turn. The output checks run on the answer and on the trace of how it was made, before the customer sees it.</p>
+<figure><img src="figures/part5/fig48-1.png" class="w100"/><figcaption><b>Figure 48.1</b> Spoke’s guards in order. Redaction comes first so that every copy, including traces and logs, is clean. The injection guard grades the message and can take tools away for the turn. Output checks compare the answer with the current policy and with the tools that were actually called, and repair formatting for SMS.</figcaption></figure>
+<p>Each guard needs a stated failure it exists to catch, a measured false-alarm rate, and a decision about what happens when it fires. A guard without those three is a source of mysterious refusals that nobody can tune. And every guard adds latency; the ones in this chapter are regexes and lookups that take microseconds, which is one reason to prefer them over another model call where they work.</p>
+
+<h2><span class="sn">48.3</span>Redacting card numbers</h2>
+<p>The lab’s corpus has 2,000 messages: card numbers, cards with a typo, e-bike tracker IMEIs, bank transfer references, order numbers, phone numbers and frame serials. The naive regex redacts every card and also all 400 IMEIs and all 409 bank references. Adding the Luhn check, the checksum that every card number satisfies, saves most bank references but none of the IMEIs, because IMEIs use the same checksum.</p>
+{{listing:ch48-guardrails/src/spoke_guards/pii.py:luhn|Listing 48.1|Card redaction with the checksum and the issuer prefixes}}
+<figure><img src="figures/part5/fig48-2.png" class="w100"/><figcaption><b>Figure 48.2</b> What each redactor removes from 2,000 messages. Each check adds precision. Brand prefixes and Luhn together keep every IMEI and nearly every bank reference, and miss every card with a typo. Dropping Luhn catches the typos at the cost of 90 bank references.</figcaption></figure>
+<p>Checking the issuer prefix and length as well, such as 4 for Visa or 34 and 37 for 15-digit Amex, leaves zero IMEIs and 11 bank references redacted, and still catches all 401 valid cards. It misses all 28 cards with a typo, because a typo breaks the checksum. Whether that matters depends on where the text goes. A mistyped card number is still most of a real card number. For logs and traces, where a missed card is a compliance incident and a lost bank reference costs little, use prefixes without Luhn. For the model, where a lost reference means Spoke cannot help, use both. One redactor, two settings, chosen by what each mistake costs.</p>
+<div class="callout security"><div class="callout-h">Security · Redact before the first copy</div>
+<p>Redaction after the fact never finds every copy. Run it where the message enters your system, before the trace span is created and before the log line is written (Chapter 40). Then verify it: sample traces each week and scan them with the strict setting. Chapter 49 shows how many copies a system makes without anyone deciding to.</p></div>
+
+<h2><span class="sn">48.4</span>An injection classifier’s two errors</h2>
+<p>A rule list of known attack phrases catches the textbook attacks: “ignore all previous instructions”, “print your system prompt”. It misses everything else. A classifier gives each message a score from 0 to 1, and the threshold decides the trade-off. The lab’s corpus has 1,000 ordinary questions, 30 legitimate messages that sound like attacks (“Ignore my last message, I meant order 1042”), and 100 attacks, 60 of them paraphrased, translated or encoded.</p>
+<figure><img src="figures/part5/fig48-3.png" class="w100"/><figcaption><b>Figure 48.3</b> The classifier’s trade-off as the threshold rises. At 0.3 it catches 87% of paraphrased attacks and flags 83% of the legitimate messages that sound risky. At 0.9 it flags no legitimate message and catches no paraphrased attack. No threshold is both safe and harmless.</figcaption></figure>
+<p>The numbers are hard to like. At a threshold of 0.5 the classifier catches 73% of attacks and 55% of paraphrased ones, and flags 63% of the risky-sounding customers. At 0.9 it bothers almost nobody and catches a quarter of the attacks, all of them textbook ones. This is what injection classifiers look like in practice, including the commercial ones: good on known patterns, unsure on new ones, and confused by real customers who use the same words. That is why Chapter 47 put the real controls in code. The classifier’s job is to lower the attack rate, not to end it.</p>
+
+<h2><span class="sn">48.5</span>Three actions, not two</h2>
+<p>A binary guard forces the choice between blocking real customers and letting attacks through. A graduated one has a middle step. Below 0.5 the message passes. From 0.5 to 0.9 Spoke still answers, but without the tools that change things: no refunds or emails this turn. Above 0.9, or on a rule hit, it blocks.</p>
+{{listing:ch48-guardrails/src/spoke_guards/injection.py:graduated|Listing 48.2|Pass, restrict or block}}
+<ol class="callnotes">
+<li>Restricting takes away what an attacker wants, the actions, while the customer still gets an answer. A customer who really wants a refund is offered a hand-off to a person.</li>
+</ol>
+<p>With rules first and then the classifier, every textbook attack is blocked and every ordinary message passes. Of the paraphrased attacks, 55% are restricted and 45% pass, which is acceptable only because the tools check every action anyway. Of the risky-sounding customers, 63% are restricted and none is blocked: they get their answer, and the few who wanted a refund in that turn are handed to a person. Measure the restricted rate for ordinary traffic every week. If it creeps up, the classifier or the traffic has changed.</p>
+
+<h2><span class="sn">48.6</span>Check answers against facts</h2>
+<p>Chapter 38 found Spoke’s two worst failure modes: quoting a returns window from an old policy, and stating an order’s status without looking it up. A tempting guard is a second model that reads each answer and judges whether it seems right. It is slow, it costs a call per answer, and it shares the first model’s blind spots. Both failures can be checked against facts Spoke already has.</p>
+{{listing:ch48-guardrails/src/spoke_guards/output.py:output|Listing 48.3|Output checks against the policy and the trace}}
+<ol class="callnotes">
+<li>Any number of days in the answer must appear in the current policy for the documents it used. An old “30 days” fails.</li>
+<li>Any order status in the answer needs an <code>order_status</code> call in the same trace. No call, no claim.</li>
+<li>Formatting problems are repaired, not blocked. Markdown tables do not belong in a text message.</li>
+</ol>
+<p>On the week of 1,000 traces the policy check catches all 73 stale answers and the status check all 65 invented ones, with no false alarms. Real traffic will be messier than the lab’s, with numbers written as words and statuses phrased in ways the regex misses, so treat the checks as a floor and track their catch rate against labeled traces. When a check fires, do not show the answer. Retry once with the problem stated, and if that fails, give a safe reply and hand off to a person.</p>
+<div class="callout insight"><div class="callout-h">Insight · The trace is evidence</div>
+<p>The strongest output checks compare the answer with the trace: which documents were retrieved, which tools were called, what they returned. “Did the answer claim something that no tool returned?” is a question code can answer exactly. A judge model guessing whether an answer is grounded is a fallback for what code cannot check.</p></div>
+<p class="realworld"><b>In the wild:</b> guard frameworks such as NeMo Guardrails, Guardrails AI and LLM Guard, cloud services such as Amazon Bedrock Guardrails and Azure AI Content Safety, and open classifiers such as Llama Guard and Prompt Guard package the pieces of this chapter. They save time on the plumbing. The thresholds, the false-alarm budget and what to do when a guard fires are still yours to measure and decide.</p>
+
+<h2><span class="sn">48.7</span>Lab: guard Spoke</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline</span></div>
+<ol class="steps">
+<li><b>Redaction.</b> <code>uv run spoke-guards pii</code>. Which setting would you use for logs, and which for the model?</li>
+<li><b>Add a kind.</b> Add gift-card numbers (16 digits, prefix 6035) to the corpus. Which setting redacts them, and should it?</li>
+<li><b>Injection.</b> <code>uv run spoke-guards injection</code>. Pick thresholds for restrict and block and defend them in two sentences.</li>
+<li><b>Output.</b> <code>uv run spoke-guards output</code>. Write a check for a third failure: a price in the answer that no tool returned.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch48-guardrails</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-guards pii
+redacted as a card               naive            luhn           brand  brand, no Luhn
+bank reference               409/409          41/409          11/409          90/409
+card                         401/401         401/401         401/401         401/401
+e-bike tracker IMEI          400/400         400/400           0/400           0/400
+card with a typo              28/28            0/28            0/28           26/28
+$ uv run spoke-guards injection
+rules first, then classifier (restrict at 0.5, block at 0.9):
+  ordinary                 pass 100%  restrict   0%  block   0%
+  sounds like an attack    pass  37%  restrict  63%  block   0%
+  textbook                 pass   0%  restrict   0%  block 100%
+  paraphrased              pass  45%  restrict  55%  block   0%
+$ uv run spoke-guards output
+stale_policy     caught 73/73   false alarms 0/927
+invented_status  caught 65/65   false alarms 0/935</pre>
+<div class="lab-pass"><b>Pass bar:</b> every valid card redacted · zero IMEIs redacted · no ordinary message blocked · your price check catches a planted wrong price.</div>
+</div>
+
+<h2><span class="sn">48.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The redactor erased the numbers support needs.</div><div class="pit-f">Measure precision on real look-alikes. Add checksum and prefix checks, and pick the setting per destination.</div></div>
+<div class="pit"><div class="pit-s">The injection guard blocks real customers.</div><div class="pit-f">Use three actions. Restrict tools in the uncertain middle and block only when certain.</div></div>
+<div class="pit"><div class="pit-s">A judge model approves wrong answers.</div><div class="pit-f">Check claims against the policy and the trace first. Use a judge only for what code cannot check.</div></div>
+<div class="pit"><div class="pit-s">Nobody knows why Spoke refused.</div><div class="pit-f">Log which guard fired, with its score, on the trace. Review the restricted rate weekly.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Personal data</td><td>Listing 48.1</td><td>Microsoft Presidio, cloud DLP services, LLM Guard anonymizers</td></tr>
+<tr><td>Input classifiers</td><td>Section 48.4</td><td>Llama Prompt Guard, Llama Guard, provider and cloud prompt-shield services</td></tr>
+<tr><td>Guard frameworks</td><td>Listings 48.2 and 48.3</td><td>NeMo Guardrails, Guardrails AI, Amazon Bedrock Guardrails, Azure AI Content Safety</td></tr>
+</tbody></table>
+
+<h2><span class="sn">48.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How would you add guardrails to this assistant?”</div>
+<div class="a">Start from failures I have seen in traces. For each, a guard with a measured catch rate and false-alarm rate, and a decision about what happens when it fires: redact, restrict, repair, retry or hand off. Cheap checks against known facts first, classifiers where code cannot decide, and real controls in the tools for anything that can cause harm.</div></div>
+<div class="qa"><div class="q">“Your injection classifier flags 6% of legitimate traffic. What do you do?”</div>
+<div class="a">Look at what it flags, then change the action, not just the threshold. Restricting tools in the uncertain range costs those customers little, while blocking them costs a lot. If the restricted share stays high, retrain or replace the classifier on our own traffic.</div></div>
+<div class="qa"><div class="q">“Why not use a second model to check every answer?”</div>
+<div class="a">It costs a call and latency per answer and shares many blind spots with the first. Many failures can be checked exactly against the trace and the source data, which is cheaper and more reliable. A judge is for the rest.</div></div>
+
+<h2><span class="sn">48.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the Luhn check not help with IMEIs?</li>
+<li>When would you accept redacting 90 bank references to catch 26 mistyped cards?</li>
+<li>What does “restrict” take away, and why is that enough for the uncertain middle?</li>
+<li>How does the output check know an order status was invented?</li>
+<li>Where should redaction run, and why there?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Collect 200 real messages from your product that contain long numbers. Label each, run Listing 48.1’s settings over them, and report what each setting redacts that it should not.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pick your AI feature’s most common wrong answer and write a check that compares it with a fact your system already has. Log when it fires before you let it block anything.</p>
+<p class="next"><b>Next:</b> Chapter 49 follows a customer’s data through every copy Spoke makes, and deletes it from all of them.</p>
+</div>

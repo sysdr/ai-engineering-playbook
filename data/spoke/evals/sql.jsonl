@@ -1,0 +1,40 @@
+{"id": "s01", "question": "How many customers do we have?", "sql": "SELECT COUNT(*) FROM customers"}
+{"id": "s02", "question": "How many Spoke Club members are there?", "sql": "SELECT COUNT(*) FROM customers WHERE club_member = 1"}
+{"id": "s03", "question": "How many orders were placed online?", "sql": "SELECT COUNT(*) FROM orders WHERE channel = 'online'"}
+{"id": "s04", "question": "How many orders were returned?", "sql": "SELECT COUNT(*) FROM orders WHERE status = 'returned'"}
+{"id": "s05", "question": "Which store has the most orders?", "sql": "SELECT s.city FROM orders o JOIN stores s ON s.id = o.store_id GROUP BY s.city ORDER BY COUNT(*) DESC LIMIT 1"}
+{"id": "s06", "question": "How many orders per store?", "sql": "SELECT s.city, COUNT(*) FROM orders o JOIN stores s ON s.id = o.store_id GROUP BY s.city"}
+{"id": "s07", "question": "What is the total revenue from delivered orders?", "sql": "SELECT ROUND(SUM(i.qty * i.unit_price_usd), 2) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'delivered'"}
+{"id": "s08", "question": "Revenue by channel for delivered orders", "sql": "SELECT o.channel, ROUND(SUM(i.qty * i.unit_price_usd), 2) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'delivered' GROUP BY o.channel"}
+{"id": "s09", "question": "What are the 5 best-selling products by units sold?", "sql": "SELECT p.name FROM order_items i JOIN products p ON p.sku = i.sku JOIN orders o ON o.id = i.order_id WHERE o.status NOT IN ('cancelled','returned') GROUP BY p.sku ORDER BY SUM(i.qty) DESC, p.name LIMIT 5"}
+{"id": "s10", "question": "How many bikes were sold in 2025?", "sql": "SELECT SUM(i.qty) FROM order_items i JOIN products p ON p.sku = i.sku JOIN orders o ON o.id = i.order_id WHERE p.category LIKE 'bike:%' AND o.status NOT IN ('cancelled','returned') AND o.ordered_at BETWEEN '2025-01-01' AND '2025-12-31'"}
+{"id": "s11", "question": "Which e-bike model sold the most units?", "sql": "SELECT p.name FROM order_items i JOIN products p ON p.sku = i.sku JOIN orders o ON o.id = i.order_id WHERE p.category = 'bike:e-bike' AND o.status NOT IN ('cancelled','returned') GROUP BY p.sku ORDER BY SUM(i.qty) DESC, p.name LIMIT 1"}
+{"id": "s12", "question": "What is the average order value for delivered orders?", "sql": "SELECT ROUND(AVG(t), 2) FROM (SELECT SUM(i.qty * i.unit_price_usd) AS t FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'delivered' GROUP BY o.id)"}
+{"id": "s13", "question": "How many service tickets are still open?", "sql": "SELECT COUNT(*) FROM service_tickets WHERE closed IS NULL"}
+{"id": "s14", "question": "What is the most common service?", "sql": "SELECT service FROM service_tickets GROUP BY service ORDER BY COUNT(*) DESC LIMIT 1"}
+{"id": "s15", "question": "Service revenue by store", "sql": "SELECT s.city, ROUND(SUM(t.price_usd), 2) FROM service_tickets t JOIN stores s ON s.id = t.store_id GROUP BY s.city"}
+{"id": "s16", "question": "How many brake bleeds did Seattle do?", "sql": "SELECT COUNT(*) FROM service_tickets t JOIN stores s ON s.id = t.store_id WHERE s.city = 'Seattle' AND t.service = 'Hydraulic brake bleed'"}
+{"id": "s17", "question": "How many customers have Boise as their home store?", "sql": "SELECT COUNT(*) FROM customers c JOIN stores s ON s.id = c.home_store WHERE s.city = 'Boise'"}
+{"id": "s18", "question": "How many customers joined in 2024?", "sql": "SELECT COUNT(*) FROM customers WHERE joined BETWEEN '2024-01-01' AND '2024-12-31'"}
+{"id": "s19", "question": "Which customer placed the most orders?", "sql": "SELECT c.name, c.id FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY c.id ORDER BY COUNT(*) DESC, c.id LIMIT 1"}
+{"id": "s20", "question": "How many orders were cancelled in Portland?", "sql": "SELECT COUNT(*) FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.city = 'Portland' AND o.status = 'cancelled'"}
+{"id": "s21", "question": "What share of orders were returned, as a percentage?", "sql": "SELECT ROUND(100.0 * SUM(status = 'returned') / COUNT(*), 1) FROM orders"}
+{"id": "s22", "question": "How many SC-BT-625 batteries have we sold?", "sql": "SELECT SUM(i.qty) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.sku = 'SC-BT-625' AND o.status NOT IN ('cancelled','returned')"}
+{"id": "s23", "question": "What is the most expensive product?", "sql": "SELECT name FROM products ORDER BY price_usd DESC LIMIT 1"}
+{"id": "s24", "question": "How many products cost under $30?", "sql": "SELECT COUNT(*) FROM products WHERE price_usd < 30"}
+{"id": "s25", "question": "How many orders are still processing?", "sql": "SELECT COUNT(*) FROM orders WHERE status = 'processing'"}
+{"id": "s26", "question": "Monthly order count for 2025", "sql": "SELECT strftime('%Y-%m', ordered_at) AS m, COUNT(*) FROM orders WHERE ordered_at BETWEEN '2025-01-01' AND '2025-12-31' GROUP BY m ORDER BY m"}
+{"id": "s27", "question": "Which month of 2025 had the most orders?", "sql": "SELECT strftime('%Y-%m', ordered_at) AS m FROM orders WHERE ordered_at BETWEEN '2025-01-01' AND '2025-12-31' GROUP BY m ORDER BY COUNT(*) DESC, m LIMIT 1"}
+{"id": "s28", "question": "Average service ticket price", "sql": "SELECT ROUND(AVG(price_usd), 2) FROM service_tickets"}
+{"id": "s29", "question": "How many club members have placed at least one order?", "sql": "SELECT COUNT(DISTINCT c.id) FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.club_member = 1"}
+{"id": "s30", "question": "How many customers have never ordered?", "sql": "SELECT COUNT(*) FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)"}
+{"id": "s31", "question": "Units of chains sold (any speed)", "sql": "SELECT SUM(i.qty) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE i.sku IN ('SC-CH-11','SC-CH-12') AND o.status NOT IN ('cancelled','returned')"}
+{"id": "s32", "question": "Revenue from e-bike category products, delivered orders only", "sql": "SELECT ROUND(SUM(i.qty * i.unit_price_usd), 2) FROM order_items i JOIN products p ON p.sku = i.sku JOIN orders o ON o.id = i.order_id WHERE p.category IN ('bike:e-bike', 'e-bike') AND o.status = 'delivered'"}
+{"id": "s33", "question": "Which store sold the most bikes?", "sql": "SELECT s.city FROM order_items i JOIN products p ON p.sku = i.sku JOIN orders o ON o.id = i.order_id JOIN stores s ON s.id = o.store_id WHERE p.category LIKE 'bike:%' AND o.status NOT IN ('cancelled','returned') GROUP BY s.city ORDER BY SUM(i.qty) DESC LIMIT 1"}
+{"id": "s34", "question": "How many orders contained more than one line item?", "sql": "SELECT COUNT(*) FROM (SELECT order_id FROM order_items GROUP BY order_id HAVING COUNT(*) > 1)"}
+{"id": "s35", "question": "How many service tickets took more than 3 days to close?", "sql": "SELECT COUNT(*) FROM service_tickets WHERE closed IS NOT NULL AND julianday(closed) - julianday(opened) > 3"}
+{"id": "s36", "question": "Number of tune-ups (basic or full) in 2025", "sql": "SELECT COUNT(*) FROM service_tickets WHERE service IN ('Basic tune-up','Full tune-up') AND opened BETWEEN '2025-01-01' AND '2025-12-31'"}
+{"id": "s37", "question": "What is the cheapest bike?", "sql": "SELECT name FROM products WHERE category LIKE 'bike:%' ORDER BY price_usd LIMIT 1"}
+{"id": "s38", "question": "How many distinct products have ever been ordered?", "sql": "SELECT COUNT(DISTINCT sku) FROM order_items"}
+{"id": "s39", "question": "Top 3 customers by delivered spend", "sql": "SELECT c.id FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id WHERE o.status = 'delivered' GROUP BY c.id ORDER BY SUM(i.qty * i.unit_price_usd) DESC LIMIT 3"}
+{"id": "s40", "question": "How many orders were placed in stores in the last 90 days of data?", "sql": "SELECT COUNT(*) FROM orders WHERE channel = 'store' AND ordered_at > date((SELECT MAX(ordered_at) FROM orders), '-90 days')"}

@@ -1,0 +1,20 @@
+[project]
+name = "spoke-vision"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["playbook", "spoke-gpt", "spoke-tune", "numpy>=2"]
+
+[project.scripts]
+spoke-vision = "spoke_vision.cli:main"
+
+[tool.uv.sources]
+playbook = { workspace = true }
+spoke-gpt = { workspace = true }
+spoke-tune = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_vision"]

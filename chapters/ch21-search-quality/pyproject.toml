@@ -1,0 +1,18 @@
+[project]
+name = "spoke-rank"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["spoke-rag", "numpy>=1.26"]
+
+[project.scripts]
+spoke-rank = "spoke_rank.cli:main"
+
+[tool.uv.sources]
+spoke-rag = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_rank"]

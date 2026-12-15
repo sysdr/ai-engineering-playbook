@@ -56,7 +56,7 @@ book/                manuscript, figures, theme and the PDF build
 
 ## Chapters
 
-Status: Chapter 19 has its core code; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
+Status: Chapters 16 to 63 (Parts III to VI) have code, tests and chapter text; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
 
 ### Part I: Foundations (L0)
 
@@ -108,10 +108,10 @@ Status: Chapter 19 has its core code; the other folders are placeholders in writ
 | 29 | Model Context Protocol | MCP server with OAuth for the Spoke order API | [`ch29-mcp`](chapters/ch29-mcp) |
 | 30 | Agent Skills and AGENTS.md | A skill that encodes the refund procedure | [`ch30-skills`](chapters/ch30-skills) |
 | 31 | Multi-agent systems and A2A | Subagent research system with an A2A agent card | [`ch31-multi-agent`](chapters/ch31-multi-agent) |
-| 32 | Agent frameworks and durable execution | One agent in three SDKs, then made durable | [`ch32-frameworks`](chapters/ch32-frameworks) |
+| 32 | Agent frameworks and durable execution | A durable executor, then the same workflow in LangGraph | [`ch32-frameworks`](chapters/ch32-frameworks) |
 | 33 | Memory and long-horizon work | Resumable agent with file-based notes | [`ch33-long-horizon`](chapters/ch33-long-horizon) |
 | 34 | Evaluating and debugging agents | Trajectory evals, tool-call accuracy and replayable agent traces | [`ch34-agent-evals`](chapters/ch34-agent-evals) |
-| 35 | Coding agents and AI-assisted engineering | Ship a feature end to end with a coding agent | [`ch35-coding-agents`](chapters/ch35-coding-agents) |
+| 35 | Coding agents and AI-assisted engineering | Fix a failing spec with a coding agent, then gate its diff | [`ch35-coding-agents`](chapters/ch35-coding-agents) |
 | 36 | Computer use and browser agents | Browser agent that files a warranty claim | [`ch36-computer-use`](chapters/ch36-computer-use) |
 | 37 | Humans in the loop | Approval gates and audit log (L3 capstone) | [`ch37-human-in-loop`](chapters/ch37-human-in-loop) |
 
@@ -129,10 +129,10 @@ Status: Chapter 19 has its core code; the other folders are placeholders in writ
 | 45 | Multi-tenant AI products | Per-tenant quotas, rate limits, cost attribution and data isolation | [`ch45-multi-tenant`](chapters/ch45-multi-tenant) |
 | 46 | Online experiments for AI features | A/B test two prompts with guardrail metrics and a stopping rule | [`ch46-experiments`](chapters/ch46-experiments) |
 | 47 | AI security | Threat-model and red-team the Spoke agent | [`ch47-security`](chapters/ch47-security) |
-| 48 | Guardrails and safety | Input/output guards and PII redaction | [`ch48-guardrails`](chapters/ch48-guardrails) |
-| 49 | Privacy and data governance | Retention and deletion pipeline for traces | [`ch49-privacy`](chapters/ch49-privacy) |
-| 50 | Infrastructure | Deploy Spoke with Docker, then serverless GPU (L4 capstone) | [`ch50-infra`](chapters/ch50-infra) |
-| 51 | AI incidents: real failures, dissected | Write a postmortem and a regression eval for a public AI failure | [`ch51-incidents`](chapters/ch51-incidents) |
+| 48 | Guardrails | Card redaction, graded injection guard, answers checked against facts | [`ch48-guardrails`](chapters/ch48-guardrails) |
+| 49 | Privacy and compliance | Data map, redaction at ingestion, deletion through lineage | [`ch49-privacy`](chapters/ch49-privacy) |
+| 50 | Infrastructure for AI services | Health checks, a container, sizing and GPU break-even (L4 capstone) | [`ch50-infra`](chapters/ch50-infra) |
+| 51 | Incidents and postmortems | A postmortem from traces and regression cases from public AI failures | [`ch51-incidents`](chapters/ch51-incidents) |
 
 ### Part VI: Models in Depth (L5)
 

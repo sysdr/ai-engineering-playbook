@@ -1,0 +1,25 @@
+[project]
+name = "spoke-interp"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["playbook", "spoke-gpt", "spoke-tune", "spoke-distill", "spoke-serve", "spoke-gpu", "spoke-edge", "numpy>=2"]
+
+[project.scripts]
+spoke-interp = "spoke_interp.cli:main"
+spoke-models = "spoke_interp.report:main"
+
+[tool.uv.sources]
+playbook = { workspace = true }
+spoke-gpt = { workspace = true }
+spoke-tune = { workspace = true }
+spoke-distill = { workspace = true }
+spoke-serve = { workspace = true }
+spoke-gpu = { workspace = true }
+spoke-edge = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_interp"]

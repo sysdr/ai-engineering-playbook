@@ -1,0 +1,22 @@
+[project]
+name = "spoke-embed"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["playbook", "numpy>=1.26"]
+
+[project.optional-dependencies]
+local = ["fastembed>=0.4"]          # free local embedding models, no API key
+api = ["litellm>=1.50"]
+
+[project.scripts]
+spoke-embed = "spoke_embed.cli:main"
+
+[tool.uv.sources]
+playbook = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_embed"]

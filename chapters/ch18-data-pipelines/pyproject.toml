@@ -1,0 +1,19 @@
+[project]
+name = "spoke-ingest"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["spoke-embed", "spoke-store", "numpy>=1.26"]
+
+[project.scripts]
+spoke-ingest = "spoke_ingest.cli:main"
+
+[tool.uv.sources]
+spoke-embed = { workspace = true }
+spoke-store = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_ingest"]

@@ -1,0 +1,160 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">52</div>
+  </div>
+  <h1 class="ch-title">Transformer internals: build a GPT</h1>
+  <p class="ch-promise">Build SpokeGPT, a small GPT, from nothing: a tokenizer, a transformer, a training loop and the gradients behind it. Train it on the shop’s own help pages in under a minute on one CPU core, then take it apart to see which pieces matter.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 8 How LLMs work · Ch. 16 Embeddings · basic NumPy</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch52-gpt-from-scratch</code> · package <code>spoke_gpt</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Walk me through what happens to a sentence inside a transformer.” A strong answer names tokens, embeddings, attention, the residual stream and the loss, and says what each costs</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>52.1</b>Why this matters</div><div><b>52.6</b>Taking it apart</div>
+   <div><b>52.2</b>Tokens</div><div><b>52.7</b>Lab</div>
+   <div><b>52.3</b>Gradients you can check</div><div><b>52.8</b>Pitfalls and tools</div>
+   <div><b>52.4</b>One transformer block</div><div><b>52.9</b>Interview lens</div>
+   <div><b>52.5</b>Training, and when to stop</div><div><b>52.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">52.1</span>Why this matters</h2>
+<p class="lead">Until now Spoke has rented its intelligence. Every answer came from a model behind an API, and when it behaved oddly the only levers were the prompt, the retrieval and the checks around it. Part VI opens the model itself. By the end of it Spoke will have a model of its own that routes tickets, runs in a browser, and can be inspected from the inside.</p>
+<p>You will rarely train a large model from scratch at work. You will, often, need to reason about one: why a product name costs eight tokens, why a longer prompt slows the first token, why fine-tuning made a model forget, why a quantized model answers differently. Those questions have short answers once you have built the parts yourself. SpokeGPT is deliberately small, 136,448 parameters, so that every part fits on a page and the whole thing trains in 41 seconds on one CPU core with no GPU. The parts are the same ones inside the frontier models; only the sizes differ.</p>
+<figure><img src="figures/part6/fig52-3.png" class="w100"/><figcaption><b>Figure 52.1</b> Part VI in one picture. SpokeGPT, built in this chapter, is the base for everything that follows: a ticket router, a search embedder, a vision model, a distilled student that runs in a browser, and the tools to serve, track and inspect them.</figcaption></figure>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Call models through an API and measure their answers</li><li>Explain embeddings and similarity search</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Train a byte-level BPE tokenizer and read what it does to your text</li><li>Explain each step of a transformer block, and why the residual stream matters</li><li>Train a language model and tell memorizing from learning</li><li>Run an ablation and know when its result is noise</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every gradient in the autograd matches a finite-difference check</li>
+    <li>SpokeGPT reaches a held-out loss under 3.0 (perplexity about 17, out of 512 tokens)</li>
+    <li>You can point at the step where training started to memorize</li>
+    <li>You can say which ablation results are smaller than seed noise</li>
+  </ul>
+</div>
+
+<h2><span class="sn">52.2</span>Tokens</h2>
+<p>A model reads numbers, not text, so the first job is to cut text into pieces from a fixed vocabulary. Byte-level byte-pair encoding (BPE), the family GPT models use, starts from the 256 possible byte values. It then counts which pair of neighboring pieces is most frequent in the training text, merges that pair into a new piece, and repeats until the vocabulary reaches its target size. Frequent words end up as one token. Rare words fall back to smaller pieces, down to single bytes, so no text is ever unknown.</p>
+{{listing:ch52-gpt-from-scratch/src/spoke_gpt/tokenizer.py:bpe|Listing 52.1|Byte-pair encoding, trained on the help pages}}
+<ol class="callnotes">
+<li>Text is first split into words, numbers and punctuation, and merges never cross those boundaries. Without this, “shipping.” and “shipping,” would become different tokens.</li>
+<li>Counting each pair once per distinct word, weighted by how often the word appears, makes training take half a second instead of minutes.</li>
+</ol>
+<p>SpokeGPT’s vocabulary has 512 tokens, trained on 34 KB of help and product pages. Run it on a real ticket and the result is instructive. “My Switchback Trail 2 chain skips on the 11-speed cassette, can I return it?” is 76 characters and 38 tokens. “ chain” and “ the” are single tokens. “Switchback”, the shop’s own product name, is seven: S|w|it|ch|b|ack. Each digit is its own token by design, so “11” is two.</p>
+<div class="callout insight"><div class="callout-h">Insight · Your product names are expensive</div>
+<p>Tokenizers are trained on someone else’s text, so the words that matter most to your business are often the ones split into the most pieces. That costs money (you pay per token), context (long names crowd the window) and accuracy (a model has to assemble the name from fragments, and misspellings break it differently). Count tokens for your own product names, SKUs and error codes early. Frontier tokenizers average about four characters per token on English; SpokeGPT’s small vocabulary manages 2.0.</p></div>
+
+<h2><span class="sn">52.3</span>Gradients you can check</h2>
+<p>Training needs one number per weight: which way to move it to make the loss smaller. That number is the gradient, and frameworks like PyTorch compute it automatically by recording every operation during the forward pass and walking the record backward. SpokeGPT does the same in about 250 lines of NumPy in <code>tensor.py</code>. Each operation stores how to pass the gradient back to its inputs, and <code>backward()</code> visits the operations in reverse order. For speed, the expensive steps (attention’s softmax, layer norm, GELU and the loss) are single operations with handwritten backward passes, which is exactly what fast frameworks do with fused kernels.</p>
+<p>Handwritten gradients are easy to get subtly wrong, and a wrong gradient does not crash. The model still trains, just worse, and you will blame the data. So the tests check every operation against finite differences: nudge one input up by a tiny amount, nudge it down, and see whether the loss moved as much as the gradient predicted. Run in 64-bit floats, the two agree to four significant digits for every operation. That check is the difference between “the loss went down” and “the code is right”.</p>
+
+<h2><span class="sn">52.4</span>One transformer block</h2>
+<p>After tokenizing, each token ID picks a row from an embedding table, a vector of 64 numbers, and a second table adds a vector for its position. From there the model is a stack of identical blocks. The best way to read a block is through the residual stream: a running vector per token that every layer reads from and adds to, but never overwrites. Attention adds information gathered from other tokens. The MLP adds information computed from the token’s own vector.</p>
+{{listing:ch52-gpt-from-scratch/src/spoke_gpt/model.py:block|Listing 52.2|A transformer block}}
+<ol class="callnotes">
+<li>Each token forms a query, and every token offers a key. A dot product scores every pair: how relevant is token j to token i? Dividing by the square root of the head size keeps the scores in a range where softmax still spreads attention around.</li>
+<li>The causal mask sets every score for a later token to minus infinity before the softmax. A token can only look back, which is what makes next-token prediction an honest exercise.</li>
+<li>The block adds its output to the stream. Removing a layer’s contribution leaves the rest of the model working, which is why the stream is where Chapter 63 looks for meaning.</li>
+</ol>
+<p>Splitting attention into four heads of 16 numbers each lets the model attend to several things at once. Ask SpokeGPT what the final “0” of “Orders over $50 ship free. Orders under $50” looks at, and head 1 of the first layer puts 74% of its attention on the “ $” just before it: it has learned that digits follow dollar signs. The other heads spread their attention more widely. After the last block, a final layer norm and a matrix multiply turn each token’s vector into 512 scores, one per possible next token. SpokeGPT reuses the embedding table for that multiply, a trick called weight tying that saves 32,768 parameters, a quarter of the model.</p>
+<figure><img src="figures/part6/fig52-1.png" class="w100"/><figcaption><b>Figure 52.2</b> SpokeGPT end to end. Text becomes tokens, tokens become vectors, and two blocks add to a residual stream that ends as 512 next-token scores. Attention is the only step where tokens exchange information, and the causal mask lets each token see only its past.</figcaption></figure>
+
+<h2><span class="sn">52.5</span>Training, and when to stop</h2>
+<p>The training loop is the same for a 136-thousand-parameter model and a trillion-parameter one. Take a batch of 16 random windows of 64 tokens. For every position, ask the model for the next token and measure how surprised it was by the real one: the cross-entropy loss, which is minus the log of the probability it gave to the right answer. Compute the gradients, and let the optimizer move every weight a small step downhill.</p>
+{{listing:ch52-gpt-from-scratch/src/spoke_gpt/train.py:train|Listing 52.3|Pretraining, with the best step kept}}
+<ol class="callnotes">
+<li>A loss of 6.24 is a uniform guess over 512 tokens (the log of 512). Anything lower means the model has learned something.</li>
+<li>The backward pass from Section 52.3 fills in every gradient.</li>
+<li>AdamW scales each step by the gradient’s recent history, and a schedule warms the step size up for 100 steps, then lowers it along a cosine curve.</li>
+<li>Every 100 steps the loop measures loss on held-out pages it never trains on, and keeps a copy of the weights from the best step.</li>
+</ol>
+<p>Six hundred steps take 41 seconds. Held-out loss falls from 6.25 to 2.85, a perplexity of 17: on unseen help text, the model is about as unsure as if it were picking among 17 equally likely tokens, down from 512. Train for 1,500 steps instead and the curves split. Training loss keeps falling to 0.47, while held-out loss bottoms out at 2.93 around step 400 and then climbs back to 3.70. Past that point the model is memorizing the training pages, not learning how the shop writes. Keeping the best held-out step, as Listing 52.3 does, is early stopping, and it is free.</p>
+<figure><img src="figures/part6/fig52-2.png" class="w100"/><figcaption><b>Figure 52.3</b> Left: training and held-out loss over a long run. After step 400 the model memorizes; held-out loss rises while training loss keeps falling. Right: three model sizes trained the same way reach the same best held-out loss. With 17,000 training tokens, data is the limit.</figcaption></figure>
+<p>The right side of Figure 52.3 is the more important lesson. A model with 390,000 parameters reaches 2.96, and one with 865,000 reaches 2.98: six times the parameters, no improvement. The compute-optimal rule of thumb from the Chinchilla paper is about 20 training tokens per parameter. SpokeGPT’s 16,625 training tokens would justify fewer than a thousand parameters. Every size tried here is already far past what the data can support.</p>
+<div class="callout cost"><div class="callout-h">Cost · Data runs out before compute does</div>
+<p>The same arithmetic governs real models. Frontier labs now train on tens of trillions of tokens and still talk about running out of good text, and the shift to synthetic data, filtered data and longer training of smaller models comes from this curve. For your own work it means a fine-tune on 2,000 examples does not need, and cannot use, a big model’s worth of new knowledge. Chapter 53 measures exactly that.</p></div>
+
+<h2><span class="sn">52.6</span>Taking it apart</h2>
+<p>Sampling text shows what the model learned and what it did not. Asked to continue “To return a bike,”, SpokeGPT writes “and sachase. # Amp Tasse mo 700000 The road chain that is a Spoke &amp; Chain gestrack…”. It has learned the shop’s shape: markdown headings, product names that start with “Amp”, phrases like “Spoke &amp; Chain”. It has not learned meaning; there is not enough data for that. The longest stretch copied word for word from the training pages is 21 characters, so it is not reciting. The temperature setting divides the scores before sampling: 0.8 sharpens the distribution a little, and top-k sampling ignores all but the 20 likeliest tokens.</p>
+<p>Ablations remove one part and measure the damage. The lab trains four variants for 600 steps each. With position embeddings removed, held-out loss is 2.864 against the baseline’s 2.845. With one attention head instead of four it is 2.855, and with one layer instead of two, 2.862. Then the control: the unchanged baseline with a different random seed reaches 2.874. Every architectural difference is smaller than the difference between two seeds of the same model.</p>
+<div class="callout insight"><div class="callout-h">Insight · Run the seed before you believe the ablation</div>
+<p>Without the seed row you would conclude that position embeddings matter (0.019 worse) and heads matter less (0.010 worse). Both are inside the noise. Retrain the unchanged model on another seed first, and treat any difference smaller than that as no difference. The result for positions is still interesting: a causal model can infer position on its own, because a token at position 30 attends over 30 tokens and a token at position 3 over 3. Several published models drop position embeddings entirely for this reason.</p></div>
+<p class="realworld"><b>In the wild:</b> Andrej Karpathy’s nanoGPT, and its successor nanochat (October 2025), train GPT-2-class models with the same loop as Listing 52.3, in PyTorch on GPUs. nanochat’s full run, tokenizer to chat model, costs about $100 of rented GPU time. The parts are the ones in this chapter; the differences are scale, mixed-precision arithmetic, and kernels like FlashAttention that compute Listing 52.2’s attention without storing the full score matrix.</p>
+
+<h2><span class="sn">52.7</span>Lab: build and break SpokeGPT</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Tokenize.</b> <code>uv run spoke-gpt tokenize "…"</code> on three real tickets. Which words split worst?</li>
+<li><b>Train.</b> <code>uv run spoke-gpt train --out my.npz</code>. Then rerun with <code>--steps 1500</code> and find the step where held-out loss turns up.</li>
+<li><b>Sample.</b> <code>uv run spoke-gpt sample "Free shipping"</code> at temperatures 0.3, 0.8 and 1.5.</li>
+<li><b>Look.</b> <code>uv run spoke-gpt attention "…" --layer 0</code>. Find a head that does something you can name.</li>
+<li><b>Ablate.</b> <code>uv run spoke-gpt ablate</code>. Mark which rows are inside the seed noise.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch52-gpt-from-scratch</code>, including the gradient checks.</li>
+</ol>
+<pre class="out">$ uv run spoke-gpt train
+16,625 training tokens, 1,963 held-out tokens, 136,448 parameters
+ step train loss  held-out  seconds
+    0      6.255     6.246        1
+  100      3.746     3.788        7
+  200      3.019     3.182       14
+  300      2.653     3.004       21
+  400      2.282     2.904       27
+  500      2.243     2.851       34
+  599      1.964     2.845       41
+kept step 599: held-out loss 2.845 (perplexity 17.2)
+$ uv run spoke-gpt ablate
+variant               params  held-out
+baseline             136,448     2.845
+baseline, new seed   136,448     2.874
+no positions         136,448     2.864
+one head             136,448     2.855
+one layer             86,720     2.862</pre>
+<div class="lab-pass"><b>Pass bar:</b> gradient checks pass · held-out loss under 3.0 · a note naming the step where your long run started to memorize · ablation rows marked “inside noise” where they are.</div>
+</div>
+
+<h2><span class="sn">52.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Training loss keeps falling, so the model keeps improving.</div><div class="pit-f">Watch held-out loss on text the model never trains on, and keep the best step.</div></div>
+<div class="pit"><div class="pit-s">A bigger model will fix it.</div><div class="pit-f">Check tokens per parameter first. With little data, more parameters just memorize faster.</div></div>
+<div class="pit"><div class="pit-s">The ablation shows a 0.02 difference.</div><div class="pit-f">Train the unchanged model on a second seed. Differences smaller than that are noise.</div></div>
+<div class="pit"><div class="pit-s">A handwritten backward pass “seems to work”.</div><div class="pit-f">Check it against finite differences in 64-bit floats. Wrong gradients still train, badly.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Tokenizers</td><td>Listing 52.1</td><td>tiktoken, Hugging Face tokenizers, SentencePiece</td></tr>
+<tr><td>Training code</td><td>Listing 52.3</td><td>PyTorch, JAX, nanoGPT and nanochat, Hugging Face Transformers</td></tr>
+<tr><td>Fast attention</td><td>Listing 52.2</td><td>FlashAttention, PyTorch SDPA, Triton kernels</td></tr>
+</tbody></table>
+
+<h2><span class="sn">52.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Walk me through what happens to a sentence inside a transformer.”</div>
+<div class="a">The tokenizer cuts it into IDs. Each ID picks an embedding vector, plus a position vector. Each block reads the residual stream, lets attention mix in information from earlier tokens, lets an MLP transform each token, and adds both back. A final norm and the unembedding turn the last vector into next-token scores, and training minimizes cross-entropy on the true next token.</div></div>
+<div class="qa"><div class="q">“Why does attention divide by the square root of the head size?”</div>
+<div class="a">Dot products of random vectors grow with their length. Without the division the scores get large, softmax puts almost all weight on one token, and gradients through the others vanish.</div></div>
+<div class="qa"><div class="q">“Training loss is 0.5 and validation loss is 3.7. What happened?”</div>
+<div class="a">Overfitting: the model memorized the training set. Stop at the best validation step, get more or more varied data, or use a smaller model. With SpokeGPT’s 17,000 tokens, the best held-out loss came at step 400 whatever the model size.</div></div>
+
+<h2><span class="sn">52.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does “Switchback” cost seven tokens while “ chain” costs one?</li>
+<li>What does the causal mask do, and what would break without it?</li>
+<li>Why is the residual stream a useful way to read a transformer?</li>
+<li>Why did 865,000 parameters do no better than 136,000 here?</li>
+<li>Which ablation results in this chapter are real effects?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add your own product’s documentation to the corpus, retrain the tokenizer, and compare how many tokens your ten most important product names cost under SpokeGPT’s tokenizer and under tiktoken’s <code>o200k_base</code>.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Count the tokens in your product’s ten most important names and codes with the tokenizer your model actually uses. If any take more than four tokens, test whether the model handles their misspellings.</p>
+<p class="next"><b>Next:</b> Chapter 53 fine-tunes SpokeGPT into Spoke’s ticket router, and compares full fine-tuning, LoRA and QLoRA on accuracy, size and what the model forgets.</p>
+</div>

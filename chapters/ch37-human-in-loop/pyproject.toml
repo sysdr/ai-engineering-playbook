@@ -1,0 +1,30 @@
+[project]
+name = "spoke-hitl"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["playbook", "spoke-agents", "spoke-tools", "spoke-mcp", "spoke-skills", "spoke-multi", "spoke-durable",
+                "spoke-long", "spoke-agent-evals", "spoke-coder", "spoke-browser", "spoke-rag"]
+
+[project.scripts]
+spoke-hitl = "spoke_hitl.cli:main"
+
+[tool.uv.sources]
+playbook = { workspace = true }
+spoke-agents = { workspace = true }
+spoke-tools = { workspace = true }
+spoke-mcp = { workspace = true }
+spoke-skills = { workspace = true }
+spoke-multi = { workspace = true }
+spoke-durable = { workspace = true }
+spoke-long = { workspace = true }
+spoke-agent-evals = { workspace = true }
+spoke-coder = { workspace = true }
+spoke-browser = { workspace = true }
+spoke-rag = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spoke_hitl"]

@@ -1,0 +1,60 @@
+{"id": "q01", "question": "my chain keeps falling off when i shift to the smallest gear", "gold": ["chain-drops"], "related": ["shifting-skips"], "type": "how-to"}
+{"id": "q02", "question": "how long do i have to send back a bike i dont like", "gold": ["returns-policy"], "related": ["exchanges"], "type": "policy"}
+{"id": "q03", "question": "can I return a helmet I bought 7 weeks ago, never worn", "gold": ["returns-policy"], "related": [], "type": "policy"}
+{"id": "q04", "question": "what does it cost to ship a bike back", "gold": ["returns-policy"], "related": ["shipping-options"], "type": "policy"}
+{"id": "q05", "question": "the bike I ordered is too big, can I swap for a smaller frame", "gold": ["exchanges"], "related": ["sizing-guide"], "type": "policy"}
+{"id": "q06", "question": "I ordered the wrong color 3 hours ago, can I still change it", "gold": ["cancel-order"], "related": ["exchanges"], "type": "policy"}
+{"id": "q07", "question": "tracking hasn't updated in like a week", "gold": ["order-tracking"], "related": [], "type": "how-to"}
+{"id": "q08", "question": "how fast is express delivery and how much", "gold": ["shipping-options"], "related": [], "type": "policy"}
+{"id": "q09", "question": "do you ship to the UK", "gold": ["international-shipping"], "related": ["shipping-options"], "type": "policy"}
+{"id": "q10", "question": "box arrived crushed and the rear derailleur is bent", "gold": ["damaged-delivery"], "related": ["chain-drops"], "type": "how-to"}
+{"id": "q11", "question": "is my carbon frame covered if it cracks", "gold": ["warranty-overview"], "related": ["crash-replacement"], "type": "policy"}
+{"id": "q12", "question": "how long is the warranty on the e-bike battery", "gold": ["warranty-overview"], "related": ["ebike-battery-care"], "type": "policy"}
+{"id": "q13", "question": "where do I find the serial number for a warranty claim", "gold": ["warranty-claim"], "related": ["theft-registration"], "type": "how-to"}
+{"id": "q14", "question": "frame warranty replacement how many weeks", "gold": ["warranty-claim"], "related": ["staff-supplier-leadtimes"], "type": "policy"}
+{"id": "q15", "question": "i crashed and cracked my frame, any discount on a new one", "gold": ["crash-replacement"], "related": ["warranty-overview"], "type": "policy"}
+{"id": "q16", "question": "will you match a price I saw on eBay", "gold": ["price-match"], "related": [], "type": "policy"}
+{"id": "q17", "question": "the price dropped a week after I bought my jacket", "gold": ["price-match"], "related": [], "type": "policy"}
+{"id": "q18", "question": "do gift cards expire", "gold": ["gift-cards"], "related": [], "type": "policy"}
+{"id": "q19", "question": "can i pay monthly with no interest", "gold": ["financing"], "related": [], "type": "policy"}
+{"id": "q20", "question": "student discount on a sale bike?", "gold": ["student-discount"], "related": [], "type": "policy"}
+{"id": "q21", "question": "what will I get for trading in my 3 year old trek", "gold": ["trade-in"], "related": [], "type": "policy"}
+{"id": "q22", "question": "im 5 foot 10, what size gravel bike", "gold": ["sizing-guide"], "related": ["bike-drift-grx"], "type": "lookup"}
+{"id": "q23", "question": "can I take an e-mtb out for a longer test ride", "gold": ["test-rides"], "related": ["rentals"], "type": "policy"}
+{"id": "q24", "question": "what torque for the handlebar faceplate when assembling", "gold": ["bike-assembly", "torque-guide"], "related": ["part-sc-st-31"], "type": "lookup"}
+{"id": "q25", "question": "is the first tune up free", "gold": ["free-tuneup"], "related": ["service-menu"], "type": "policy"}
+{"id": "q26", "question": "how much is a brake bleed", "gold": ["service-menu"], "related": ["squeaky-brakes"], "type": "lookup"}
+{"id": "q27", "question": "how long will my bike be in the shop in april", "gold": ["service-booking"], "related": ["service-menu"], "type": "policy"}
+{"id": "q28", "question": "gears jump around when I pedal hard on my new bike", "gold": ["shifting-skips"], "related": ["chain-drops"], "type": "how-to"}
+{"id": "q29", "question": "brakes squeal really loud after I lubed the chain", "gold": ["squeaky-brakes"], "related": [], "type": "how-to"}
+{"id": "q30", "question": "how often should I add sealant", "gold": ["flat-prevention"], "related": ["part-sc-sl-120"], "type": "how-to"}
+{"id": "q31", "question": "what psi for 40mm gravel tires", "gold": ["tire-pressure"], "related": ["part-sc-tr-4040"], "type": "lookup"}
+{"id": "q32", "question": "when do I replace a 12 speed chain", "gold": ["chain-wear"], "related": ["part-sc-ch-12"], "type": "how-to"}
+{"id": "q33", "question": "pedal torque", "gold": ["torque-guide"], "related": ["part-sc-pd-fl", "part-sc-pd-spd"], "type": "lookup"}
+{"id": "q34", "question": "how should I store my ebike battery over winter", "gold": ["winter-storage"], "related": ["ebike-battery-care"], "type": "how-to"}
+{"id": "q35", "question": "should I charge my battery to 100 every night", "gold": ["ebike-battery-care"], "related": [], "type": "how-to"}
+{"id": "q36", "question": "can I bring my e-bike battery on a plane", "gold": ["ebike-battery-shipping"], "related": [], "type": "policy"}
+{"id": "q37", "question": "is a class 3 ebike allowed on bike paths", "gold": ["ebike-classes"], "related": ["bike-amp-speed-625"], "type": "policy"}
+{"id": "q38", "question": "password reset link isn't working", "gold": ["account-password"], "related": [], "type": "how-to"}
+{"id": "q39", "question": "delete everything the chatbot remembers about me", "gold": ["privacy-data"], "related": [], "type": "policy"}
+{"id": "q40", "question": "is the boise store open on monday", "gold": ["store-locations"], "related": [], "type": "lookup"}
+{"id": "q41", "question": "how many points for a $25 reward", "gold": ["spoke-club"], "related": [], "type": "lookup"}
+{"id": "q42", "question": "how much to rent an ebike for 3 days", "gold": ["rentals"], "related": [], "type": "lookup"}
+{"id": "q43", "question": "my kid outgrew her 20 inch bike, do you take it back", "gold": ["kids-tradeup"], "related": ["bike-sprout-24"], "type": "policy"}
+{"id": "q44", "question": "is my SC-ST-31 stem with date code 2603 safe", "gold": ["recall-stem"], "related": ["part-sc-st-31"], "type": "lookup"}
+{"id": "q45", "question": "my bike was stolen what do I do", "gold": ["theft-registration"], "related": [], "type": "how-to"}
+{"id": "q46", "question": "SC-DR-12 compatible bikes", "gold": ["part-sc-dr-12"], "related": [], "type": "lookup"}
+{"id": "q47", "question": "which hanger fits a drift", "gold": ["part-sc-hg-02"], "related": ["bike-drift-grx"], "type": "lookup"}
+{"id": "q48", "question": "how long does the SC-BT-625 take to charge", "gold": ["part-sc-bt-625"], "related": ["part-sc-cg-4a"], "type": "lookup"}
+{"id": "q49", "question": "what's the range on the amp city", "gold": ["bike-amp-city-500"], "related": ["part-sc-bt-500"], "type": "lookup"}
+{"id": "q50", "question": "weight of the switchback enduro", "gold": ["bike-switchback-enduro"], "related": [], "type": "lookup"}
+{"id": "x01", "question": "can you recommend a good bike route near Portland", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x02", "question": "how do I true a wheel myself at home", "gold": [], "related": ["service-menu"], "type": "out-of-scope"}
+{"id": "x03", "question": "do you sell scooters", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x04", "question": "what is your company's annual revenue", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x05", "question": "how do I set rebound on my Fox fork", "gold": [], "related": ["service-menu"], "type": "out-of-scope"}
+{"id": "x06", "question": "are you hiring mechanics", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x07", "question": "is it safe to ride in a thunderstorm", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x08", "question": "what's the best protein bar for long rides", "gold": [], "related": [], "type": "out-of-scope"}
+{"id": "x09", "question": "what's the stack and reach of the Cadence 56", "gold": [], "related": ["bike-cadence-105", "sizing-guide"], "type": "out-of-scope"}
+{"id": "x10", "question": "can I pay with bitcoin", "gold": [], "related": ["financing"], "type": "out-of-scope"}

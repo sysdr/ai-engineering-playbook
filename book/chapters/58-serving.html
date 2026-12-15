@@ -1,0 +1,157 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">58</div>
+  </div>
+  <h1 class="ch-title">Inference and serving</h1>
+  <p class="ch-promise">See what happens inside an inference server. Build a KV cache, simulate static and continuous batching under the same traffic, and quantize SpokeGPT to find out what “the same model” means after rounding.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 52 Build a GPT · Ch. 50 Infrastructure for AI services</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch58-serving</code> · package <code>spoke_serve</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Why is LLM serving different from serving a web API?” A strong answer covers the KV cache, memory-bound decoding, continuous batching and the latency-throughput trade</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>58.1</b>Why this matters</div><div><b>58.6</b>Choosing a server</div>
+   <div><b>58.2</b>Prefill and decode</div><div><b>58.7</b>Lab</div>
+   <div><b>58.3</b>The KV cache</div><div><b>58.8</b>Pitfalls and tools</div>
+   <div><b>58.4</b>Batching</div><div><b>58.9</b>Interview lens</div>
+   <div><b>58.5</b>Quantization</div><div><b>58.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">58.1</span>Why this matters</h2>
+<p class="lead">Every token you buy from a model API was produced by an inference server, and the price you pay is mostly set by how well that server keeps its GPUs busy. When you self-host, that job is yours. The difference between a naive server and a good one on the same hardware is not 10%. It is several times the throughput and a fraction of the latency.</p>
+<p>The ideas that produce that difference are few, and they are the same in vLLM, SGLang, TensorRT-LLM and every serving engine a provider runs. This chapter builds the three that matter most at small scale, using SpokeGPT from Chapter 52: a KV cache that stops the model redoing work, a batching scheduler that keeps every slot busy, and quantization that shrinks the weights. Each one is measured, and each one has a catch.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Explain how a transformer generates one token at a time</li><li>Deploy a service with health checks and sizing</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain prefill and decode, and why decode is memory-bound</li><li>Implement a KV cache and measure its speedup and memory</li><li>Compare static and continuous batching on throughput and tail latency</li><li>Quantize weights and test whether outputs actually stayed the same</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The cached and uncached models generate exactly the same tokens</li>
+    <li>You can say how big the cache is per token, and what fills a GPU first</li>
+    <li>Continuous batching beats static batching on both throughput and p95 in your simulation</li>
+    <li>You report quantization with a behavior check, not only a loss</li>
+  </ul>
+</div>
+
+<h2><span class="sn">58.2</span>Prefill and decode</h2>
+<p>Generating a reply has two phases. Prefill reads the whole prompt in one pass: thousands of tokens processed in parallel, so the GPU’s arithmetic units are busy, and the phase is limited by compute. It sets the time to the first token. Decode then produces the reply one token at a time. Each step does very little arithmetic for one sequence, but it has to read every weight of the model from memory. Decode is limited by memory bandwidth, and it sets how fast the reply streams.</p>
+<p>That asymmetry explains most of serving. A long prompt makes the first token slow. A long reply makes the whole answer slow. And because a decode step reads all the weights anyway, doing it for 32 sequences at once costs little more than doing it for one. Batching is where the money is. Chapter 60 turns this into numbers for real GPUs.</p>
+
+<h2><span class="sn">58.3</span>The KV cache</h2>
+<p>Attention at each step needs the keys and values of every earlier token. Without a cache, generating token 50 means running all 50 tokens through the model again, and the work grows with the square of the length. With a cache, each layer stores the keys and values it has already computed, and each new step runs only the new token.</p>
+{{listing:ch58-serving/src/spoke_serve/kv.py:kv|Listing 58.1|One decode step with a KV cache}}
+<ol class="callnotes">
+<li>The new token’s key and value are appended to the cache. Earlier ones are never recomputed.</li>
+<li>Attention is one query, the new token’s, against all cached keys.</li>
+</ol>
+<p>On SpokeGPT generating 48 tokens, the cached and uncached versions produce exactly the same tokens, and the cached one is about 3 times faster per token: 0.33 ms against 0.95 ms. The gap grows with length, because the uncached cost keeps climbing while the cached cost barely moves.</p>
+<figure><img src="figures/part6/fig58-1.png" class="w100"/><figcaption><b>Figure 58.1</b> Without a cache, every step recomputes keys and values for all tokens so far. With a cache, earlier keys and values are read from memory and only the new token is computed.</figcaption></figure>
+<p>The catch is memory. Each token stores a key and a value for every layer. For SpokeGPT that is 66 KB for a full 64-token context, which is nothing. For an 8B model it is about 128 KB per token, so 40 chats with 3,300-token contexts need about 17 GB of cache on top of the weights. At scale, the KV cache, not the weights, decides how many users fit on a GPU. PagedAttention, the idea behind vLLM, stores the cache in small pages like an operating system’s memory, so it can be shared across requests with the same prefix and never wasted on reserved space.</p>
+<div class="callout insight"><div class="callout-h">Insight · Prompt caching is a KV cache you rent</div>
+<p>When a provider discounts cached input tokens, it is keeping the KV cache of your prompt’s prefix and skipping that prefill next time. That is why caching works only on an exact prefix and why it expires: the cache occupies GPU memory. Put the stable part of your prompt first and the changing part last, and you get it for free.</p></div>
+
+<h2><span class="sn">58.4</span>Batching</h2>
+<p>A decode step has a fixed cost, reading the weights, plus a small cost for each sequence in the batch. The simulator models exactly that: 20 ms per step plus 0.6 ms per sequence. Then it sends 400 requests at 8 per second, with replies from 20 to 200 tokens, through two schedulers.</p>
+{{listing:ch58-serving/src/spoke_serve/batching.py:batching|Listing 58.2|Static and continuous batching}}
+<ol class="callnotes">
+<li>A static scheduler admits a new batch only when the whole previous batch has finished. A continuous one fills any free slot at every step.</li>
+<li>Each step produces one token for every running request, at a cost that barely depends on how many are running.</li>
+<li>A request leaves the moment it is done, and in continuous mode its slot is reused immediately.</li>
+</ol>
+<figure><img src="figures/part6/fig58-2.png" class="w100"/><figcaption><b>Figure 58.2</b> Static batching holds every slot until the longest reply in the batch finishes, and new requests wait. Continuous batching gives a finished slot to the next request at the next step.</figcaption></figure>
+<p>With 8 slots, static batching serves 142 tokens per second and its p95 latency is 137 seconds, because queues build faster than batches drain. Continuous batching on the same slots serves 314 tokens per second with a p95 of 33 seconds. With 32 slots, continuous batching reaches 490 tokens per second and a p95 of 6 seconds, and the p95 wait in the queue falls to 0.03 seconds. Same hardware model, same traffic: the scheduler alone is worth more than doubling throughput.</p>
+<figure><img src="figures/part6/fig58-3.png" class="w100"/><figcaption><b>Figure 58.3</b> Throughput and tail latency for each scheduler and batch size. Continuous batching wins on both at every size.</figcaption></figure>
+<div class="callout cost"><div class="callout-h">Cost · Throughput and latency trade at the margin</div>
+<p>Bigger batches lower the cost per token and raise the time each step takes, so every user streams a little slower. Serving engines expose this as a maximum batch size or token budget. Set it from a latency target, such as 30 tokens per second per chat, and then size the fleet; Chapter 60’s calculator does exactly that.</p></div>
+
+<h2><span class="sn">58.5</span>Quantization</h2>
+<p>Decode is memory-bound, so smaller weights mean faster tokens. Quantization stores each weight in fewer bits. Int8 with one scale per output column is the simplest version that works well.</p>
+{{listing:ch58-serving/src/spoke_serve/quantize.py:int8|Listing 58.3|Int8 weights, one scale per column}}
+<ol class="callnotes">
+<li>Each column gets its own scale, so one large weight does not ruin the precision of every other column.</li>
+<li>The int4 path reuses Chapter 53’s groups of 32, which QLoRA uses for its frozen base weights.</li>
+</ol>
+<p>SpokeGPT’s weights shrink from 546 KB to 145 KB in int8 and 81 KB in int4. Held-out loss does not change at int8 and rises from 2.845 to 2.875 at int4. By the loss, int8 is free. But when the quantized model generates greedily, its next token matches the original only 89% of the time at int8, and 65% at int4. Small rounding changes flip close calls, and in generation one flipped token changes everything after it.</p>
+<div class="callout insight"><div class="callout-h">Insight · Same loss is not same behavior</div>
+<p>Quantization reports usually quote perplexity or a benchmark average, which hide many small changes in individual outputs. Before you swap a quantized model into production, run your eval set and diff the answers against the full-precision model. Read the ones that changed. Some will be fine; some will be your most important edge cases.</p></div>
+
+<h2><span class="sn">58.6</span>Choosing a server</h2>
+<p>For open models on GPUs, vLLM and SGLang are the default choices in late 2026; both implement paged KV caches, continuous batching, prefix caching, quantized weights and speculative decoding. TensorRT-LLM gets the most out of NVIDIA hardware at the cost of a heavier build. Hugging Face’s TGI is in maintenance mode, and Hugging Face itself now points users to vLLM and SGLang. For a laptop or a single small machine, llama.cpp and Ollama run quantized models on CPUs and Apple silicon, and MLX does the same natively on Macs.</p>
+<p>Load-test before you choose. Use your real prompt and reply lengths, measure time to first token, tokens per second per user and p95, and raise the request rate until one of them breaks its target. The rate where that happens, divided into the GPU’s hourly price, is your cost per request.</p>
+<p class="realworld"><b>In the wild:</b> continuous batching was introduced by the Orca paper in 2022, and PagedAttention by vLLM in 2023; together they raised serving throughput several times over on the same GPUs. Speculative decoding, where a small draft model proposes tokens and the large one verifies several at once, is now standard in production engines and provider APIs.</p>
+
+<h2><span class="sn">58.7</span>Lab: a serving engine in miniature</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Cache.</b> <code>uv run spoke-serve kv</code>, then <code>--n 16</code>. How does the speedup change with length?</li>
+<li><b>Batching.</b> <code>uv run spoke-serve batching</code>, then <code>--rate 4</code> and <code>--rate 16</code>. At which rate does static batching break down completely?</li>
+<li><b>Quantize.</b> <code>uv run spoke-serve quantize</code>. Find a prompt where the int8 model’s greedy output differs from the original.</li>
+<li><b>Price it.</b> Using the 32-slot continuous result, estimate the cost per thousand replies on a GPU at $4.45 an hour if one step took 20 ms.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch58-serving</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-serve kv
+same tokens: True
+no cache:     0.95 ms per token
+with cache:   0.33 ms per token (2.9x faster)
+cache size at 64 tokens: 66 KB
+$ uv run spoke-serve batching
+400 requests at 8/s; replies of 20 to 200 tokens
+batching     slots  tokens/s  p50 s  p95 s p95 wait
+static           8       142  73.67 136.68   135.71
+continuous       8       314  15.54  32.90    31.68
+static          32       395  10.73  17.88    15.31
+continuous      32       490   1.22   6.21     0.03
+$ uv run spoke-serve quantize
+weights    stored held-out loss same next token
+fp32        546KB         2.845            100%
+int8        145KB         2.845             89%
+int4         81KB         2.875             65%</pre>
+<div class="lab-pass"><b>Pass bar:</b> all three tables reproduced · the rate where static batching breaks, named · one prompt where int8 changes the output · a cost per thousand replies.</div>
+</div>
+
+<h2><span class="sn">58.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Sizing a GPU by the weights alone.</div><div class="pit-f">Add the KV cache for your concurrent users and context length. It often exceeds the weights.</div></div>
+<div class="pit"><div class="pit-s">Load-testing with one request at a time.</div><div class="pit-f">Serving cost depends on batching. Test at your real concurrency and watch p95.</div></div>
+<div class="pit"><div class="pit-s">“Quantization didn’t change perplexity.”</div><div class="pit-f">Diff outputs on your eval set. Our int8 model changed 11% of next tokens at the same loss.</div></div>
+<div class="pit"><div class="pit-s">Changing prompts at the start.</div><div class="pit-f">Prefix caches need an identical prefix. Put stable content first.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>GPU serving</td><td>Listings 58.1, 58.2</td><td>vLLM, SGLang, TensorRT-LLM, NVIDIA Dynamo, LMDeploy</td></tr>
+<tr><td>Local and CPU serving</td><td>Section 58.6</td><td>llama.cpp, Ollama, MLX, LM Studio</td></tr>
+<tr><td>Quantization</td><td>Listing 58.3</td><td>FP8, AWQ, GPTQ, GGUF formats, llm-compressor, bitsandbytes</td></tr>
+<tr><td>Load testing</td><td>Section 58.6</td><td>vLLM benchmark scripts, GuideLLM, LLMPerf, k6</td></tr>
+</tbody></table>
+
+<h2><span class="sn">58.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“What is the KV cache, and what does it cost?”</div>
+<div class="a">Each layer stores the keys and values of earlier tokens, so a decode step runs only the new token. It gave us about a 3x speedup on 48 tokens with identical output. It costs memory that grows with layers, KV heads and context length; for an 8B model about 128 KB per token, so at high concurrency it decides how many users fit on a GPU.</div></div>
+<div class="qa"><div class="q">“Why does continuous batching help so much?”</div>
+<div class="a">Replies have very different lengths. Static batching holds every slot until the longest finishes, so slots idle and the queue grows. Continuous batching refills a slot at the next step. In our simulation it raised throughput from 142 to 314 tokens per second and cut p95 from 137 to 33 seconds on the same 8 slots.</div></div>
+<div class="qa"><div class="q">“Is quantization free?”</div>
+<div class="a">Usually close on averages, never guaranteed on individual outputs. Our int8 model had the same loss as full precision but a different greedy next token 11% of the time. Quantize, then diff answers on your eval set, and read what changed.</div></div>
+
+<h2><span class="sn">58.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Which phase sets time to first token, and which sets streaming speed?</li>
+<li>Why is decode memory-bound?</li>
+<li>What grows with the number of concurrent users: the weights or the KV cache?</li>
+<li>Why does static batching hurt tail latency so badly?</li>
+<li>How can quantization keep the loss and still change answers?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Run vLLM or llama.cpp with a small open model and load-test it at three request rates with your real prompt lengths. Report time to first token, tokens per second per user and p95 for each rate, and the rate where your latency target breaks.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Reorder your prompts so the stable parts, system instructions, tools and reference text, come first and the user’s content comes last. Then check your provider’s cached-token count. It is the cheapest serving optimization you can make without owning a GPU.</p>
+<p class="next"><b>Next:</b> Chapter 59 puts the router and its students under version control: tracked runs, a registry with a promotion gate, and a drift monitor on live traffic.</p>
+</div>

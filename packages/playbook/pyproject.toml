@@ -1,8 +1,11 @@
 [project]
 name = "playbook"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.12"
-dependencies = ["litellm>=1.50"]
+dependencies = []
+
+[project.optional-dependencies]
+llm = ["litellm>=1.50"]
 
 [build-system]
 requires = ["hatchling"]

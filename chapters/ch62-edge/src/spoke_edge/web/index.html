@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Spoke ticket router (runs in your browser)</title>
+<style>body{font:16px system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}
+textarea{width:100%;height:5rem;font:inherit}#out{margin-top:1rem;font-weight:600}</style></head>
+<body><h1>Where should this ticket go?</h1>
+<p>The model runs on this page. Nothing you type leaves your device.</p>
+<textarea id="t">my card shows the cassette charge, I returned it</textarea>
+<div id="out">loading...</div>
+<script src="router.js"></script>
+<script>
+fetch("router.json").then(r => r.json()).then(doc => {
+  const route = SpokeRouter.load(doc), box = document.getElementById("t"), out = document.getElementById("out");
+  const go = () => { const t0 = performance.now(), r = route(box.value);
+    out.textContent = r.intent ? `${r.intent} (${(Math.max(...r.probs) * 100).toFixed(0)}%, ${(performance.now() - t0).toFixed(1)} ms)` : ""; };
+  box.addEventListener("input", go); go();
+});
+</script></body></html>

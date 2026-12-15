@@ -1,0 +1,149 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">53</div>
+  </div>
+  <h1 class="ch-title">Fine-tuning: SFT, LoRA, QLoRA</h1>
+  <p class="ch-promise">Turn SpokeGPT into Spoke’s ticket router four ways, full fine-tuning, LoRA on two matrices, LoRA on all of them, and QLoRA on 4-bit weights, and measure each on accuracy, on wording it never saw, on file size, and on what the model forgot.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 52 Build a GPT · Ch. 39 Evals</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch53-fine-tuning</code> · package <code>spoke_tune</code></td></tr>
+    <tr><td>Hiring signal</td><td>“When would you fine-tune instead of prompting, and how would you know it worked?” A strong answer names a held-out test set with new wording, and the cost of forgetting</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>53.1</b>Why this matters</div><div><b>53.6</b>What fine-tuning forgets</div>
+   <div><b>53.2</b>A test that can say no</div><div><b>53.7</b>Lab</div>
+   <div><b>53.3</b>Supervised fine-tuning</div><div><b>53.8</b>Pitfalls and tools</div>
+   <div><b>53.4</b>LoRA</div><div><b>53.9</b>Interview lens</div>
+   <div><b>53.5</b>QLoRA</div><div><b>53.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">53.1</span>Why this matters</h2>
+<p class="lead">Every ticket that reaches Spoke goes to one of eight queues: order, returns, refund, warranty, sizing, product, shipping or account. Chapter 27 did this with one call to a large model per ticket. At 3,000 tickets a day that is a steady bill for a job whose answer is one word. A small model of Spoke’s own could do it for almost nothing, if it can be taught.</p>
+<p>Fine-tuning is the teaching. It continues training a model on examples of the job, and it is the most oversold and the most useful technique in this part of the book. Oversold, because a fine-tune can score 100% on its own test set and fail on the first real ticket. Useful, because when it works, a model that cost cents to train replaces a model that costs dollars to call. This chapter trains the router four ways and measures what each actually bought.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Train SpokeGPT and read its loss curves</li><li>Build an eval set with known answers</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Fine-tune with a loss that counts only the answer</li><li>Explain LoRA and QLoRA in one picture, with their parameter counts</li><li>Test on wording the model never saw, not just new examples</li><li>Measure forgetting, and choose a method on accuracy, size and cost</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The test set uses ticket wording that never appears in training</li>
+    <li>Each method’s row reports seen-wording accuracy, new-wording accuracy, file size and forgetting</li>
+    <li>A LoRA adapter merged into its base gives the same outputs as before merging</li>
+    <li>You can say which method you would ship, and why</li>
+  </ul>
+</div>
+
+<h2><span class="sn">53.2</span>A test that can say no</h2>
+<p>Spoke’s tickets come from a generator with known intents. Each intent has six wordings used for training, like “where is order {o}?” and “has order {o} shipped yet”, and two held-out wordings that appear only in the test, like “it’s been {n} days and no sign of {o}”. Slots are filled with real product names, order numbers and heights, and half the tickets get a capital, a missing question mark or a swapped-letter typo, because real tickets do.</p>
+<p>That split is the most important design decision in the chapter. A test made of new tickets in the training wordings measures whether the model can fill slots. A test made of new wordings measures whether it learned the intent. Most fine-tuning results you will read report the first and imply the second. The lab reports both, side by side, for every method.</p>
+<div class="callout insight"><div class="callout-h">Insight · Split by template, not by row</div>
+<p>If your fine-tuning data comes from templates, logs of one product area, or a few annotators, a random train/test split leaks. The test set shares wording, topics or writing style with training, and the score shows how well the model recognizes them. Split by the thing you expect to change in production: template, time period, customer or product line.</p></div>
+
+<h2><span class="sn">53.3</span>Supervised fine-tuning</h2>
+<p>Supervised fine-tuning (SFT) is Chapter 52’s training loop pointed at labeled examples. Each ticket becomes text in a fixed format, “Ticket: where is order SC-12345?\nIntent: order”, and the model learns to continue the format. One change matters: the loss counts only the answer tokens. The model is not asked to predict the ticket itself, which it cannot, and which would waste most of the training signal on customer typos.</p>
+{{listing:ch53-fine-tuning/src/spoke_tune/sft.py:sft|Listing 53.1|Supervised fine-tuning}}
+<ol class="callnotes">
+<li>Training updates whatever has <code>requires_grad</code> set. For full fine-tuning that is all 136,448 weights; for LoRA it is only the small adapter matrices.</li>
+<li>The mask is 1 only on the answer tokens, so the loss is the model’s surprise at the intent alone.</li>
+</ol>
+<p>To classify, the router does not generate text. It scores each of the eight intents as a continuation of the prompt and picks the one with the highest probability. The model can never answer with a word that is not an intent, and the scores double as a confidence measure that Chapter 59 uses to watch for drift.</p>
+<p>Before training, the base model scores 8.5% on seen wordings, below the 12.5% of a random guess: it has never seen the format and prefers intents whose words are common in help pages. Three hundred steps of full fine-tuning, 35 seconds, take it to 100% on seen wordings and 53.5% on new wordings. Asked about “my card shows the saddle charge, I returned it”, it says returns, not refund. Asked “can the chain get here by Friday”, it says product, not shipping. Neither wording was in training.</p>
+
+<h2><span class="sn">53.4</span>LoRA</h2>
+<p>Full fine-tuning changes every weight and saves a full copy of the model per task. LoRA, low-rank adaptation, freezes the model and learns a small change to a few of its matrices. For a 64 × 64 weight matrix W, LoRA adds two thin matrices, A (64 × 4) and B (4 × 64), and the layer computes x·W plus x·A·B. That is 512 trainable numbers instead of 4,096. The rank, 4 here, limits how complicated the change can be.</p>
+{{listing:ch53-fine-tuning/src/spoke_tune/lora.py:lora|Listing 53.2|Attach LoRA adapters}}
+<ol class="callnotes">
+<li>Every base weight is frozen, so the optimizer never sees it.</li>
+<li>B starts at zero, so A·B is zero and the adapted model starts out exactly equal to the base model. Training moves away from a known point.</li>
+<li>Scaling by alpha over r lets you change the rank without retuning the learning rate.</li>
+</ol>
+<figure><img src="figures/part6/fig53-1.png" class="w100"/><figcaption><b>Figure 53.1</b> LoRA on one matrix. The frozen weight W does what it always did; a thin path through A and B learns the change. After training, A·B can be merged into W at no serving cost, or kept as a separate adapter so one base model serves many tasks. QLoRA stores W in 4 bits.</figcaption></figure>
+<p>Where you put the adapters matters more than their rank. LoRA on only the query and value matrices of attention, the setup in the original paper, trains 2,048 numbers and reaches 72.5% on seen wordings and 31.5% on new ones. LoRA on every matrix in each block, attention and MLP, trains 9,216 and reaches 99.2% and 37.8%. Full fine-tuning still generalizes best on this model, at 53.5%. The adapter is a 46 KB file, against 553 KB for the full model.</p>
+<div class="callout insight"><div class="callout-h">Insight · LoRA is a trade, not a free lunch</div>
+<p>On a model this small, every weight is doing work, and limiting the update to 7% of them costs generalization. On large models the gap usually shrinks or disappears: a 70-billion-parameter model has far more spare capacity than the task needs. What does not shrink is the operational win. One base model can serve dozens of task adapters, each loaded per request, and vLLM and similar servers support exactly that. Measure the accuracy gap on your own model before you pay for it.</p></div>
+
+<h2><span class="sn">53.5</span>QLoRA</h2>
+<p>For large models, the frozen base is the memory problem. A 70-billion-parameter model in 16-bit floats needs 140 GB just to sit in memory. QLoRA stores the frozen weights in 4 bits and trains LoRA adapters on top in full precision. The adapters never see 4-bit numbers; the base weights are turned back into floats on the fly, one layer at a time, for each matrix multiply.</p>
+{{listing:ch53-fine-tuning/src/spoke_tune/quant.py:int4|Listing 53.3|4-bit weights in groups of 32}}
+<ol class="callnotes">
+<li>Every group of 32 weights shares one scale, the group’s largest absolute value divided by 7. One unusually large weight only costs precision within its own group.</li>
+<li>Four bits give 16 levels, from −8 to 7.</li>
+<li>Dequantizing is one multiply. Real QLoRA uses NF4, a 4-bit format whose levels are spaced to match the bell-shaped distribution of weights, and quantizes the scales too.</li>
+</ol>
+<p>SpokeGPT’s base weights drop from 541 KB to 76 KB, 7.1 times smaller, and the worst weight moves by 7.1% of its matrix’s largest value. The router trained this way reaches 99.0% on seen wordings and 39.0% on new ones, against 99.2% and 37.8% for LoRA on full-precision weights. The difference is within noise. That is the QLoRA result in miniature: the 4-bit base costs almost nothing in accuracy and saves most of the memory.</p>
+<figure><img src="figures/part6/fig53-2.png" class="w100"/><figcaption><b>Figure 53.2</b> Four ways to make the router. Every trained method learns the seen wordings; the blue bars show what each learned about intents. Right: held-out loss on the help pages, a measure of what each method made the model forget.</figcaption></figure>
+
+<h2><span class="sn">53.6</span>What fine-tuning forgets</h2>
+<p>The router’s job is routing, but the same model used to write in the shop’s voice. Measured on the held-out help pages, its loss was 2.85. After full fine-tuning it is 8.94, worse than the 6.24 of a uniform guess: the model is now confidently wrong about ordinary text. LoRA on two matrices leaves it at 4.38; LoRA on all matrices at 5.55. The fewer weights you let move, the less the model forgets.</p>
+<p>Forgetting matters whenever one model does more than one job. A support model fine-tuned to classify tickets may still be expected to write replies. A model fine-tuned on refund conversations may lose its grasp of the returns policy. The fixes are known: mix some general data into the fine-tuning set, use LoRA, train for fewer steps, and keep a test of the old skills next to the test of the new one. The last one is the only fix that tells you whether the others worked.</p>
+<div class="callout cost"><div class="callout-h">Cost · What the router saves</div>
+<p>At 3,000 tickets a day, routing with a frontier model at about 300 input tokens per ticket costs a few dollars a day, and adds a network round trip to every ticket. The fine-tuned router took 35 seconds of one CPU core to train and answers in 15 milliseconds on the same core. Its weakness is not cost; it is the 53.5% on new wording. Chapters 55 and 56 attack that from two sides: corrections and better data.</p></div>
+<p class="realworld"><b>In the wild:</b> teams fine-tune for narrow, high-volume jobs, such as classification, extraction and fixed formats, and keep frontier models for open-ended work. The hosted fine-tuning services from OpenAI, Google and the major clouds, and open tools like Unsloth, Axolotl and TRL, all offer LoRA; Unsloth and Axolotl also run QLoRA on a single consumer GPU for models up to about 30 billion parameters.</p>
+
+<h2><span class="sn">53.7</span>Lab: fine-tune the router</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Look at the data.</b> <code>uv run spoke-tune examples --split test</code>. Write two held-out wordings of your own for one intent.</li>
+<li><b>Compare.</b> <code>uv run spoke-tune compare</code> (about 3 minutes). Which method would you ship, and why?</li>
+<li><b>Route.</b> <code>uv run spoke-tune route "…"</code> with five tickets you write yourself. Note which intents fail.</li>
+<li><b>Fewer steps.</b> <code>uv run spoke-tune compare --steps 120</code>. Does new-wording accuracy go up or down?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch53-fine-tuning</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-tune compare
+1600 training tickets; test: 400 seen-wording, 400 new-wording
+method             trained    ships   seen    new help loss  secs
+prompted base            0      0KB   8.5%   8.8%     2.845     0
+full fine-tune     136,448    553KB 100.0%  53.5%     8.941    35
+LoRA r=4 (q, v)      2,048     11KB  72.5%  31.5%     4.378    29
+LoRA r=4 (all)       9,216     46KB  99.2%  37.8%     5.554    36
+QLoRA int4 (all)     9,216     46KB  99.0%  39.0%     5.619    35
+                  base weights 541KB fp32 -> 76KB int4, worst error 7.1%</pre>
+<div class="lab-pass"><b>Pass bar:</b> a row for every method with both accuracies, size and help loss · your choice of method in one sentence that cites new-wording accuracy · five of your own tickets routed and the failures noted.</div>
+</div>
+
+<h2><span class="sn">53.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">The fine-tune scores 100% on its test set.</div><div class="pit-f">Check that the test uses wording, templates or periods the training data never had.</div></div>
+<div class="pit"><div class="pit-s">The loss includes the prompt.</div><div class="pit-f">Mask everything but the answer, or the model spends its training predicting customer typos.</div></div>
+<div class="pit"><div class="pit-s">LoRA on q and v because the paper did.</div><div class="pit-f">Try all linear layers. On SpokeGPT it took seen accuracy from 72.5% to 99.2%.</div></div>
+<div class="pit"><div class="pit-s">The fine-tuned model is used for its old jobs too.</div><div class="pit-f">Keep a test of the old skills. Full fine-tuning here made help-page text worse than guessing.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Fine-tuning code</td><td>Listing 53.1</td><td>Hugging Face TRL (v1), PEFT, Unsloth, Axolotl, LLaMA-Factory</td></tr>
+<tr><td>Hosted fine-tuning</td><td>Section 53.6</td><td>OpenAI, Google Vertex AI, Amazon Bedrock, Together, Fireworks</td></tr>
+<tr><td>4-bit training</td><td>Listing 53.3</td><td>bitsandbytes (NF4), QLoRA in PEFT and Unsloth</td></tr>
+<tr><td>Serving adapters</td><td>Figure 53.1</td><td>vLLM and SGLang multi-LoRA, LoRAX</td></tr>
+</tbody></table>
+
+<h2><span class="sn">53.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“When would you fine-tune instead of prompting?”</div>
+<div class="a">For a narrow job at high volume, where a small model can match a big one: classification, extraction, a strict format. First prove it with a test set that has wording the training data never had. For our router, fine-tuning took accuracy on new wording from 9% to 53.5%, and the cost per ticket to almost nothing.</div></div>
+<div class="qa"><div class="q">“Explain LoRA.”</div>
+<div class="a">Freeze the weights. For chosen matrices, learn a low-rank change A·B, with B starting at zero so training starts from the base model. You train a few percent of the parameters, store a small adapter per task, and can merge it into the weights for serving.</div></div>
+<div class="qa"><div class="q">“What is the risk of full fine-tuning?”</div>
+<div class="a">Forgetting. Our full fine-tune made the model’s loss on ordinary help text worse than random guessing, while LoRA on two matrices kept most of it. If the model has other jobs, test them after every fine-tune.</div></div>
+
+<h2><span class="sn">53.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does the test set use wordings that never appear in training?</li>
+<li>What does the loss mask do in Listing 53.1?</li>
+<li>Why does B start at zero in LoRA?</li>
+<li>How does QLoRA save memory without training in 4 bits?</li>
+<li>Which method forgot the most, and how did you measure it?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a classification job from your own product. Build a test set split by something you expect to change, and compare a prompted frontier model with a LoRA fine-tune of a small open model on accuracy, cost per thousand items and latency.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Find a fine-tuned model in your stack and ask how its test set was split. If the answer is “randomly”, build a second test set split by template, time or customer, and rerun the score.</p>
+<p class="next"><b>Next:</b> Chapter 54 fine-tunes SpokeGPT for a different job, search, and finds out when a tuned embedder beats keyword search and when it does not.</p>
+</div>
