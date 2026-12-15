@@ -42,6 +42,7 @@ members = [
     "spoke-digits",
     "spoke-distill",
     "spoke-durable",
+    "spoke-econ",
     "spoke-edge",
     "spoke-embed",
     "spoke-embtune",
@@ -4187,6 +4188,11 @@ requires-dist = [
     { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
 ]
 provides-extras = ["langgraph"]
+
+[[package]]
+name = "spoke-econ"
+version = "0.1.0"
+source = { editable = "chapters/ch70-economics" }
 
 [[package]]
 name = "spoke-edge"

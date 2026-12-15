@@ -377,6 +377,56 @@ def f69_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 70
+def _econ():
+    sys.path.insert(0, str(HERE.parents[1] / "chapters/ch70-economics/src"))
+    from spoke_econ import model
+    return model
+
+
+@fig("fig70-1")
+def f70_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    m = _econ().monthly(_econ().Inputs())
+    steps = [("savings", m["savings"], 1), ("wrong answers", -m["wrong"], 0),
+             ("model", -m["model"], 0), ("review, infra", -(m["run"] - m["model"]), 0),
+             ("team", -m["team"], 0), ("net", m["net"], 2)]
+    sc = 240 / 600_000
+    base, x, y0 = 0, 40, 280
+    for name, v, kind in steps:
+        if kind == 2:
+            top, h = y0 - v * sc, v * sc
+        elif v >= 0:
+            top, h = y0 - (base + v) * sc, v * sc
+        else:
+            top, h = y0 - base * sc, -v * sc
+        o += bar(x, top, 120, max(h, 1.5), accent=kind > 0, hatch=kind == 0)
+        o += text(x + 60, top - 10, f"${abs(v) / 1000:,.0f}k", 10, 700, INK)
+        o += text(x + 60, y0 + 18, name, 9.5, 500, INK)
+        if kind < 2:
+            base += v
+        x += 157
+    o += line(30, y0, 970, y0, INK, 1.2)
+    return o + "</svg>"
+
+
+@fig("fig70-2")
+def f70_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    t = _econ().tornado(_econ().Inputs())
+    label = {"ticket_cost": "human ticket cost", "would_ticket": "share that would ticket",
+             "resolve": "resolution rate", "wrong": "wrong-answer rate",
+             "wrong_cost": "cost of a wrong answer", "team_month": "team cost",
+             "model_per_conv": "model price"}
+    rows = [(label[n], round(v / 1000)) for n, v in t]
+    o += text(20, 22, "SWING IN MONTHLY NET WHEN EACH GUESS MOVES ±30%", 9, 600, MUTED,
+              anchor="start", spacing="1")
+    o += hbars(10, 40, rows, 1.9, h=28, gap=10, label_w=200, fmt="${}k", top=3)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
