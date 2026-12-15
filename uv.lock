@@ -36,6 +36,7 @@ members = [
     "spoke-incidents",
     "spoke-infra",
     "spoke-ingest",
+    "spoke-interp",
     "spoke-long",
     "spoke-mcp",
     "spoke-memory",
@@ -3786,6 +3787,33 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
     { name = "spoke-store", editable = "chapters/ch17-vector-stores" },
+]
+
+[[package]]
+name = "spoke-interp"
+version = "0.1.0"
+source = { editable = "chapters/ch63-interpretability" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-distill" },
+    { name = "spoke-edge" },
+    { name = "spoke-gpt" },
+    { name = "spoke-gpu" },
+    { name = "spoke-serve" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-distill", editable = "chapters/ch57-distillation" },
+    { name = "spoke-edge", editable = "chapters/ch62-edge" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-gpu", editable = "chapters/ch60-hardware" },
+    { name = "spoke-serve", editable = "chapters/ch58-serving" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
 ]
 
 [[package]]
