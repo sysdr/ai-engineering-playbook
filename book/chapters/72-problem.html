@@ -1,0 +1,132 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VIII · PRODUCT TRACK · THE PRODUCT BUILDER TRACK</div>
+    <div class="co-num">72</div>
+  </div>
+  <h1 class="ch-title">Finding the right problem</h1>
+  <p class="ch-promise">Most AI products fail because they solve the wrong problem, not because the model is weak. Take four ideas for a product sold to independent bike shops, test each on twenty real examples in one afternoon, and put a dollar value on each before anyone writes a spec.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 9 Choosing a model and Ch. 38 Error analysis; no deep engineering needed</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch72-problem</code> · package <code>spoke_problem</code></td></tr>
+    <tr><td>Hiring signal</td><td>AI product roles test whether you can kill a bad idea quickly with evidence</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>72.1</b>Why this matters</div><div><b>72.6</b>Problems AI is bad at</div>
+   <div><b>72.2</b>What makes a good AI problem</div><div><b>72.7</b>Lab</div>
+   <div><b>72.3</b>Twenty real examples</div><div><b>72.8</b>Pitfalls and tools</div>
+   <div><b>72.4</b>Putting a price on each idea</div><div><b>72.9</b>Interview lens</div>
+   <div><b>72.5</b>Reading the result</div><div><b>72.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">72.1</span>Why this matters</h2>
+<p class="lead">A capable model makes almost any demo look good, which is exactly why demos are a poor way to choose what to build. The questions that decide whether an AI product succeeds are older than AI: how often does the task happen, how much time does it take, and what does it cost when the answer is wrong?</p>
+<p>Part VIII follows a new product. Spoke &amp; Chain’s team, now part of the retailer, wants to sell a version of Spoke to independent bike shops. They have four ideas from talking to shop owners. This chapter shows how to pick one in an afternoon, with twenty real examples and a short calculation, before any spec, design or code.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Measure a model on a case set (Chapter 9)</li><li>Read failures and group them (Chapter 38)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Name the four properties of a good AI problem</li><li>Run a feasibility check on twenty real examples</li><li>Estimate value per customer, with a worst case</li><li>Decide to build, collect more examples or drop an idea</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-problem intake</code> shows 17 of 20 repair requests right, 1 unsure and 2 wrong</li>
+    <li><code>uv run spoke-problem</code> ranks the four ideas: one to build, one too small, two to drop</li>
+    <li>You can explain why bike fit advice loses money even though the model gets 13 of 20 right</li>
+    <li>All 3 tests pass with <code>uv run pytest chapters/ch72-problem</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">72.2</span>What makes a good AI problem</h2>
+<p>Good AI problems share four properties. They are <b>frequent</b>: a task that happens sixty times a week repays effort that one happening twice a week never will. They are <b>tedious for people</b>: reading, sorting and drafting, where a person’s time is expensive and their attention wanders. They are <b>checkable</b>: someone can tell quickly whether the output is right. And they are <b>forgiving</b>: a wrong answer is caught cheaply, before it reaches a customer or the bank account.</p>
+<p>The four ideas from shop owners are these. <b>Repair intake</b>: read a customer’s message and sort it into a repair job, so the workshop can quote and book it. <b>Review replies</b>: draft replies to online reviews. <b>Stock reorder</b>: suggest what to reorder each week. <b>Bike fit advice</b>: tell a customer which frame size to buy. All four sound useful in a meeting. Only one survives the afternoon.</p>
+
+<h2><span class="sn">72.3</span>Twenty real examples</h2>
+<p>For each idea, collect twenty real examples from the people who do the work today, with the answer they gave. Not invented examples: real messages, with their misspellings and vagueness. Twenty is enough to see whether a model is roughly right or badly wrong, and few enough to label in an hour. Then run a model on them, cheaply and without any prompt tuning, and count right, unsure and wrong.</p>
+<p>For repair intake, a mechanic labeled twenty requests from shop inboxes with the job they became: puncture, brakes, gears and so on, or “inspect” when nobody could tell from the message. The model got 17 right. It was unsure about a creak from the pedal area, which is fine: it said so and a mechanic decides. It was wrong twice, both times fooled by words: “knock when I brake hard” is a headset problem, and “spokes keep breaking” is a wheel problem, but both contain a word that looks like “brake”.</p>
+<figure><img src="figures/part8/fig72-2.png" class="w100"/><figcaption><b>Figure 72.1</b> Twenty real repair requests. Solid boxes are right; dashed boxes show the label and what the model said.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · “Unsure” is a feature, not a failure</div>
+<p>A model that says “needs a look” when it cannot tell costs only the time it did not save. A model that guesses costs the time to fix the guess. When you count results, keep unsure separate from wrong, and design the product so that unsure is an easy, normal path.</p></div>
+
+<h2><span class="sn">72.4</span>Putting a price on each idea</h2>
+<p>Accuracy alone does not decide anything. A 65% accurate model can be fine for one task and ruinous for another. What decides is value: how many times a month the task happens, how much staff time each right answer saves, and how much each wrong answer costs to fix.</p>
+{{listing:ch72-problem/src/spoke_problem/check.py:value|Listing 72.1|Net value per shop per month, with a worst case}}
+<ol class="callnotes">
+<li>Twenty examples give a rough accuracy, so compute a worst case too: the lowest accuracy and highest error rate that the twenty results reasonably allow (Chapter 9’s Wilson interval).</li>
+<li>A real but small value is not a product. Under about $100 a month per shop, the setup and trust costs outweigh it.</li>
+<li>A negative likely value means drop the idea, at least with today’s models and design.</li>
+</ol>
+<p>Repair intake happens about 60 times a week per shop, saves about 6 minutes each time and costs about $4 when wrong, because the mechanic re-sorts the job at drop-off. That gives about $559 per shop per month, and $186 even in the worst case. Review replies are accurate but rare: $49 a month. Stock reorder is right only 11 of 20 times and a wrong order costs about $120 in tied-up stock. Bike fit advice is right 13 of 20 times, but a wrong size means a return or exchange at about $90, so it loses nearly $1,000 a month.</p>
+<figure><img src="figures/part8/fig72-1.png" class="w100"/><figcaption><b>Figure 72.2</b> Net value per shop per month. Bars show the likely value; dots show the worst case.</figcaption></figure>
+
+<h2><span class="sn">72.5</span>Reading the result</h2>
+<p>The ranking has a clear winner, but the reasons matter more than the ranking. Repair intake wins on frequency and forgiveness, not on accuracy: review replies were more accurate. Bike fit advice fails on the cost of errors, not on the model: a better model might help, but so might a different design, such as suggesting two sizes to try in the shop rather than one size to order. Dropping an idea with these numbers is not dropping it forever; it is writing down what would have to change.</p>
+<p>The value is per shop. Sold to 400 shops, repair intake is worth over $200,000 a month to them, which sets the ceiling on what they would pay for it (Chapter 75). The worst case still being positive means the team can start the spec without waiting for more data.</p>
+<div class="callout cost"><div class="callout-h">Cost · An afternoon now saves a quarter later</div>
+<p>The check costs a few hours of a mechanic’s time to label and a few cents of model calls. Building any of the four ideas properly would take a team at least a quarter. Running the check on all four before choosing is the cheapest decision in the whole product.</p></div>
+
+<h2><span class="sn">72.6</span>Problems AI is bad at</h2>
+<p>Some problems look like AI problems and are not. Problems where the needed information is not in the input, like bike fit without the rider’s measurements, cannot be solved by a better model. Problems where every error is expensive and invisible until later, like stock orders, need a different design or a person in charge. Problems that happen rarely are better solved by a checklist. And problems where the real issue is a missing process or bad data are rarely fixed by adding a model on top.</p>
+<p>When an idea fails the check, ask what would make it pass: more context in the input, a cheaper way to catch errors, a narrower version of the task. Often the narrower version is a good product: “flag reviews that need a reply today” may be worth more than drafting replies.</p>
+
+<h2><span class="sn">72.7</span>Lab: run the afternoon check</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Look at intake.</b> <code>uv run spoke-problem intake</code>. For each miss, decide whether it is a model problem or a labeling problem.</li>
+<li><b>Rank.</b> <code>uv run spoke-problem</code>. Explain each call in one sentence.</li>
+<li><b>Redesign one.</b> Change bike fit advice so a wrong answer costs $15 (suggest two sizes to try in the shop). What is the new call?</li>
+<li><b>Your idea.</b> Add a fifth candidate from a business you know, with your best guess at its numbers.</li>
+<li><b>Go live (optional).</b> With an API key, <code>uv run spoke-problem intake --live</code> runs a real model on the same twenty.</li>
+</ol>
+<pre class="out">$ uv run spoke-problem
+  problem          right  net/shop/mo  worst case  call
+  repair intake    17/20          559         186  build
+  review replies   19/20           49         -29  too small
+  stock reorder    11/20         -379        -754  drop
+  bike fit advice  13/20         -967      -2,058  drop</pre>
+<div class="lab-pass"><b>Pass bar:</b> each miss classified · each call explained · a redesign that changes a call · a fifth idea priced.</div>
+</div>
+
+<h2><span class="sn">72.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Choosing by demo.</div><div class="pit-f">Choose by value on twenty real examples.</div></div>
+<div class="pit"><div class="pit-s">Invented examples.</div><div class="pit-f">Use real messages from the people who do the work.</div></div>
+<div class="pit"><div class="pit-s">Counting unsure as wrong.</div><div class="pit-f">Keep it separate and make it an easy path.</div></div>
+<div class="pit"><div class="pit-s">Judging by accuracy alone.</div><div class="pit-f">Multiply by frequency, time saved and error cost.</div></div>
+<div class="pit"><div class="pit-s">Dropping ideas without a note.</div><div class="pit-f">Write what would have to change for it to pass.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Finding problems</td><td>Section 72.2</td><td>customer interviews, jobs to be done, opportunity solution trees</td></tr>
+<tr><td>Labeling examples</td><td>Section 72.3</td><td>spreadsheets, Label Studio, Argilla</td></tr>
+<tr><td>Quick model checks</td><td>Listing 72.1</td><td>provider playgrounds, promptfoo, your eval runner from Part V</td></tr>
+<tr><td>Sizing value</td><td>Section 72.4</td><td>time-and-motion estimates, unit economics (Chapter 70)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">72.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How would you decide which AI feature to build next?”</div>
+<div class="a">For each candidate, collect twenty real examples, run a model on them and count right, unsure and wrong. Then estimate value per customer from frequency, time saved per right answer and cost per wrong answer, with a worst case. Build what is positive even in the worst case and large enough to matter.</div></div>
+<div class="qa"><div class="q">“The model is 95% accurate. Should we ship?”</div>
+<div class="a">It depends on what the 5% costs and how often the task happens. A 5% error rate on frequent, expensive mistakes can wipe out the value; 35% errors can be fine if a person catches them in seconds.</div></div>
+<div class="qa"><div class="q">“Tell me about an AI idea you decided not to build.”</div>
+<div class="a">Name the numbers: how often, how much time, what an error cost and the result on real examples. Then say what would have made it worth building, such as more context in the input or a cheaper way to catch errors.</div></div>
+
+<h2><span class="sn">72.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What are the four properties of a good AI problem?</li>
+<li>Why use twenty real examples rather than invented ones?</li>
+<li>Why is “unsure” counted separately from “wrong”?</li>
+<li>Why does repair intake beat review replies despite lower accuracy?</li>
+<li>What design change could rescue bike fit advice?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Ask someone who does a repetitive task for twenty real examples and their answers. Run any model on them and price the result.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Before the next AI feature discussion, ask for twenty real examples and the cost of one wrong answer. Bring the count and the price to the meeting instead of a demo.</p>
+<p class="next"><b>Next:</b> Chapter 73 turns repair intake into a spec written as eval cases, and a prototype that passes it in a day.</p>
+</div>
