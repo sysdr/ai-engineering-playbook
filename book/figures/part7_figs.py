@@ -100,6 +100,51 @@ def f64_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 65
+@fig("fig65-1")
+def f65_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    steps = [("spoke-platform new", "folder in 1 minute"), ("lint in CI", "8 rules"),
+             ("eval gate", "pass rate on 20+ cases"), ("gateway alias", "budget, keys, logs"),
+             ("deploy", "owner gets paged")]
+    for i, (t, sub) in enumerate(steps):
+        x = 15 + i * 197
+        o += node(x, 40, 180, 64, t, sub, accent=i in (0, 2), size=10.5)
+        if i < 4:
+            o += path([(x + 180, 72), (x + 197, 72)], accent=True)
+    o += text(20, 150, "WHAT THE TEAM WRITES", 9, 600, MUTED, anchor="start", spacing="1")
+    o += text(520, 150, "WHAT THE PLATFORM GIVES FOR FREE", 9, 600, MUTED, anchor="start", spacing="1")
+    own = ["prompt.txt: the task, in its own words", "evals/cases.jsonl: 20+ real cases",
+           "feature.toml: owner, data class, budget"]
+    free = ["one gateway: retries, fallback, caching (Ch. 12)", "redaction before any provider (Ch. 49)",
+            "traces and a cost line per feature (Ch. 42)", "the same eval runner and dashboard (Part V)"]
+    for i, s_ in enumerate(own):
+        o += node(15, 168 + i * 50, 470, 40, s_, size=10)
+    for i, s_ in enumerate(free):
+        o += node(515, 168 + i * 38, 470, 32, s_, size=9.5, accent=True)
+    return o + "</svg>"
+
+
+@fig("fig65-2")
+def f65_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += text(20, 22, "GAPS ACROSS 8 FEATURES, BY HOURS TO FIX AFTER LAUNCH", 9, 600, MUTED,
+              anchor="start", spacing="1")
+    rows = [("evals (3)", 36), ("redaction (2)", 32), ("kinds (5)", 20), ("alias (3)", 6),
+            ("gate (3)", 6), ("budget (2)", 2), ("owner (2)", 2)]
+    o += hbars(10, 40, rows, 12, h=26, gap=12, label_w=130, fmt="{} h", top=2)
+    o += group(640, 40, 345, 260, "THE FLEET")
+    for i, (n, ok) in enumerate([("spoke-chat", 1), ("returns-triage", 1), ("search-rewrite", 1),
+                                 ("product-copy", 0), ("review-summary", 0), ("store-staff-qa", 0),
+                                 ("invoice-extract", 0), ("hr-policy-bot", 0)]):
+        y = 80 + i * 27
+        o += text(665, y, n, 10, 500, INK, anchor="start", family=MONO)
+        o += text(965, y, "on path" if ok else "gaps", 9.5, 700, ACCENT if ok else MUTED, anchor="end")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

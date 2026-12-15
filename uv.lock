@@ -67,6 +67,7 @@ members = [
     "spoke-multi",
     "spoke-obs",
     "spoke-ops",
+    "spoke-platform",
     "spoke-prefs",
     "spoke-privacy",
     "spoke-prompt",
@@ -4691,6 +4692,11 @@ requires-dist = [
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
     { name = "spoke-gate", editable = "chapters/ch39-evals" },
 ]
+
+[[package]]
+name = "spoke-platform"
+version = "0.1.0"
+source = { editable = "chapters/ch65-platform" }
 
 [[package]]
 name = "spoke-prefs"
