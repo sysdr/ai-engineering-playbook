@@ -30,6 +30,7 @@ members = [
     "spoke-browser",
     "spoke-cache",
     "spoke-capstone",
+    "spoke-choose",
     "spoke-churn",
     "spoke-coder",
     "spoke-cost",
@@ -3958,6 +3959,17 @@ requires-dist = [
     { name = "spoke-voice", editable = "chapters/ch25-voice" },
     { name = "spoke-web", editable = "chapters/ch24-ui" },
 ]
+
+[[package]]
+name = "spoke-choose"
+version = "0.1.0"
+source = { editable = "chapters/ch09-choosing-models" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-churn"

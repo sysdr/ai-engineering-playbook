@@ -39,6 +39,19 @@ PART_TEXT = {
                "<code>spoke-digits report</code>, checks all of it.",
         "tag": "v0.1",
     },
+    "II": {
+        "sub": "Level 1 · Chapters 8 to 15",
+        "lead": "Part I gave you the ground. Part II puts a real language model behind Spoke and teaches you to "
+                "drive it like an engineer: know what a token costs, pick a model with numbers, test prompts "
+                "against a case set, budget the context window, wrap every provider in one client, get JSON you "
+                "can trust, read images and PDFs, and run a model on your own machine behind the same interface.",
+        "cap": "<b>Part capstone · A model layer you control.</b> A model chosen by quality, cost and latency on "
+               "the same 30 cases; a prompt that passes its test set; a context that never overflows its budget; "
+               "one client with retries, caching and a cost log; schema-valid JSON on every invoice; answers from "
+               "screenshots and PDFs; a local model that passes the same tests. One command, "
+               "<code>spoke-local report</code>, checks all of it.",
+        "tag": "v0.2",
+    },
     "III": {
         "sub": "Level 2 · Chapters 16 to 26",
         "lead": "Part II taught you to call a model well. Part III turns those calls into features people use: "
@@ -94,7 +107,7 @@ PART_TEXT = {
         "tag": "v1.1",
     },
 }
-ART = {"I": "figures/part1/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
+ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:

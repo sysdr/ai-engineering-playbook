@@ -1,0 +1,229 @@
+"""Part II figures, drawn in the book's line-art style (see linekit.py).
+
+    python book/figures/part2_figs.py      # writes book/figures/part2/*.svg
+"""
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from linekit import *          # noqa: E402,F403
+from part6_figs import bar, dot, hbars, line, note, poly  # noqa: E402,F401
+from part1_figs import axes  # noqa: E402
+
+OUT = HERE / "part2"
+FIGS = {}
+
+
+def fig(name):
+    def deco(f):
+        FIGS[name] = f
+        return f
+    return deco
+
+
+def pieces(x, y, parts, acc=(), size=10, h=26, pad=10):
+    """A row of token boxes; returns svg and the x after the last box."""
+    o = ""
+    for i, p in enumerate(parts):
+        w = len(p) * size * FS * 0.62 + pad
+        a = i in acc
+        o += (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="{ACCENT_BG if a else "#FFFFFF"}" '
+              f'stroke="{ACCENT if a else INK}" stroke-width="1.2"/>')
+        o += text(x + w / 2, y + h / 2 + 0.5, p.replace(" ", "␣"), size, 500, INK, family=MONO)
+        x += w + 4
+    return o, x
+
+
+# ---------------------------------------------------------------- Chapter 8
+@fig("fig08-1")
+def f08_1():
+    W, H = 1000, 400
+    o = head(W, H)
+    o += text(20, 22, "WHAT THE MODEL SEES: TOKENS FROM A TOKENIZER TRAINED ON THE SHOP'S PAGES", 9, 600, MUTED,
+              anchor="start", spacing="1")
+    rows = [("My chain keeps falling off", ["M", "y", " chain", " ke", "e", "ps", " f", "all", "ing", " off"], (2, 9)),
+            ("SC-TR-4040", ["SC", "-", "T", "R", "-", "4", "0", "4", "0"], ()),
+            ("$1,999.00", [" $", "1", ",", "9", "9", "9", ".", "0", "0"], ())]
+    for i, (_, ps, acc) in enumerate(rows):
+        y = 45 + i * 44
+        s, x = pieces(20, y, ps, acc)
+        o += s + text(x + 10, y + 13, f"{len(ps)} tokens", 9.5, 600, MUTED, anchor="start")
+    o += note(760, 66, "common words become one token", ACCENT, 9, weight=600)
+    o += note(760, 112, "part numbers and prices", WARN, 9, weight=600)
+    o += note(760, 130, "split into single characters", WARN, 9, weight=600)
+    o += line(20, 190, 980, 190, GRID)
+    o += text(20, 212, "TOKENS PER CHARACTER, SAME TOKENIZER", 9, 600, MUTED, anchor="start", spacing="1")
+    data = [("English", 10 / 26), ("Spanish", 17 / 32), ("prices", 17 / 29), ("part numbers", 9 / 10),
+            ("Chinese", 21 / 7)]
+    o += hbars(20, 230, [(k, v) for k, v in data], 180, h=22, gap=9, label_w=130, fmt="{:.2f}",
+               warn_rows=(4,))
+    o += group(770, 210, 215, 175, "WHY IT MATTERS")
+    for i, s in enumerate(["you pay per token", "the window is counted", "in tokens", "Chinese here costs",
+                           "8x English per character"]):
+        o += note(877, 250 + i * 26, s, INK if i < 3 else WARN, 9.5, weight=500 if i < 3 else 600)
+    return o + "</svg>"
+
+
+ATT = [[1.00], [0.22, 0.78], [0.01, 0.01, 0.99], [0.01, 0.02, 0.02, 0.96], [0.08, 0.32, 0.01, 0.04, 0.55],
+       [0.03, 0.01, 0.22, 0.04, 0.01, 0.68], [0.07, 0.03, 0.00, 0.02, 0.02, 0.02, 0.84]]
+
+
+@fig("fig08-2")
+def f08_2():
+    W, H = 1000, 400
+    o = head(W, H)
+    words = ["my", "chain", "slips", "when", "it", "is", "wet"]
+    x0, y0, c = 110, 60, 42
+    o += text(x0, 22, "ATTENTION WEIGHTS: EACH ROW SUMS TO 1", 9, 600, MUTED, anchor="start", spacing="1")
+    for j, w in enumerate(words):
+        o += text(x0 + j * c + c / 2, y0 - 12, w, 9.5, 600, INK)
+    for i, w in enumerate(words):
+        o += text(x0 - 10, y0 + i * c + c / 2, w, 9.5, 600, ACCENT if w == "it" else INK, anchor="end")
+        for j in range(7):
+            x, y = x0 + j * c, y0 + i * c
+            if j > i:
+                o += f'<rect x="{x}" y="{y}" width="{c}" height="{c}" fill="url(#hatch)" stroke="{FAINT}"/>'
+                continue
+            v = ATT[i][j]
+            g = int(255 - v * 200)
+            fill = f"rgb({g},{int(255 - v * 120)},255)"
+            o += f'<rect x="{x}" y="{y}" width="{c}" height="{c}" fill="{fill}" stroke="{FAINT}"/>'
+            o += text(x + c / 2, y + c / 2, f"{v:.2f}", 8, 600, "#FFFFFF" if v > 0.6 else INK)
+    o += (f'<rect x="{x0 + c}" y="{y0 + 4 * c}" width="{c}" height="{c}" fill="none" stroke="{WARN}" '
+          f'stroke-width="2.4"/>')
+    o += note(x0 + 3.5 * c, y0 + 7 * c + 22, "hatched: the future, masked out", MUTED, 9)
+    o += note(x0 + 3.5 * c, y0 + 7 * c + 40, "“it” puts 0.32 of its attention on “chain”", WARN, 9, weight=600)
+    o += group(470, 40, 515, 330, "ONE ATTENTION STEP")
+    steps = [("each token → three vectors", "query: what I look for · key: what I offer · value: what I carry"),
+             ("score every pair", "query · key, divided by √d"),
+             ("mask and softmax", "no future tokens; each row becomes weights"),
+             ("mix the values", "new token = weighted sum of the rows it attends to")]
+    for i, (s, sub) in enumerate(steps):
+        y = 70 + i * 72
+        o += node(495, y, 465, 54, s, sub, accent=i == 3, size=11)
+        if i < 3:
+            o += path([(727, y + 54), (727, y + 72)])
+    return o + "</svg>"
+
+
+SAMP = [("greedy", 0.16, 0.0), ("T = 0.7", 0.68, 0.2), ("T = 1.0", 0.92, 2.1), ("T = 1.5", 0.99, 4.6),
+        ("T = 1.0, top-p 0.9", 0.86, 1.4)]
+
+
+@fig("fig08-3")
+def f08_3():
+    W, H = 1000, 360
+    o = head(W, H)
+    x0, y0, w, h = 90, 30, 520, 260
+    o += axes(x0, y0, w, h, "distinct words in the output (variety)", "broken characters, %")
+    X = lambda v: x0 + v * w  # noqa: E731
+    Y = lambda v: y0 + h - v / 5 * h  # noqa: E731
+    for v in (0, 1, 2, 3, 4, 5):
+        o += line(x0, Y(v), x0 + w, Y(v), GRID) + text(x0 - 8, Y(v), str(v), 8.5, 500, MUTED, anchor="end")
+    for v in (0, 0.25, 0.5, 0.75, 1.0):
+        o += text(X(v), y0 + h + 14, f"{v:.2f}", 8.5, 500, MUTED)
+    o += poly([(X(d), Y(b)) for _, d, b in SAMP[:4]], FAINT, 1.4, dashed=True)
+    for name, d, b in SAMP:
+        top = "top-p" in name
+        o += dot(X(d), Y(b), 5.5, ACCENT if top else (WARN if d < 0.3 or b > 4 else INK))
+        dx, dy, anc = {"greedy": (12, -14, "start"), "T = 1.5": (-12, -14, "end"),
+                       "T = 1.0, top-p 0.9": (-12, 16, "end")}.get(name, (-12, -14, "end"))
+        o += text(X(d) + dx, Y(b) + dy, name, 9, 600, ACCENT if top else INK, anchor=anc)
+    o += group(650, 30, 335, 290, "20 SAMPLES PER SETTING")
+    for i, (s, c) in enumerate([("greedy repeats itself:", INK), ("the same few tokens, looping", WARN),
+                                ("higher temperature: more", INK), ("variety and more garbage", INK),
+                                ("top-p cuts the long tail:", INK), ("most of the variety, less junk", ACCENT)]):
+        o += note(817, 70 + i * 26 + (i // 2) * 22, s, c, 9.5, weight=600 if c != INK else 500)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 9
+CH9 = {"triage": [("haiku", 0.90, 0.06, 0.37), ("sonnet", 1.0, 1.23, 0.74), ("opus", 1.0, 2.46, 1.17)],
+       "reply": [("haiku", 0.80, 0.28, 0.46), ("sonnet", 1.0, 5.72, 0.91), ("opus", 1.0, 11.44, 1.43)],
+       "refund": [("haiku", 0.30, 0.25, 0.41), ("sonnet", 0.70, 5.03, 0.82), ("opus", 1.0, 190.07, 16.28)]}
+BAR9 = {"triage": 0.90, "reply": 0.90, "refund": 0.95}
+PICK9 = {"triage": "haiku", "reply": "sonnet", "refund": "opus"}
+
+
+@fig("fig09-1")
+def f09_1():
+    import math
+    W, H = 1000, 360
+    o = head(W, H)
+    for k, (task, rows) in enumerate(CH9.items()):
+        x0, y0, w, h = 70 + k * 320, 40, 250, 230
+        o += text(x0, 20, task.upper(), 9, 600, MUTED, anchor="start", spacing="1")
+        o += axes(x0, y0, w, h, "$ per 10,000 tasks (log scale)", "accuracy" if k == 0 else "", yoff=40)
+        X = lambda c: x0 + (math.log10(c) + 2) / 4.5 * w  # noqa: E731
+        Y = lambda a: y0 + h - a * h  # noqa: E731
+        for a in (0, 0.5, 1.0):
+            o += line(x0, Y(a), x0 + w, Y(a), GRID) + text(x0 - 8, Y(a), f"{a:.0%}", 8.5, 500, MUTED, anchor="end")
+        for c in (0.01, 1, 100):
+            o += text(X(c), y0 + h + 14, f"{c:g}", 8.5, 500, MUTED)
+        o += line(x0, Y(BAR9[task]), x0 + w, Y(BAR9[task]), WARN, 1.2, dashed=True)
+        o += text(x0 + 8, Y(BAR9[task]) + 12, f"bar {BAR9[task]:.0%}", 8.5, 600, WARN, anchor="start")
+        for name, a, c, _ in rows:
+            pick = PICK9[task] == name
+            o += dot(X(c), Y(a), 6 if pick else 4.5, ACCENT if pick else INK)
+            dx, dy, anc = {"sonnet": (-8, 16, "end"), "opus": (8, 16, "start")}.get(name, (0, -14, "middle"))
+            if a < 0.95:
+                dx, dy, anc = 0, -14, "middle"
+            if task == "refund" and name == "opus":
+                dx, anc = -8, "end"
+            o += text(X(c) + dx, Y(a) + dy, name, 9, 700 if pick else 500, ACCENT if pick else INK, anchor=anc)
+    o += note(500, 346, "Blue: the cheapest model that clears the bar. Simulated profiles at December 2026 prices.",
+              MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig09-2")
+def f09_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    steps = [("write the bar first", "accuracy and p95 per task"), ("run every model", "same 30 cases, same grader"),
+             ("drop any that miss", "either bar"), ("take the cheapest", "re-run when prices move")]
+    for i, (s, sub) in enumerate(steps):
+        x = 20 + i * 240
+        o += node(x, 30, 210, 70, s, sub, accent=i == 3, size=11.5)
+        if i < 3:
+            o += path([(x + 210, 65), (x + 240, 65)])
+    o += group(20, 130, 460, 185, "WHAT THE NUMBERS SAY")
+    for i, (s, c) in enumerate([("triage: the small model clears 90% at 1/20 the cost", INK),
+                                ("replies: the middle model; the small one misses facts", INK),
+                                ("refunds: only the large model with thinking passes,", INK),
+                                ("at 38 times the cost and 16 seconds at p95", WARN)]):
+        o += text(40, 170 + i * 34, s, 9.5, 600 if c == WARN else 500, c, anchor="start")
+    o += group(510, 130, 470, 185, "THE BETTER MOVE FOR REFUNDS")
+    for i, (s, c) in enumerate([("the hard part is arithmetic and rules,", INK),
+                                ("which code does exactly and for free", INK),
+                                ("give the middle model a refund tool", ACCENT),
+                                ("(Chapter 13) and re-run the same cases", ACCENT)]):
+        o += text(530, 170 + i * 34, s, 9.5, 600 if c == ACCENT else 500, c, anchor="start")
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Part opener
+@fig("open")
+def f_open():
+    W, H = 760, 150
+    o = head(W, H).replace(f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', "")
+    steps = ["Tokens", "Choose", "Prompt", "Context", "Client", "Schema", "Images", "Local"]
+    for i, s in enumerate(steps):
+        x = 4 + i * 95
+        o += node(x, 44, 80, 52, s, accent=True, size=11)
+        if i < len(steps) - 1:
+            o += path([(x + 80, 70), (x + 95, 70)], accent=True)
+    return o + "</svg>"
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    only = sys.argv[1:]
+    import xml.etree.ElementTree as ET
+    for name, f in FIGS.items():
+        if not only or any(name.startswith(p) for p in only):
+            svg = f()
+            ET.fromstring(svg)
+            (OUT / f"{name}.svg").write_text(svg)
+    print(len(FIGS), "figures")
