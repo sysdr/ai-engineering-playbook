@@ -118,7 +118,7 @@ PART_TEXT = {
                "tokens; a risk register with every system classified; a safety eval that measures both "
                "harm and over-refusal; a research bet with kill criteria; a feature with positive unit "
                "economics. One command, <code>spoke-lead report</code>, checks all of it.",
-        "tag": "v0.7",
+        "tag": "v1.2",
     },
     "VIII": {
         "sub": "Product track · Chapters 72 to 76",
@@ -131,7 +131,7 @@ PART_TEXT = {
                "above cost for every shop and a feedback loop that cuts errors; a checklist that runs and a "
                "rollout that paused once and finished. One command, <code>spoke-product</code>, checks all "
                "of it.",
-        "tag": "v0.8",
+        "tag": "v1.3",
     },
     "IX": {
         "sub": "Career · Chapters 77 to 80",
@@ -142,7 +142,7 @@ PART_TEXT = {
         "cap": "<b>Part capstone · Evidence that gets you hired.</b> A gap plan for a real posting; a design "
                "sized and scored at full marks; a take-home measured and ready to submit; three featured "
                "projects that pass the lint. One command, <code>spoke-career</code>, checks all of it.",
-        "tag": "v1.0",
+        "tag": "v1.4",
     },
 }
 ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png", "VII": "figures/part7/open.png", "VIII": "figures/part8/open.png", "IX": "figures/part9/open.png"}
