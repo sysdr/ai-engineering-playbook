@@ -93,6 +93,7 @@ members = [
     "spoke-tool",
     "spoke-tools",
     "spoke-tune",
+    "spoke-ux",
     "spoke-vision",
     "spoke-voice",
     "spoke-web",
@@ -5060,6 +5061,11 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
 ]
+
+[[package]]
+name = "spoke-ux"
+version = "0.1.0"
+source = { editable = "chapters/ch74-ux" }
 
 [[package]]
 name = "spoke-vision"

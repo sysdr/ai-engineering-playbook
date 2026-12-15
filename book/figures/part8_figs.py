@@ -144,6 +144,66 @@ def f73_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 74
+@fig("fig74-1")
+def f74_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    _src("ch74-ux")
+    from spoke_ux.actions import DESIGNS, day
+    x0, y0, w, h = 90, 30, 440, 240
+    o += axes(x0, y0, w, h, "approval prompts in a day", "chance a prompt catches an error", yoff=50)
+    for k in (0, 20, 40, 60, 80):
+        o += text(x0 + k * w / 80, y0 + h + 16, str(k), 9, 500, MUTED)
+    for v in (0, 0.5, 1.0):
+        o += text(x0 - 10, y0 + h - v * h, f"{v:.0%}", 9, 500, MUTED, anchor="end")
+    pts = [(x0 + i * w / 80, y0 + h - 0.95 * 0.5 ** (i / 30) * h) for i in range(81)]
+    o += poly(pts, INK, 1.6)
+    for n, lab in ((20, "risk-based: 20"), (80, "confirm all: 80")):
+        x, y = x0 + n * w / 80, y0 + h - 0.95 * 0.5 ** (n / 30) * h
+        o += dot(x, y, 5, ACCENT if n == 20 else INK)
+        dy = -10 if n == 20 else 22
+        o += note(x + 8 if n == 20 else x, y + dy, lab, ACCENT if n == 20 else INK, 9.5,
+                  anchor="start" if n == 20 else "end")
+    o += text(580, 40, "COST OF WRONG ACTIONS A DAY", 9, 600, MUTED, anchor="start", spacing="1")
+    rows = [(d, round(day(d)["cost"])) for d in DESIGNS]
+    o += hbars(570, 60, rows, 2.2, h=30, gap=14, label_w=100, fmt="${}", top=0, warn_rows=())
+    o += note(580, 230, "risk-based asks 20 times, with undo for bookings;", INK, 9.5, anchor="start")
+    o += note(580, 250, "confirm-all asks 80 times and staff stop reading.", INK, 9.5, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig74-2")
+def f74_2():
+    W, H = 1000, 400
+    o = head(W, H)
+    o += (f'<rect x="15" y="15" width="600" height="370" rx="10" fill="#FFFFFF" stroke="{INK}" '
+          f'stroke-width="1.4"/>')
+    o += text(35, 40, "Inbox · Spoke for Shops", 10.5, 700, INK, anchor="start")
+    o += node(35, 55, 560, 42, "Customer: “Disc brake rubs constantly.”", size=10)
+    o += node(35, 105, 560, 92, "", accent=True, size=10)
+    o += text(50, 124, "Draft: That sounds like a brakes job, usually $35–$60.", 10, 600, INK,
+              anchor="start")
+    o += text(50, 143, "Our next free slot is Thursday 10:00.", 10, 600, INK, anchor="start")
+    o += node(45, 160, 170, 28, "why: “brake rubs” → brakes", size=8.5)
+    o += node(225, 160, 160, 28, "source: price list", size=8.5)
+    o += node(35, 210, 130, 34, "edit", size=10)
+    o += node(175, 210, 130, 34, "send quote", accent=True, size=10)
+    o += node(315, 210, 190, 34, "hand to a mechanic", size=10)
+    o += node(35, 260, 560, 46, "✓ calendar checked  ·  ✓ parts in stock  ·  … holding slot", size=9.5)
+    o += node(35, 318, 560, 46, "Booked Thursday 10:00 for Ana · undo (9:41 left)", dashed=True,
+              size=9.5)
+    labels = [(130, "preview: the draft is shown before anything is sent"),
+              (174, "reasons and sources build calibrated trust"),
+              (227, "edit and send: irreversible actions need a person"),
+              (283, "progress: name each slow step as it happens"),
+              (341, "undo: reversible actions run at once, with a window")]
+    for y, t in labels:
+        o += path([(600, y), (640, y)], muted=True)
+        o += text(650, y, t, 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
