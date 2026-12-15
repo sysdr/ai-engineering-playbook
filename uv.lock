@@ -29,6 +29,7 @@ members = [
     "spoke-errors",
     "spoke-gate",
     "spoke-gpt",
+    "spoke-gpu",
     "spoke-guards",
     "spoke-hitl",
     "spoke-incidents",
@@ -3625,6 +3626,17 @@ requires-dist = [
     { name = "numpy", specifier = ">=2" },
     { name = "playbook", editable = "packages/playbook" },
 ]
+
+[[package]]
+name = "spoke-gpu"
+version = "0.1.0"
+source = { editable = "chapters/ch60-hardware" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-guards"
