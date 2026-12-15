@@ -15,7 +15,6 @@ from chapters import PARTS, numbered  # noqa: E402
 
 TITLE = "The AI Engineering Playbook"
 SUBTITLE = "Building Production LLM Systems That Work"
-EDITION = "Edition in progress · Parts III to VI · December 2026"
 WRITTEN = [pid for pid in PART_TEXT]  # parts with chapters on disk, in order
 
 
@@ -80,7 +79,7 @@ def part_html(pid: str) -> str:
 
 
 def build() -> pathlib.Path:
-    levels = "".join(f'<div style="background:{c}"><b>{lv}</b></div>' for _, _, lv, c, _ in PARTS)
+    levels = "".join(f'<div style="background:{c}"></div>' for _, _, lv, c, _ in PARTS)
     written = [(pid, t) for pid, t, *_ in PARTS if pid in WRITTEN]
     nums = [n for n, pid, *_ in numbered() if pid in WRITTEN]
     first, last = nums[0], nums[-1]
@@ -119,15 +118,21 @@ def build() -> pathlib.Path:
 a.pg {{ text-decoration: none; }}
 a.pg::after {{ content: target-counter(attr(href url), page); }}
 .p{written[0][0]} .part-open {{ page: body1; }}
-.cover h1 {{ font-size: 40pt; line-height: 43pt; }}
-.cover .cover-sub b {{ color:#FFFFFF; font-weight: 600; }}
+.cover {{ background: #FFFFFF; }}
+.cover h1 {{ font-size: 40pt; line-height: 43pt; color:#0F172A; }}
+.cover .cover-kicker {{ color:#2563EB; }}
+.cover .cover-sub {{ color:#475569; }}
+.cover .cover-sub b {{ color:#0F172A; font-weight: 600; }}
+.cover .cover-art {{ top: 3.35in; left: 0.55in; width: 6.1in; }}
+.cover .cover-levels {{ bottom: 0.55in; }}
+.cover .cover-levels div {{ height: 7pt; border: 0; }}
 pre.code.prose {{ white-space: pre-wrap; }}
 pre.out {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
 {css}
 </style></head><body>
 
 <section class="cover">
-  <div class="cover-art"><img src="figures/cover.png"/></div>
+  <div class="cover-art"><img src="figures/cover-book.png"/></div>
   <div class="cover-text">
     <div class="cover-kicker">FROM FIRST PRINCIPLES TO PRODUCTION SYSTEMS</div>
     <h1>The AI Engineering<br/>Playbook</h1>
@@ -135,19 +140,17 @@ pre.out {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
     themselves, built one tested chapter at a time around a single system you can run.</p>
   </div>
   <div class="cover-levels">{levels}</div>
-  <div class="cover-foot">{EDITION}</div>
 </section>
 
 <section class="titlepage">
   <h1>{TITLE}</h1>
   <div class="sub">{SUBTITLE}</div>
-  <div class="ed">{EDITION}</div>
 </section>
 
 <section class="copyright">
   <p><b>{TITLE}: {SUBTITLE}</b></p>
-  <p>{EDITION}. This edition contains Chapters {first} to {last}. Parts I and II, and Parts VII to IX, are in
-  progress and will be added to this volume; the contents pages list every planned chapter so the numbering
+  <p>First published December 2026. This volume contains Chapters {first} to {last}. Parts I and II, and
+  Parts VII to IX, will be added to it; the contents pages list every planned chapter so the numbering
   you see here will not change.</p>
   <p>Companion code: github.com/sysdr/ai-engineering-playbook. Every listing in this book is pulled from that
   repository at build time, and every chapter’s tests run in continuous integration without model keys.</p>
