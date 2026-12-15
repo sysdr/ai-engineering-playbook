@@ -4,9 +4,9 @@
 PROFILE = {
     "python": ("all labs in this book", "github.com/you/playbook", "427 tests pass"),
     "rag": ("help-center answers with citations (Part III)", "github.com/you/spoke-rag",
-            "recall@5 0.91 on 60 questions"),
+            "recall@5 0.92 on 50 questions"),
     "evals": ("release gate on 120 cases (Ch. 39)", "github.com/you/spoke-evals",
-              "blocked 2 regressions"),
+              "blocked a regressed prompt"),
     "agents and tools": ("refund agent with approval (Part IV)", "github.com/you/spoke-agent",
                          "8 of 8 permission cases right"),
     "llmops": ("tracing and dashboards (Ch. 40)", "", ""),

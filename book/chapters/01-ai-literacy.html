@@ -90,7 +90,7 @@
 <li><b>Run offline.</b> <code>uv run spoke-diary run --offline</code> runs four tasks against three built-in personas. Open <code>out/diary.jsonl</code> and read every answer.</li>
 <li><b>Redact.</b> Try <code>uv run spoke-diary redact "..."</code> on a message of your own. Find one piece of personal data it misses.</li>
 <li><b>Add a task.</b> Add a fifth task to <code>TASKS</code> from your own work, with at least two checks.</li>
-<li><b>Go live.</b> Set an API key (Appendix I) and run <code>uv run spoke-diary run --assistants fast smart</code>. Fill in <code>would_send</code> for every answer.</li>
+<li><b>Go live.</b> Run <code>uv sync --all-packages --extra llm</code>, set <code>ANTHROPIC_API_KEY</code> (or another provider’s key) and run <code>uv run spoke-diary run --assistants fast smart</code>. Fill in <code>would_send</code> for every answer.</li>
 <li><b>Run the tests.</b> <code>uv run pytest chapters/ch01-ai-literacy</code>.</li>
 </ol>
 <pre class="out">$ uv run spoke-diary run --offline

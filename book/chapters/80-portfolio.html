@@ -1,0 +1,162 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART IX · CAREER · GETTING HIRED</div>
+    <div class="co-num">80</div>
+  </div>
+  <h1 class="ch-title">A portfolio that proves skill</h1>
+  <p class="ch-promise">Turn the eight capstones you built into a portfolio a hiring manager can judge in a minute: each project with a problem, a measured result, a command that reproduces it, a demo and an honest limitation, and the three that fit the job shown first.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the capstone</td></tr>
+    <tr><td>Before this</td><td>Chapters 77 to 79, and the part capstones you have finished</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch80-portfolio</code> · package <code>spoke_portfolio</code></td></tr>
+    <tr><td>Hiring signal</td><td>A portfolio is the evidence behind every answer you give</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>80.1</b>Why this matters</div><div><b>80.6</b>Keeping it true</div>
+   <div><b>80.2</b>Anatomy of a project</div><div><b>80.7</b>Capstone lab</div>
+   <div><b>80.3</b>A lint for your portfolio</div><div><b>80.8</b>Pitfalls and tools</div>
+   <div><b>80.4</b>Featuring the right three</div><div><b>80.9</b>Interview lens</div>
+   <div><b>80.5</b>The README</div><div><b>80.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">80.1</span>Why this matters</h2>
+<p class="lead">A hiring manager looking at your portfolio is not asking whether you are talented. They are asking whether they can trust what you say in the interview. A project with a number and a command that reproduces it settles that before you speak. A project with a screenshot and a list of tools does not.</p>
+<p>You already have the projects: one capstone per part of this book. This chapter checks each one, picks the three that fit a posting and writes the README a reviewer sees first. Its capstone closes the book.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Map a posting to your evidence (Chapter 77)</li><li>Design, size and build under time (Chapters 78 and 79)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Write a project entry in six lines</li><li>Lint every project for missing proof</li><li>Feature the three that fit a posting</li><li>Generate a portfolio README that stays true</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-portfolio</code> shows 6 of 8 ready, and you know how to fix the other two</li>
+    <li><code>uv run spoke-portfolio readme</code> writes a README with three featured projects</li>
+    <li><code>uv run spoke-career</code> prints 4 PASS lines</li>
+    <li>All 4 tests pass with <code>uv run pytest chapters/ch80-portfolio</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">80.2</span>Anatomy of a project</h2>
+<p>Every project entry has six lines, and each answers a question the reviewer has. The problem, in one sentence a stranger understands. The result, as a measured number. A command that reproduces the number. A demo they can watch without installing anything. A limitation. And a public link to the code.</p>
+<figure><img src="figures/part9/fig80-1.png" class="w100"/><figcaption><b>Figure 80.1</b> Six lines, six questions. The result and the limitation do the most work.</figcaption></figure>
+<p>The limitation feels risky to write, and it is the line that most often starts a good conversation. “Misses synonyms like ‘send back’ for ‘return’” tells the reviewer you measured, read the failures and know what you would do next. It also gives them an easy first question, which you have already answered.</p>
+
+<h2><span class="sn">80.3</span>A lint for your portfolio</h2>
+<p>The manifest lists your eight capstones, one per part, with the numbers they print when you run them. A lint checks each entry the way a hiring manager would read it, in thirty seconds.</p>
+{{listing:ch80-portfolio/src/spoke_portfolio/lint.py:lint|Listing 80.1|Check each project, then feature the best fit}}
+<ol class="callnotes">
+<li>A problem that needs two sentences is usually two problems, or a description of the code instead of the need.</li>
+<li>One command that reproduces the number is what separates a claim from evidence.</li>
+<li>A missing limitation reads as a project nobody tested hard.</li>
+<li>Featured projects must pass the lint, then win on how many of the posting's must-haves they cover.</li>
+</ol>
+<pre class="out">$ uv run spoke-portfolio
+  FIX  Member churn model
+         no demo link or recording
+         no stated limitation
+  ok   Local model layer
+  ok   Help-center answers
+  ok   Refund agent with approvals
+  ok   Production readiness
+  ok   Distilled router
+  FIX  Platform proposal
+         no demo link or recording
+  ok   Spoke for Shops
+6 of 8 ready
+featured for ai-engineer: Production readiness, Help-center answers, Refund agent with approvals</pre>
+<p>Two projects need work. The churn model has no demo and no limitation; the platform proposal has no demo. A two-minute screen recording fixes the demo. For the churn model, the limitation is already in its numbers: a PR AUC of 0.50 means many of the members it flags would have renewed anyway.</p>
+
+<h2><span class="sn">80.4</span>Featuring the right three</h2>
+<p>Reviewers read the first three projects and skim the rest. So the order should change with the posting. For the AI engineer role from Chapter 77, the three that cover the most must-haves are production readiness (evals, LLMOps, cost, security), help-center answers (RAG, evals) and the refund agent (agents, security). For the applied AI product role, Spoke for Shops moves to the top.</p>
+<figure><img src="figures/part9/fig80-2.png" class="w100"/><figcaption><b>Figure 80.2</b> Eight capstones, one per part. Two need a fix; three are featured for the AI engineer posting.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · Three deep projects beat ten shallow ones</div>
+<p>A long list of small projects suggests you start things. Three projects with evals, a limitation and a before-and-after number suggest you finish them. The capstones in this book are deliberately few and deep for this reason: each one is a story you can tell for twenty minutes in a deep-dive round.</p></div>
+
+<h2><span class="sn">80.5</span>The README</h2>
+<p>The README is generated from the manifest, so the numbers on the page are the numbers in the code. Three featured projects come first, each with its six lines; the rest follow as a short table of results. Nothing else: no skill badges, no list of every library you have touched.</p>
+<pre class="out">$ uv run spoke-portfolio readme
+# Portfolio
+
+AI engineer. Every number below has a command that reproduces it.
+
+## Production readiness
+
+Run the assistant with gates, tracing, caching and an incident drill.
+
+- **Result:** cost per conversation down 65%, quality within 3 points
+- **Reproduce:** `uv run spoke-infra report`
+- **Demo:** youtu.be/your-demo-5
+- **Limitation:** single region; no failover drill yet
+- **Code:** github.com/you/playbook/tree/main/chapters/ch51-incidents
+...</pre>
+<p>Use the same entries on your résumé, one line each: the problem, the number and a link. A résumé line such as “Cut cost per conversation 65% with quality within 3 points (evals, caching, routing)” does the work of a paragraph.</p>
+<div class="callout cost"><div class="callout-h">Cost · Three evenings</div>
+<p>Recording two demos, writing two limitations and generating the README takes about three evenings. Compare that with the weeks a job search takes. No other three evenings change the response rate as much.</p></div>
+
+<h2><span class="sn">80.6</span>Keeping it true</h2>
+<p>A portfolio decays. Links break, repositories stop building and numbers drift when dependencies change. Keep the reproduce commands in continuous integration, as this book's repository does, and rerun the lint before every application. When a number changes, change the README, even if the new number is worse. A reviewer who reruns your command and gets a different answer stops trusting the rest.</p>
+<p>Add to it as you work. Each new feature you ship at a job can become a short public write-up: the problem, the number, what you learned. Keep company data out of it and say so, and ask before you name the employer.</p>
+
+<h2><span class="sn">80.7</span>Capstone lab: evidence that gets you hired</h2>
+<div class="lab">
+<div class="lab-h"><span>Capstone lab</span><span>90 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Lint it.</b> <code>uv run spoke-portfolio</code>. Fix the two projects: add a demo link and the churn model's limitation. Rerun until 8 of 8 are ready.</li>
+<li><b>Make it yours.</b> Replace the links and numbers in <code>manifest.py</code> with your own runs of each capstone.</li>
+<li><b>Feature it.</b> <code>uv run spoke-portfolio readme --posting applied-ai-product</code>. Which project moved to the top, and why?</li>
+<li><b>Run the capstone.</b> <code>uv run spoke-career</code>. Write one sentence per line for your own job search plan.</li>
+<li><b>Run every test.</b> <code>uv run pytest chapters -q</code>. Every chapter of the book, offline.</li>
+</ol>
+<pre class="out">$ uv run spoke-career
+Part IX capstone: evidence that gets you hired
+  PASS  ch77  every must-have gap has a plan          56% proven, 4 gaps planned
+  PASS  ch78  design sized and scores full marks      18/18, $2,332 a month
+  PASS  ch79  take-home measured and ready to submit  cited right 70%, 7 of 7 ready
+  PASS  ch80  three featured projects pass the lint   3 featured of 6 ready
+all checks pass</pre>
+<div class="lab-pass"><b>Pass bar:</b> 8 of 8 projects ready · your own links and numbers · a README per posting · 4 PASS lines · the whole test suite green.</div>
+</div>
+
+<h2><span class="sn">80.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Tutorial clones.</div><div class="pit-f">Show your own problem, data and numbers.</div></div>
+<div class="pit"><div class="pit-s">Results with no way to check them.</div><div class="pit-f">One command reproduces each number.</div></div>
+<div class="pit"><div class="pit-s">Ten shallow projects.</div><div class="pit-f">Feature three deep ones per posting.</div></div>
+<div class="pit"><div class="pit-s">Hiding limitations.</div><div class="pit-f">State one; it starts the best conversations.</div></div>
+<div class="pit"><div class="pit-s">Numbers that drift.</div><div class="pit-f">Run the commands in CI; update the README.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Hosting code</td><td>Section 80.2</td><td>GitHub, GitLab, Hugging Face</td></tr>
+<tr><td>Demos</td><td>Section 80.2</td><td>screen recordings, Hugging Face Spaces, Gradio, Streamlit</td></tr>
+<tr><td>Keeping it true</td><td>Section 80.6</td><td>GitHub Actions, scheduled CI runs, link checkers</td></tr>
+<tr><td>Writing it up</td><td>Section 80.5</td><td>a README, a personal site, short technical posts</td></tr>
+</tbody></table>
+
+<h2><span class="sn">80.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Tell me about this project on your portfolio.”</div>
+<div class="a">Read the six lines aloud, in order: problem, result, how to reproduce it, what the demo shows, the limitation and what you would do next. Then stop and let them choose where to go deeper.</div></div>
+<div class="qa"><div class="q">“These are learning projects. What have you shipped?”</div>
+<div class="a">Say what is true, then point to what transfers: “These are not in production, but each one has an eval, a failure I found and fixed, and a number I can reproduce now. That is how I would work on your team from the first week.”</div></div>
+<div class="qa"><div class="q">“What would you build next?”</div>
+<div class="a">Pick a limitation from your own portfolio and say how you would fix and measure it. It shows you know your work's weak points and have a plan for them.</div></div>
+
+<h2><span class="sn">80.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What are the six lines of a project entry, and which question does each answer?</li>
+<li>Why does the lint require a command that reproduces the number?</li>
+<li>How does the tool choose which three projects to feature?</li>
+<li>Why generate the README from the manifest instead of writing it by hand?</li>
+<li>What should you do when a reproduced number gets worse?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Ask someone outside the field to read your README for one minute, then tell you what each featured project does. Rewrite any problem line they could not repeat.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Publish your portfolio this week, even with two projects ready. Then apply to one role whose must-haves you have proven, and use the gap plan for the next.</p>
+<p class="next"><b>The end of the book, and the start of the work.</b> You began with a support assistant for one bike shop. You have built it, measured it, secured it, scaled it, priced it and launched it, and you can prove each step with a command. Keep building in the same way: a problem, a number, a test and an honest limit.</p>
+</div>

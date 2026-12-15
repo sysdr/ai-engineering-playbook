@@ -221,6 +221,54 @@ def f79_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 80
+@fig("fig80-1")
+def f80_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += group(20, 20, 520, 290, "ONE PROJECT, AS A REVIEWER READS IT")
+    parts = [("problem", "Answer customer questions from 46 help articles."),
+             ("result", "recall@5 0.92 on 50 questions, up from 0.88"),
+             ("reproduce", "uv run spoke-capstone report"),
+             ("demo", "a 2-minute recording"),
+             ("limitation", "misses synonyms like 'send back' for 'return'"),
+             ("code", "a public repository")]
+    for i, (k, v) in enumerate(parts):
+        y = 56 + i * 40
+        acc = k in ("result", "limitation")
+        o += node(40, y, 110, 30, k, accent=acc, size=9.5)
+        o += text(166, y + 19, v, 9.5, 500, INK, anchor="start")
+    o += group(580, 20, 400, 290, "WHAT EACH LINE ANSWERS")
+    for i, t in enumerate(["can I understand it in ten seconds?", "did it work, and how well?",
+                           "can I check it myself?", "can I see it without installing?",
+                           "do they know where it is weak?", "is the code real and readable?"]):
+        o += text(600, 75 + i * 40, f"{i + 1}.  {t}", 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig80-2")
+def f80_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    _src("ch77-hiring-map"); _src("ch78-system-design"); _src("ch79-coding-rounds"); _src("ch80-portfolio")
+    from spoke_portfolio.lint import feature, lint
+    from spoke_portfolio.manifest import PROJECTS
+    top = [p.name for p in feature(PROJECTS, ["python", "sql and data", "rag", "evals", "llmops",
+                                              "cost and latency", "agents and tools", "security",
+                                              "system design"])]
+    parts = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+    for i, (p, part) in enumerate(zip(PROJECTS, parts)):
+        x = 20 + (i % 4) * 245
+        y = 30 + (i // 4) * 110
+        issues = lint(p)
+        sub = "featured" if p.name in top else ("fix: " + issues[0].split(" link")[0] if issues else "ready")
+        o += text(x + 112, y + 2, f"PART {part}", 8.5, 600, MUTED, spacing="1")
+        o += node(x, y + 10, 225, 62, p.name, sub, accent=p.name in top, dashed=bool(issues), size=10)
+    o += text(500, 270, "Featured for the AI engineer posting: the three ready projects that cover the most "
+              "of its must-haves.", 10, 500, INK)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

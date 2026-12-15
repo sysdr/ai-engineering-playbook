@@ -92,7 +92,7 @@ PARTS = [
   ("Pricing, feedback loops and trust",14,"Cost-per-task and margin model","ch65-pricing"),
   ("Launch, measure and defend",12,"Launch checklist and metrics dashboard (Product capstone)","ch66-launch"),
  ]),
- ("IX","Getting Hired","Career","#334155",[
+ ("IX","Getting Hired","C","#334155",[
   ("What companies test, and how to show it",12,"Map your work to a real job posting and close the gaps","ch67-hiring-map"),
   ("AI system design interviews: eight worked designs",30,"Design, size and defend a support agent for 1M users","ch68-system-design"),
   ("Coding rounds and take-homes",16,"Build a RAG service with evals in 60 minutes","ch69-coding-rounds"),

@@ -35,7 +35,8 @@ def readme(n, pid, ptitle, level, title, folder) -> str:
         c = html.unescape(c)
         if c not in cmds:
             cmds.append(c)
-    cmds.append("uv run pytest chapters -q")
+    if "uv run pytest chapters -q" not in cmds:
+        cmds.append("uv run pytest chapters -q")
     rows = []
     for rel, tag, num, cap in re.findall(r"\{\{listing:([^:]+):(\w+)\|Listing ([\d.]+)\|([^}]*)\}\}", ch):
         rows.append(f"| `{rel.split('/', 1)[1]}` | {num} | {text(cap)} |")

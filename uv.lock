@@ -75,6 +75,7 @@ members = [
     "spoke-obs",
     "spoke-ops",
     "spoke-platform",
+    "spoke-portfolio",
     "spoke-prefs",
     "spoke-pricing",
     "spoke-privacy",
@@ -4780,6 +4781,23 @@ requires-dist = [
 name = "spoke-platform"
 version = "0.1.0"
 source = { editable = "chapters/ch65-platform" }
+
+[[package]]
+name = "spoke-portfolio"
+version = "0.1.0"
+source = { editable = "chapters/ch80-portfolio" }
+dependencies = [
+    { name = "spoke-design" },
+    { name = "spoke-hire" },
+    { name = "spoke-takehome" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "spoke-design", editable = "chapters/ch78-system-design" },
+    { name = "spoke-hire", editable = "chapters/ch77-hiring-map" },
+    { name = "spoke-takehome", editable = "chapters/ch79-coding-rounds" },
+]
 
 [[package]]
 name = "spoke-prefs"
