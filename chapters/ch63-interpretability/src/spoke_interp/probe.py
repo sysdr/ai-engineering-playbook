@@ -46,12 +46,18 @@ def probe_accuracy(W: np.ndarray, X: np.ndarray, y: np.ndarray) -> float:
 
 
 # --8<-- [start:lens]
+def first_tokens(tok) -> np.ndarray:
+    """Each intent's first token. (returns and refund share " re".)"""
+    return np.array([tok.encode(f" {i}")[0] for i in INTENTS])
+
+
 def logit_lens(p, cfg, tok, resid: np.ndarray) -> np.ndarray:
-    """Decode a middle layer as if it were the last: final norm, then the output head."""
-    first = [tok.encode(f" {i}")[0] for i in INTENTS]  # each intent's first token
+    """Decode a middle layer as if it were the last: final norm, then the output head.
+    Returns the intent first-token it would say now."""
+    cand = np.unique(first_tokens(tok))
     with no_grad():
         h = layernorm(Tensor(resid), p["lnf.w"], p["lnf.b"]).data
-    return (h @ p["wte"].data.T)[:, first].argmax(1)  # which intent it would say now
+    return cand[(h @ p["wte"].data[cand].T).argmax(1)]
 # --8<-- [end:lens]
 
 

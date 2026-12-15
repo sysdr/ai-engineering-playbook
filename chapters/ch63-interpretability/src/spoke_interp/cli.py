@@ -28,7 +28,8 @@ def cmd_probe(a):
             W = probe.train_probe(rtr[layer], ytr)
             rows.setdefault(layer, {})[name] = probe.probe_accuracy(W, rte[layer], yte)
             if name == "router" and layer != "embedding":
-                rows[layer]["lens"] = float(np.mean(probe.logit_lens(p, cfg, tok, rte[layer]) == yte))
+                want = probe.first_tokens(tok)[yte]
+                rows[layer]["lens"] = float(np.mean(probe.logit_lens(p, cfg, tok, rte[layer]) == want))
     for layer, r in rows.items():
         lens = f"{r['lens']:>18.1%}" if "lens" in r else f"{'':>18}"
         print(f"{layer:<11} {r['base']:>10.1%} {r['router']:>8.1%} {lens}")
