@@ -103,6 +103,59 @@ def f77_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 78
+@fig("fig78-1")
+def f78_1():
+    W, H = 1000, 230
+    o = head(W, H)
+    steps = [("requirements", 5, "scope, speed"), ("sizing", 5, "load and $"),
+             ("architecture", 10, "boxes and data flow"), ("deep dive", 12, "the riskiest part"),
+             ("evals and failures", 8, "how you know, what breaks"), ("tradeoffs", 5, "what you skip")]
+    x, scale = 20, 960 / 45
+    o += text(20, 18, "A 45-MINUTE DESIGN ROUND", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, (t, m, sub) in enumerate(steps):
+        w = m * scale
+        o += text(x + (w - 6) / 2, 38, f"{m} min", 8.5, 600, MUTED)
+        o += node(x, 46, w - 6, 70, t, sub, accent=i in (1, 4), size=9.5)
+        x += w
+    o += path([(20, 150), (974, 150)], muted=True)
+    for t in range(0, 46, 5):
+        tx = 20 + t * scale
+        o += text(tx, 168, f"{t}", 8.5, 500, MUTED)
+    o += text(500, 206, "Most weak answers skip the blue boxes: no numbers, and no plan for how it fails.", 10,
+              500, INK)
+    return o + "</svg>"
+
+
+@fig("fig78-2")
+def f78_2():
+    W, H = 1000, 360
+    o = head(W, H)
+    o += node(20, 140, 110, 56, "customer", "chat, email")
+    o += path([(130, 168), (165, 168)])
+    o += node(165, 140, 120, 56, "gateway", "auth, rate limits")
+    o += path([(285, 168), (320, 168)])
+    o += node(320, 140, 130, 56, "router", "small or large", accent=True)
+    o += path([(450, 168), (490, 168)])
+    o += group(490, 40, 300, 260, "ANSWER")
+    o += node(510, 74, 120, 52, "retrieval", "hybrid, top 5")
+    o += node(650, 74, 120, 52, "order tools", "user's own token")
+    o += node(510, 150, 260, 52, "model", "prompt cache 50%", accent=True)
+    o += node(510, 226, 260, 52, "guardrails", "injection, PII, approvals")
+    o += path([(570, 126), (570, 150)], muted=True)
+    o += path([(710, 126), (710, 150)], muted=True)
+    o += path([(640, 202), (640, 226)], muted=True)
+    o += store(820, 60, 150, 60, "help index", "for retrieval")
+    o += store(820, 140, 150, 60, "orders DB", "for order tools")
+    o += node(820, 226, 150, 52, "staff approval", "refunds over $50", dashed=True)
+    o += path([(790, 252), (820, 252)])
+    o += node(165, 250, 285, 52, "evals and traces", "60 golden questions, A/B online", accent=True)
+    o += path([(490, 276), (450, 276)], muted=True, dashed=True)
+    o += text(500, 336, "1.4 turns a second at peak · about $2,300 a month · under 1 cent a conversation", 10, 600,
+              INK)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

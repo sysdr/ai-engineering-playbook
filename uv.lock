@@ -38,6 +38,7 @@ members = [
     "spoke-context",
     "spoke-cost",
     "spoke-dataprep",
+    "spoke-design",
     "spoke-diary",
     "spoke-digits",
     "spoke-distill",
@@ -4103,6 +4104,11 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.2" },
     { name = "playbook", editable = "packages/playbook" },
 ]
+
+[[package]]
+name = "spoke-design"
+version = "0.1.0"
+source = { editable = "chapters/ch78-system-design" }
 
 [[package]]
 name = "spoke-diary"
