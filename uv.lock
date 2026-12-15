@@ -51,6 +51,7 @@ members = [
     "spoke-infra",
     "spoke-ingest",
     "spoke-interp",
+    "spoke-llm",
     "spoke-long",
     "spoke-math",
     "spoke-mcp",
@@ -4384,6 +4385,21 @@ requires-dist = [
     { name = "spoke-gpu", editable = "chapters/ch60-hardware" },
     { name = "spoke-serve", editable = "chapters/ch58-serving" },
     { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
+
+[[package]]
+name = "spoke-llm"
+version = "0.1.0"
+source = { editable = "chapters/ch08-how-llms-work" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "playbook", editable = "packages/playbook" },
 ]
 
 [[package]]
