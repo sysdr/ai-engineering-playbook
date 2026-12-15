@@ -415,6 +415,79 @@ def f13_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 14
+def _crops():
+    import base64
+    import io
+    sys.path.insert(0, str(HERE.parent.parent / "chapters" / "ch14-multimodal" / "src"))
+    from spoke_see.images import decode, prepare
+    from spoke_see.screens import draw
+    img, out = draw(1), []
+    for e in (400, 800, 1568):
+        b, t = prepare(img, e)
+        im = decode(b)
+        s_ = im.height / 2556
+        crop = im.crop((0, int(240 * s_), int(1179 * s_), int(700 * s_))).resize((300, 117), 0)
+        buf = io.BytesIO()
+        crop.save(buf, format="PNG")
+        out.append((e, t, im.size, base64.b64encode(buf.getvalue()).decode()))
+    return out
+
+
+@fig("fig14-1")
+def f14_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    verdict = [("can't read it; asks for a sharper one", MUTED), ("“Error code 58”: a confident misread", WARN),
+               ("“Error code 51”: right", ACCENT)]
+    for k, (e, t, size, data) in enumerate(_crops()):
+        x = 20 + k * 330
+        o += text(x, 22, f"LONG EDGE {e} PX · {size[0]} × {size[1]}", 9, 600, MUTED, anchor="start", spacing="1")
+        o += (f'<image x="{x}" y="40" width="300" height="117" href="data:image/png;base64,{data}" '
+              f'style="image-rendering: pixelated"/>')
+        o += f'<rect x="{x}" y="40" width="300" height="117" fill="none" stroke="{FAINT}"/>'
+        o += text(x, 180, f"{t:,} tokens per image", 10, 600, INK, anchor="start")
+        o += text(x, 205, verdict[k][0], 9.5, 600, verdict[k][1], anchor="start")
+    o += note(500, 245, "The same screenshot after resizing, cropped and shown at one width so you can compare them.",
+              MUTED, 9)
+    o += note(500, 265, "The small grey line is 26 px tall on the phone; at a 400 px long edge it is 4 px.",
+              MUTED, 9)
+    o += note(500, 300, "The lab’s simulated model: under 9 px after resizing it may misread; under 6 px it cannot read.",
+              INK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig14-2")
+def f14_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    rows = [(400, 3, 8, 9, 99), (800, 11, 9, 0, 394), (1568, 20, 0, 0, 1512)]
+    o += text(20, 22, "20 SCREENSHOT QUESTIONS", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, (e, r, w, u, t) in enumerate(rows):
+        y = 45 + i * 60
+        o += text(110, y + 16, f"{e} px", 10, 600, INK, anchor="end")
+        x = 125
+        for n, kind in ((r, "right"), (w, "misread"), (u, "asked")):
+            wd = n * 16
+            if n:
+                o += bar(x, y, wd, 32, accent=kind == "right", warn=kind == "misread",
+                         hatch=kind == "asked")
+            x += wd
+        o += text(x + 10, y + 16, f"{t:,} tokens", 9, 500, MUTED, anchor="start")
+    o += text(125, 245, "right", 9, 600, ACCENT, anchor="start") + text(185, 245, "misread", 9, 600, WARN,
+                                                                         anchor="start")
+    o += text(260, 245, "asked for a sharper image", 9, 600, MUTED, anchor="start")
+    o += group(560, 30, 425, 270, "PDF ROUTING")
+    for i, (name, path_, tk) in enumerate([("born-digital invoice", "text layer", 31),
+                                           ("scanned invoice", "page image", 1534)]):
+        y = 80 + i * 100
+        o += node(580, y, 150, 56, name, size=10)
+        o += path([(730, y + 28), (770, y + 28)], accent=i == 0)
+        o += node(775, y, 190, 56, f"{path_}", f"{tk:,} tokens", accent=i == 0, size=10.5)
+    o += note(772, 280, "check for text first; send pixels only when you must", INK, 9, weight=600)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
