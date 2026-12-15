@@ -37,6 +37,7 @@ members = [
     "spoke-long",
     "spoke-mcp",
     "spoke-memory",
+    "spoke-mlops",
     "spoke-modeldata",
     "spoke-multi",
     "spoke-obs",
@@ -3801,6 +3802,29 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
+]
+
+[[package]]
+name = "spoke-mlops"
+version = "0.1.0"
+source = { editable = "chapters/ch59-mlops" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-distill" },
+    { name = "spoke-gpt" },
+    { name = "spoke-modeldata" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-distill", editable = "chapters/ch57-distillation" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-modeldata", editable = "chapters/ch56-model-data" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
 ]
 
 [[package]]

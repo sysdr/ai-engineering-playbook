@@ -9,3 +9,4 @@ book/sample.html
 *.sqlite
 book/part*.html
 book/*.pdf
+.spoke-mlops/
