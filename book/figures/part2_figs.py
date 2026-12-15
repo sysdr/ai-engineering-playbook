@@ -488,6 +488,60 @@ def f14_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 15
+MEM = [("3B", [3.4, 5.1, 8.5]), ("8B", [6.1, 10.3, 18.7]), ("14B", [10.2, 18.0, 33.5]),
+       ("32B", [20.2, 37.4, 71.8]), ("70B", [40.5, 77.6, 151.7])]
+
+
+@fig("fig15-1")
+def f15_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    x0, y0, w, h = 80, 30, 600, 260
+    o += axes(x0, y0, w, h, "", "memory needed, GB (8k context)")
+    Y = lambda v: y0 + h - min(v, 100) / 100 * h  # noqa: E731
+    for v in (0, 25, 50, 75, 100):
+        o += line(x0, Y(v), x0 + w, Y(v), GRID) + text(x0 - 8, Y(v), str(v), 8.5, 500, MUTED, anchor="end")
+    for gb, label in ((16, "16 GB laptop GPU or Mac"), (24, "24 GB card"), (80, "80 GB data-center GPU")):
+        o += line(x0, Y(gb), x0 + w, Y(gb), WARN if gb == 16 else MUTED, 1.2, dashed=True)
+        o += text(x0 + w + 6, Y(gb), label, 8.5, 600, WARN if gb == 16 else MUTED, anchor="start")
+    for i, (name, vals) in enumerate(MEM):
+        gx = x0 + 25 + i * 115
+        for j, v in enumerate(vals):
+            x = gx + j * 26
+            hh = Y(0) - Y(v)
+            o += bar(x, Y(v), 22, hh, accent=j == 0)
+            if v > 100:
+                o += text(x + 11, Y(100) + 10, "152", 8, 700, WARN)
+        o += text(gx + 37, y0 + h + 14, name, 10, 600, INK)
+    o += text(x0 + 10, y0 + h + 40, "bars: 4-bit, 8-bit, 16-bit weights; 4-bit in blue", 9, 500, MUTED,
+              anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig15-2")
+def f15_2():
+    W, H = 1000, 370
+    o = head(W, H)
+    o += node(20, 40, 150, 60, "Spoke code", "unchanged", size=11)
+    o += node(220, 40, 160, 60, "playbook.llm", "one interface", accent=True, size=11)
+    o += path([(170, 70), (220, 70)])
+    for i, (t, sub) in enumerate([("LiteLLM", "cloud providers"), ("LocalBackend", "OpenAI-compatible HTTP"),
+                                  ("FakeLLM", "tests, offline")]):
+        y = 10 + i * 75
+        o += path([(380, 70), (410, 70), (410, y + 28), (440, y + 28)], muted=i != 1)
+        o += node(445, y, 175, 56, t, sub, accent=i == 1, size=10.5)
+    o += node(660, 85, 140, 56, "Ollama · llama.cpp", "vLLM · LM Studio", size=10)
+    o += path([(620, 113), (660, 113)], accent=True)
+    o += group(20, 240, 965, 120, "WHEN LOCAL PAYS: SPOKE'S TRIAGE")
+    for i, (s_, c) in enumerate([("Haiku 5.5: $1.20 a month for 200,000 messages", INK),
+                                 ("a $150-a-month box breaks even at 2.5 million tasks a month", WARN),
+                                 ("run locally for privacy, offline use or control, not for savings at this size",
+                                  ACCENT)]):
+        o += text(40, 280 + i * 26, s_, 9.5, 600 if c != INK else 500, c, anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

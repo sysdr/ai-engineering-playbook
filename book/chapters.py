@@ -10,13 +10,13 @@ PARTS = [
   ("Deep learning basics",24,"Digit reader in NumPy, with the PyTorch version beside it (L0 capstone)","ch06-deep-learning"),
  ]),
  ("II","Working with LLMs","L1","#2563EB",[
-  ("How LLMs work",28,"Tokenizer playground and attention in 60 lines of NumPy","ch07-how-llms-work"),
+  ("How LLMs work",28,"Tokenizer, attention and sampling in NumPy on the shop's pages","ch07-how-llms-work"),
   ("Choosing a model",14,"Same task across three models with cost and latency logged","ch08-choosing-models"),
   ("Prompt engineering with a test set",18,"30-case prompt test set and a scoring script","ch09-prompting"),
   ("Context engineering",16,"Context budgeter that orders and compacts a window","ch10-context"),
-  ("Model APIs in real code",22,"Provider-neutral client: streaming, retries, caching, cost","ch11-model-apis"),
-  ("Structured outputs and tool calling",18,"Invoice extraction to schema-valid JSON","ch12-structured-output"),
-  ("Multimodal basics",14,"Screenshot and PDF question answering","ch13-multimodal"),
+  ("Model APIs in real code",22,"Provider-neutral client: retries, fallback, breaker, cache, cost ledger, streaming","ch11-model-apis"),
+  ("Structured outputs and tool calling",18,"Invoice extraction to checked JSON, and a refund tool","ch12-structured-output"),
+  ("Multimodal basics",14,"Screenshot questions by resolution, and PDF routing","ch13-multimodal"),
   ("Running models locally",16,"Local model behind the same interface (L1 capstone CLI)","ch14-local-models"),
  ]),
  ("III","Building AI Applications","L2","#0D9488",[

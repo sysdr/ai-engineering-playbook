@@ -56,6 +56,7 @@ members = [
     "spoke-ingest",
     "spoke-interp",
     "spoke-llm",
+    "spoke-local",
     "spoke-long",
     "spoke-math",
     "spoke-mcp",
@@ -4478,6 +4479,33 @@ dependencies = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "playbook", editable = "packages/playbook" },
+]
+
+[[package]]
+name = "spoke-local"
+version = "0.1.0"
+source = { editable = "chapters/ch15-local-models" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-choose" },
+    { name = "spoke-client" },
+    { name = "spoke-context" },
+    { name = "spoke-extract" },
+    { name = "spoke-llm" },
+    { name = "spoke-prompt" },
+    { name = "spoke-see" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-choose", editable = "chapters/ch09-choosing-models" },
+    { name = "spoke-client", editable = "chapters/ch12-model-apis" },
+    { name = "spoke-context", editable = "chapters/ch11-context" },
+    { name = "spoke-extract", editable = "chapters/ch13-structured-output" },
+    { name = "spoke-llm", editable = "chapters/ch08-how-llms-work" },
+    { name = "spoke-prompt", editable = "chapters/ch10-prompting" },
+    { name = "spoke-see", editable = "chapters/ch14-multimodal" },
 ]
 
 [[package]]

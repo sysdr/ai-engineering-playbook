@@ -11,7 +11,9 @@ BOOK = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(BOOK))
 from chapters import numbered  # noqa: E402
 
-NOTE = {"VI": "Everything runs offline on one CPU core, with NumPy only, so the numbers in the book are "
+NOTE = {"II": "Everything runs offline: model calls go to simulated models through playbook.llm, so the "
+              "numbers in the book are reproducible. Where a command takes --live, add it with an API key to measure real models.",
+        "VI": "Everything runs offline on one CPU core, with NumPy only, so the numbers in the book are "
               "reproducible on a laptop. No model key is needed."}
 
 
