@@ -56,6 +56,7 @@ members = [
     "spoke-tenants",
     "spoke-tools",
     "spoke-tune",
+    "spoke-vision",
     "spoke-voice",
     "spoke-web",
 ]
@@ -4145,6 +4146,25 @@ requires-dist = [
     { name = "numpy", specifier = ">=2" },
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+]
+
+[[package]]
+name = "spoke-vision"
+version = "0.1.0"
+source = { editable = "chapters/ch61-multimodal-models" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
 ]
 
 [[package]]
