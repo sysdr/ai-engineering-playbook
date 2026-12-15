@@ -93,6 +93,7 @@ members = [
     "spoke-spec",
     "spoke-sql",
     "spoke-store",
+    "spoke-takehome",
     "spoke-tenants",
     "spoke-tool",
     "spoke-tools",
@@ -5041,6 +5042,17 @@ requires-dist = [
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
 ]
 provides-extras = ["qdrant", "pg"]
+
+[[package]]
+name = "spoke-takehome"
+version = "0.1.0"
+source = { editable = "chapters/ch79-coding-rounds" }
+dependencies = [
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
 
 [[package]]
 name = "spoke-tenants"

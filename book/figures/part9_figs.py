@@ -156,6 +156,71 @@ def f78_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 79
+@fig("fig79-1")
+def f79_1():
+    W, H = 1000, 360
+    o = head(W, H)
+    rows = [("read", 5, "ask once"), ("smallest working path", 20, "ask, retrieve, answer, cite"),
+            ("eval on the data", 10, "numbers before polish"), ("one improvement", 15, "measured, kept or dropped"),
+            ("write-up", 10, "run, results, decisions, limits")]
+    x, scale = 20, 960 / 60
+    o += text(20, 18, "A 60-MINUTE TAKE-HOME", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, (t, m, sub) in enumerate(rows):
+        w = m * scale
+        o += text(x + (w - 6) / 2, 38, f"{m} min", 8.5, 600, MUTED)
+        o += node(x, 46, w - 6, 70, t, sub, accent=i in (2, 4), size=9.5)
+        x += w
+    o += path([(20, 140), (974, 140)], muted=True)
+    for t in range(0, 61, 10):
+        o += text(20 + t * scale, 158, f"{t}", 8.5, 500, MUTED)
+    o += group(20, 190, 460, 140, "WHAT REVIEWERS OPEN FIRST")
+    for i, t in enumerate(["the write-up: can I run it in one command?", "the results: is there a number?",
+                           "the tests: do they check behavior?", "the limits: do they know what is weak?"]):
+        o += text(40, 230 + i * 24, t, 9.5, 500, INK, anchor="start")
+    o += group(520, 190, 460, 140, "WHAT LOSES THE OFFER")
+    for i, t in enumerate(["a framework you cannot debug in time", "no eval, so no way to compare",
+                           "polish before the basic path works", "secrets or keys in the code"]):
+        o += text(540, 230 + i * 24, t, 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig79-2")
+def f79_2():
+    W, H = 1000, 380
+    o = head(W, H)
+    _src("ch79-coding-rounds")
+    from spoke_takehome.evals import evaluate
+    ts = [0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
+    res = [evaluate(t) for t in ts]
+    x0, y0, w, h = 110, 30, 620, 270
+    o += axes(x0, y0, w, h, "abstain threshold (top BM25 score)", "share of questions", yoff=56)
+    X = lambda t: x0 + t / 8 * w
+    Y = lambda v: y0 + h - v * h
+    for v in (0, 0.25, 0.5, 0.75, 1.0):
+        o += line(x0, Y(v), x0 + w, Y(v)) if v else ""
+        o += text(x0 - 10, Y(v) + 3, f"{v:.0%}", 8.5, 500, MUTED, anchor="end")
+    for t in ts:
+        o += text(X(t), y0 + h + 16, f"{t:g}", 8.5, 500, MUTED)
+    series = [("abstained out of scope", ACCENT, False), ("cited right", INK, False),
+              ("wrongly abstained", WARN, True)]
+    for name, col, dash in series:
+        pts = [(X(t), Y(r[name])) for t, r in zip(ts, res)]
+        o += poly(pts, col, dashed=dash)
+        for px, py in pts:
+            o += dot(px, py, 3.5, col)
+    o += line(X(5), y0, X(5), y0 + h, MUTED, 1.2, dashed=True)
+    o += text(X(5) + 6, y0 + 12, "chosen: 5.0", 9, 700, INK, anchor="start")
+    for i, (name, col, dash) in enumerate(series):
+        y = 70 + i * 34
+        o += poly([(770, y), (800, y)], col, dashed=dash) + text(810, y + 4, name, 9.5, 600, INK, anchor="start")
+    r5 = res[ts.index(5.0)]
+    o += note(870, 200, f"at 5.0: {r5['abstained out of scope']:.0%} of off-topic", INK, 9)
+    o += note(870, 218, f"questions refused, {r5['wrongly abstained']:.0%} of good", INK, 9)
+    o += note(870, 236, "ones lost", INK, 9)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
