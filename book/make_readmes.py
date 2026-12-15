@@ -14,7 +14,12 @@ from chapters import numbered  # noqa: E402
 NOTE = {"II": "Everything runs offline: model calls go to simulated models through playbook.llm, so the "
               "numbers in the book are reproducible. Where a command takes --live, add it with an API key to measure real models.",
         "VI": "Everything runs offline on one CPU core, with NumPy only, so the numbers in the book are "
-              "reproducible on a laptop. No model key is needed."}
+              "reproducible on a laptop. No model key is needed.",
+        "VII": "Everything runs offline and makes no model calls. The inputs are named assumptions: "
+               "change them and rerun to see which decisions move.",
+        "VIII": "Everything runs offline: model calls go to simulated models through playbook.llm, and "
+                "the inputs are named assumptions you are meant to change.",
+        "IX": "Everything runs offline. The checkers read files you write, so the numbers are your own."}
 
 
 def text(s: str) -> str:
