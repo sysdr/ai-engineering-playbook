@@ -22,6 +22,7 @@ members = [
     "spoke-capstone",
     "spoke-coder",
     "spoke-cost",
+    "spoke-distill",
     "spoke-durable",
     "spoke-embed",
     "spoke-embtune",
@@ -46,6 +47,7 @@ members = [
     "spoke-rank",
     "spoke-redteam",
     "spoke-reliability",
+    "spoke-serve",
     "spoke-skills",
     "spoke-sql",
     "spoke-store",
@@ -3493,6 +3495,27 @@ requires-dist = [
 ]
 
 [[package]]
+name = "spoke-distill"
+version = "0.1.0"
+source = { editable = "chapters/ch57-distillation" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+    { name = "spoke-modeldata" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-modeldata", editable = "chapters/ch56-model-data" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
+
+[[package]]
 name = "spoke-durable"
 version = "0.1.0"
 source = { editable = "chapters/ch32-frameworks" }
@@ -3967,6 +3990,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "playbook", editable = "packages/playbook" }]
+
+[[package]]
+name = "spoke-serve"
+version = "0.1.0"
+source = { editable = "chapters/ch58-serving" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
 
 [[package]]
 name = "spoke-skills"

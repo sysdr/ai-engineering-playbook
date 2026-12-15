@@ -19,3 +19,20 @@ def decontaminate(train, test_texts: list[str], n: int = 5):
         (removed if grams(t, n) & banned else clean).append((t, i))  # (2) any overlap is out
     return clean, removed
 # --8<-- [end:decontam]
+
+
+def chars(text: str, n: int = 4) -> set[str]:
+    t = re.sub(r"\d+", "0", re.sub(r"\s+", " ", text.lower()))
+    return {t[i:i + n] for i in range(len(t) - n + 1)}
+
+
+def fuzzy_decontaminate(train, test_texts: list[str], threshold: float = 0.5):
+    """Also drop training text that shares most of its character 4-grams with
+    a test text. A typo breaks a word n-gram but only a few character ones."""
+    test = [chars(t) for t in test_texts]
+    clean, removed = [], []
+    for t, i in train:
+        s = chars(t)
+        hit = any(len(s & x) / len(s | x) >= threshold for x in test)
+        (removed if hit else clean).append((t, i))
+    return clean, removed

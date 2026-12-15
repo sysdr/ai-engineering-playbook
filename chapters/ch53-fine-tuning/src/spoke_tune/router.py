@@ -28,16 +28,20 @@ def build(tok, pairs, ctx: int):
     return X, Y, M
 
 
-def classify(p, cfg: Config, tok, tickets: list[str], bs: int = 64) -> list[str]:
+def scores(p, cfg: Config, tok, tickets: list[str], bs: int = 64) -> np.ndarray:
+    """(tickets, 8) log p(intent | ticket), summed over the intent's tokens."""
     pairs = [(t, i) for t in tickets for i in INTENTS]
-    scores = []
+    out = []
     with no_grad():
         for s in range(0, len(pairs), bs):
             X, Y, M = build(tok, pairs[s:s + bs], cfg.ctx)
             lp = token_logprobs(forward(p, X, cfg), Y).data
-            scores += list((lp * M).sum(1))  # log p(intent | ticket), summed over its tokens
-    best = np.array(scores).reshape(len(tickets), len(INTENTS)).argmax(1)
-    return [INTENTS[b] for b in best]
+            out += list((lp * M).sum(1))
+    return np.array(out).reshape(len(tickets), len(INTENTS))
+
+
+def classify(p, cfg: Config, tok, tickets: list[str]) -> list[str]:
+    return [INTENTS[b] for b in scores(p, cfg, tok, tickets).argmax(1)]
 
 
 def accuracy(p, cfg, tok, pairs) -> float:

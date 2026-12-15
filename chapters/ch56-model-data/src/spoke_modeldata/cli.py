@@ -19,12 +19,15 @@ def cmd_compare(a):
     dirty = deduped + leak
     clean, removed = contam.decontaminate(dirty, [t for t, _ in test])
     caught = sum(x in leak for x in removed)
+    clean2, removed2 = contam.fuzzy_decontaminate(clean, [t for t, _ in test])
+    caught2 = sum(x in leak for x in removed2)
     print(f"near-duplicates dropped: {len(drop)} of {len(both)}; "
           f"decontamination removed {len(removed)} ({caught} of the {len(leak)} leaked)")
+    print(f"fuzzy matching then removed {len(removed2)} more ({caught2} leaked)")
     print(f"{'training set':<30} {'tickets':>7} {'new wording':>11} {'secs':>5}")
     for name, pairs in [("original (Ch 53)", orig), ("+ synthetic rewrites", both),
                         ("+ near-duplicates removed", deduped), ("+ leaked test wording", dirty),
-                        ("+ decontaminated", clean)]:
+                        ("+ decontaminated (5-grams)", clean), ("+ fuzzy match too", clean2)]:
         tok, p, cfg, *_, secs, _ = run("full fine-tune", pairs, a.steps)
         print(f"{name:<30} {len(pairs):>7} {router.accuracy(p, cfg, tok, test):>11.1%} {secs:>5.0f}", flush=True)
 
