@@ -14,7 +14,8 @@ def prepare(img: Image.Image, max_edge: int = 1568) -> tuple[dict, int]:
     """Return a message content block and its estimated input tokens."""
     scale = fit(img.size, max_edge)                            # (1) never upscale
     if scale < 1.0:
-        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
+        size = (round(img.width * scale), round(img.height * scale))
+        img = img.resize(size, Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="PNG")                                # (2) PNG keeps text sharp
     data = base64.b64encode(buf.getvalue()).decode()
