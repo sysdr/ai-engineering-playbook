@@ -3,6 +3,7 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -16,7 +17,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-packages --group dev --extra qdrant --extra pg --extra langgraph
       - name: All chapters (offline, no model keys needed)
-        run: uv run pytest chapters -q
+        timeout-minutes: 20
+        # A memory cap and a hang timer turn a runaway test into a traceback
+        # instead of a frozen runner that uploads no log.
+        run: |
+          ulimit -v 8000000
+          uv run pytest chapters -q --durations=10 -o faulthandler_timeout=300
       - name: Data is reproducible
         run: |
           dump() { python3 -c "import sqlite3; print(*sqlite3.connect('data/spoke/spoke.db').iterdump(), sep='\n')"; }
