@@ -1,0 +1,133 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">62</div>
+  </div>
+  <h1 class="ch-title">On-device and edge AI</h1>
+  <p class="ch-promise">Run the distilled router in the customer’s browser. Quantize it, ship it as 35 KB, rewrite the forward pass in JavaScript, and prove the browser gives the same answer as Python on every test ticket.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 57 Distillation · Ch. 58 Inference and serving</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch62-edge</code> · package <code>spoke_edge</code></td></tr>
+    <tr><td>Hiring signal</td><td>“When would you run a model on the device?” A strong answer weighs size, latency, privacy and update cost, and insists on a parity test between the device and the server</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>62.1</b>Why this matters</div><div><b>62.6</b>Device or server</div>
+   <div><b>62.2</b>Export</div><div><b>62.7</b>Lab</div>
+   <div><b>62.3</b>A forward pass in JavaScript</div><div><b>62.8</b>Pitfalls and tools</div>
+   <div><b>62.4</b>Parity</div><div><b>62.9</b>Interview lens</div>
+   <div><b>62.5</b>Bigger models on devices</div><div><b>62.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">62.1</span>Why this matters</h2>
+<p class="lead">Spoke’s contact form could tell customers where their ticket is going before they press Send: “This looks like a refund question; here is the refund policy.” Calling a server on every keystroke is slow and costs money. A model small enough to run in the page answers in under a millisecond, works offline, and never sends the half-typed text anywhere.</p>
+<p>On-device AI is growing fast. Phones and laptops ship with neural accelerators and built-in small language models, and browsers can run models through WebAssembly and WebGPU. The engineering is the same at every size: make the model small, export it to a format the device can run, reimplement or reuse a runtime, and prove the device behaves like the server. This chapter does all four with the Chapter 57 student, whose 30,824 parameters make every step visible.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Distill a small student from a larger model</li><li>Quantize weights and measure what changes</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Export a model with int8 weights and its tokenizer into one file</li><li>Run a transformer forward pass in plain JavaScript</li><li>Write a parity test between the device and the reference implementation</li><li>Decide what belongs on the device and what stays on the server</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The browser build is under 50 KB gzipped, code included</li>
+    <li>Browser and Python agree on the route for every test ticket</li>
+    <li>Accuracy after export equals accuracy before it</li>
+    <li>Empty and unusual input is handled without an error</li>
+  </ul>
+</div>
+
+<h2><span class="sn">62.2</span>Export</h2>
+<p>The student is stored as a NumPy file of float32 weights: 127.7 KB. A browser cannot read that, and it does not need four bytes per weight. The exporter writes one JSON file with the model’s shape, its intents, its weights in int8 with one scale per column, and the tokenizer’s merges.</p>
+{{listing:ch62-edge/src/spoke_edge/export.py:export|Listing 62.1|Exporting the student for the browser}}
+<ol class="callnotes">
+<li>Each matrix is stored as int8 with one float scale per column, the scheme Chapter 58 tested. Vectors such as biases stay in float32; they are tiny.</li>
+<li>The tokenizer ships in the same file. A model without its exact tokenizer is not the same model.</li>
+</ol>
+<p>The export is 47.8 KB, and 34.6 KB gzipped as a web server would send it. The JavaScript runtime and the page add 6.7 KB. Accuracy on the 400-ticket test is 44.0% before and after export: int8 changed no answer that matters for this test.</p>
+<figure><img src="figures/part6/fig62-1.png" class="w100"/><figcaption><b>Figure 62.1</b> From trained weights to a route in the browser. Int8 export shrinks the student to under 50 KB, gzip to 35 KB on the wire, and a 7 KB script runs it with no server call.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · The tokenizer is half the port</div>
+<p>Most parity bugs in on-device models are tokenizer bugs: a different Unicode normalization, a missing pre-split rule, a byte fallback handled differently. Ship the tokenizer’s data with the weights, port its exact rules, and test it on its own before you test the model. In this lab the tokenizer is about a fifth of the runtime’s 135 lines.</p></div>
+
+<h2><span class="sn">62.3</span>A forward pass in JavaScript</h2>
+<p>The runtime, <code>router.js</code>, is plain JavaScript with no dependencies. It decodes the weights, rebuilds the tokenizer from its merges, and runs the same steps as the Python model: embeddings, one transformer layer with two attention heads, a final layer norm, the mean over the ticket’s tokens, and the classification head. It returns the intent with the highest score.</p>
+<p>For a 30K-parameter model, plain loops on the CPU are fast enough: about 0.7 ms per ticket in Node on one thread. For models a thousand times bigger, the same structure runs on a runtime instead of hand-written loops: ONNX Runtime Web or Transformers.js with WebAssembly or WebGPU, or WebLLM for language models. The parts you own stay the same: export, tokenizer, runtime, parity test.</p>
+
+<h2><span class="sn">62.4</span>Parity</h2>
+<p>A port that “looks right” is not done. The parity check runs the JavaScript router and the Python student on the same 402 tickets, the 400 test tickets plus two edge cases, and compares every route. They agree on 100%.</p>
+<p>The two edge cases are there because browsers see input that tests do not. An empty ticket returns no route rather than crashing or guessing. A ticket made only of emoji returns “order”, which is wrong but harmless, and is a reason for the page to show a route only above a confidence threshold. Each surprise from real input becomes another line in the parity set.</p>
+<div class="callout security"><div class="callout-h">Security · Anything on the device is public</div>
+<p>Weights shipped to a browser or app can be copied, inspected and modified. Never put secrets, private data or a model that is itself your competitive advantage on the device. Treat on-device outputs as untrusted input on the server: the router in the page suggests a queue, and the server still routes the ticket itself.</p></div>
+
+<h2><span class="sn">62.5</span>Bigger models on devices</h2>
+<p>Small classifiers like this one are the easy case. On-device language models are now common too. Phone and laptop platforms ship small built-in models that apps can call through system APIs, Chrome exposes built-in AI APIs backed by an on-device model, and open models of 1 to 4 billion parameters run on laptops and recent phones in 4-bit form. The constraints are memory, battery and heat: a 3B model in 4-bit needs about 2 GB of memory, and generating for long stretches drains a phone and slows it as it heats up.</p>
+<p>The practical pattern is a split. Short, private, latency-sensitive tasks run on the device, such as classification, autocomplete, redaction before upload, and summarizing what is on screen. Anything that needs a large model, fresh knowledge or logging runs on the server. Many products try the device first and fall back to the server when the device is too slow or the task too hard.</p>
+
+<h2><span class="sn">62.6</span>Device or server</h2>
+<p>Four questions decide most cases. Is the model small enough to download and run on the weakest device you support? Does latency, offline use or privacy matter enough to justify a second runtime? Can you live without server logs for this feature, since you cannot see what happens on the device? And how often will the model change, since every update is a download for every user?</p>
+<figure><img src="figures/part6/fig62-2.png" class="w100"/><figcaption><b>Figure 62.2</b> When to run a model on the device and when to keep it on the server. Spoke’s form router meets every condition on the left; the support agent itself meets those on the right.</figcaption></figure>
+<p class="realworld"><b>In the wild:</b> Apple’s Foundation Models framework gives apps access to an on-device language model, Android offers Gemini Nano through its system AI service, and Chrome ships built-in AI APIs such as summarization and translation that run locally. Open runtimes, including llama.cpp, MLC LLM, ExecuTorch, ONNX Runtime and LiteRT, run open models on phones, laptops and in browsers.</p>
+
+<h2><span class="sn">62.7</span>Lab: the router in a browser</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline · needs Node for the check</span></div>
+<ol class="steps">
+<li><b>Export.</b> <code>uv run spoke-edge export</code>. It writes <code>dist/</code> with the model, the runtime and a page.</li>
+<li><b>Check parity.</b> <code>uv run spoke-edge check</code>. Every route must match.</li>
+<li><b>Open it.</b> Serve <code>dist/</code> with <code>python -m http.server</code>, open the page, and type tickets. Watch the route change as you type.</li>
+<li><b>Break it.</b> Change one tokenizer rule in <code>router.js</code>, such as lowercasing, and rerun the check. How many routes change?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch62-edge</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-edge export
+wrote dist/ (router.json, router.js, index.html)
+  float32 weights (npz):         127.7 KB, accuracy 44.0%
+  int8 + tokenizer (JSON):        47.8 KB, accuracy 44.0%
+  ... gzipped, as served:         34.6 KB
+  code (router.js, index.html):    6.7 KB
+$ uv run spoke-edge check
+402 tickets: browser and Python agree on 100.0%
+browser engine: 0.69 ms per ticket (Node, one thread)
+empty ticket -> None; emoji ticket -> order</pre>
+<div class="lab-pass"><b>Pass bar:</b> 100% parity · the page routing tickets as you type · the number of routes one tokenizer change breaks.</div>
+</div>
+
+<h2><span class="sn">62.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">“The port gives sensible answers.”</div><div class="pit-f">Compare every route with the reference on a fixed set. Sensible is not identical.</div></div>
+<div class="pit"><div class="pit-s">Shipping weights without the tokenizer’s exact rules.</div><div class="pit-f">Ship both in one file and test the tokenizer alone first.</div></div>
+<div class="pit"><div class="pit-s">Trusting the device’s answer on the server.</div><div class="pit-f">Anything on the device can be modified. Recheck on the server where it matters.</div></div>
+<div class="pit"><div class="pit-s">Testing only on a fast laptop.</div><div class="pit-f">Measure on the slowest phone you support, for latency, memory and heat.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>In the browser</td><td>Section 62.3</td><td>ONNX Runtime Web, Transformers.js, WebLLM, Chrome built-in AI APIs, WebGPU</td></tr>
+<tr><td>On phones and laptops</td><td>Section 62.5</td><td>Apple Foundation Models and Core ML, Gemini Nano on Android, LiteRT, ExecuTorch, MLC LLM, llama.cpp</td></tr>
+<tr><td>Export and compression</td><td>Listing 62.1</td><td>ONNX, GGUF, Core ML Tools, Optimum, int8 and 4-bit quantization</td></tr>
+</tbody></table>
+
+<h2><span class="sn">62.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“When would you put a model on the device?”</div>
+<div class="a">When it is small enough for the weakest device, and latency, offline use or privacy matter more than server logs and fast updates. Classification, autocomplete and redaction are good fits. Large models, frequently updated ones, and anything that is your competitive advantage stay on the server.</div></div>
+<div class="qa"><div class="q">“How do you know an on-device port is correct?”</div>
+<div class="a">A parity test: the same inputs through the device runtime and the reference, comparing outputs exactly for classification or within a tolerance for scores. Ours ran 402 tickets with 100% agreement. Test the tokenizer separately, since most parity bugs live there, and add real edge cases such as empty input.</div></div>
+<div class="qa"><div class="q">“How small can you make a classifier for the web?”</div>
+<div class="a">Ours was 35 KB gzipped plus 7 KB of code: a distilled 31K-parameter transformer with int8 weights and its tokenizer, at the same accuracy as before export. Distillation and quantization together make many classifiers small enough to ship in a page.</div></div>
+
+<h2><span class="sn">62.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why must the tokenizer ship with the weights?</li>
+<li>What did int8 export cost in accuracy on the test set?</li>
+<li>Why are the empty and emoji tickets in the parity set?</li>
+<li>Why should the server not trust the device’s route?</li>
+<li>Name two reasons to keep a model on the server even if it fits on the device.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Find one feature in your product that classifies or checks short text. Estimate the size of a distilled model for it, list what the device version could not log, and decide whether the latency and privacy gains are worth that.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>If you already run any model on a device, write a parity test against the server version and run it in CI. If you do not, the same test belongs between any two implementations of a model you maintain, such as a Python service and a batch job.</p>
+<p class="next"><b>Next:</b> Chapter 63, the Part VI capstone, looks inside the router: where it stores the intent, and what happens when you change that one direction.</p>
+</div>

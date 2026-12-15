@@ -40,12 +40,14 @@ class Tracker:
     def start(self, name: str, params: dict, data) -> str:
         rid = uuid.uuid4().hex[:8]
         self.db.execute("insert into runs values (?,?,?,?,?,?,?)",
-                        (rid, name, time.time(), json.dumps(params), fingerprint(data),  # (1) which data
+                        (rid, name, time.time(), json.dumps(params),
+                         fingerprint(data),  # (1) which data
                          git_commit(), "running"))  # (2) which code
         return rid
 
     def log(self, run: str, key: str, value: float, step: int = 0):
-        self.db.execute("insert into metrics values (?,?,?,?)", (run, key, step, float(value)))
+        self.db.execute("insert into metrics values (?,?,?,?)",
+                        (run, key, step, float(value)))
 
     def artifact(self, run: str, name: str, blob: bytes):
         self.db.execute("insert into artifacts values (?,?,?,?)",

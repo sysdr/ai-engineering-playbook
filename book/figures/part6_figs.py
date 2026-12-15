@@ -374,6 +374,357 @@ def f56_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 57
+@fig("fig57-1")
+def f57_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 105, 120, 80, "ticket", "refund, new wording", size=11)
+    o += path([(135, 145), (175, 145)])
+    o += node(180, 95, 170, 100, "teacher", "router · 136K params", size=12)
+    o += note(265, 178, "14.8 ms per ticket", MUTED, 9)
+    o += path([(350, 145), (390, 145)])
+    o += group(395, 30, 300, 230, "WHAT THE STUDENT LEARNS FROM")
+    rows = [("refund", 0.55), ("returns", 0.30), ("order", 0.10), ("other", 0.05)]
+    for i, (lab, v) in enumerate(rows):
+        y = 75 + i * 30
+        o += text(470, y + 9, lab, 9.5, 500, INK, anchor="end")
+        o += bar(480, y, v * 260, 18, accent=i == 0)
+    o += note(545, 210, "soft labels, temperature 2:", INK, 9.5, weight=600)
+    o += note(545, 228, "“refund, but returns is close”", MUTED, 9)
+    o += note(545, 248, "a hard label says only “refund”", WARN, 9)
+    o += path([(695, 145), (735, 145)], accent=True)
+    o += node(740, 95, 150, 100, "student", "31K params · 1 layer", accent=True, size=12)
+    o += note(815, 178, "0.18 ms per ticket", ACCENT, 9, weight=600)
+    o += path([(890, 145), (925, 145)])
+    o += node(930, 115, 60, 60, "ship", size=11)
+    return o + "</svg>"
+
+
+@fig("fig57-2")
+def f57_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += text(20, 22, "ACCURACY ON NEW WORDING · SAME 30,824-PARAMETER STUDENT, THREE TEACHING SIGNALS", 9, 600, MUTED, anchor="start", spacing="1")
+    rows = [("teacher (136K params)", 53.5), ("student, true labels", 18.5), ("student, teacher's answers", 38.2), ("student, teacher's soft labels", 44.0)]
+    o += hbars(20, 50, rows, 7.0, h=30, gap=16, label_w=230, fmt="{}%", top=0, warn_rows=(1,))
+    o += bar(250, 50 + 3 * 46, 44.0 * 7, 30, accent=True) + text(250 + 44 * 7 + 8, 50 + 3 * 46 + 15, "44.0%", 9.5, 600, INK, anchor="start")
+    o += group(720, 45, 265, 180, "SIZE AND SPEED")
+    o += note(852, 85, "teacher: 553 KB · 14.8 ms", INK, 9.5, weight=600)
+    o += note(852, 110, "student: 128 KB · 0.18 ms", ACCENT, 9.5, weight=700)
+    o += note(852, 150, "82x faster, 4.3x smaller", INK, 9.5, weight=600)
+    o += note(852, 175, "keeps 82% of the accuracy", INK, 9.5, weight=600)
+    o += note(852, 205, "on wording neither saw", MUTED, 9)
+    o += note(500, 270, "the teacher labels 1,600 extra unlabeled tickets, and its soft labels carry more per ticket", OK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 58
+@fig("fig58-1")
+def f58_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += group(15, 15, 470, 300, "WITHOUT A CACHE")
+    o += group(515, 15, 470, 300, "WITH A KV CACHE")
+    for gx, cached in [(35, False), (535, True)]:
+        for step in range(4):
+            y = 60 + step * 52
+            n = 4 + step
+            for k in range(n):
+                x = gx + k * 46
+                new = k == n - 1
+                acc = new or not cached
+                o += f'<rect x="{x}" y="{y}" width="40" height="30" fill="{ACCENT_BG if acc else "#fff"}" stroke="{ACCENT if acc else FAINT}" stroke-width="1.2"/>'
+            o += note(gx + 400, y + 19, f"{n if not cached else 1} computed", ACCENT if cached else WARN, 9, weight=600)
+    o += note(250, 290, "every step recomputes keys and values for all tokens", WARN, 9, weight=600)
+    o += note(750, 275, "old keys and values are read from memory;", INK, 9, weight=600)
+    o += note(750, 293, "only the new token is computed · about 3x faster here", ACCENT, 9, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig58-2")
+def f58_2():
+    W, H = 1000, 320
+    o = head(W, H)
+    o += group(15, 15, 970, 135, "STATIC BATCHING · THE BATCH WAITS FOR ITS LONGEST REPLY")
+    o += group(15, 165, 970, 140, "CONTINUOUS BATCHING · A FINISHED SLOT TAKES THE NEXT REQUEST AT ONCE")
+    lens = [7, 3, 5, 2]
+    for r, L in enumerate(lens):
+        y = 50 + r * 22
+        o += bar(120, y, L * 60, 16, accent=True)
+        o += bar(120 + L * 60, y, (7 - L) * 60, 16, hatch=True)
+        o += note(105, y + 9, f"slot {r+1}", MUTED, 8.5, anchor="end")
+    o += bar(120 + 7 * 60 + 10, 50, 300, 82, warn=True)
+    o += note(120 + 7 * 60 + 160, 92, "next batch waits", WARN, 9.5, weight=600)
+    seqs = [[7, 4], [3, 5, 3], [5, 4, 2], [2, 6, 3]]
+    for r, s in enumerate(seqs):
+        y = 200 + r * 22
+        x = 120
+        o += note(105, y + 9, f"slot {r+1}", MUTED, 8.5, anchor="end")
+        for j, L in enumerate(s):
+            o += bar(x, y, L * 60 - 4, 16, accent=j % 2 == 0)
+            x += L * 60
+    o += note(500, 150 - 6, "hatched: a GPU slot doing nothing", MUTED, 8.5)
+    o += note(880, 232, "no slot sits idle", ACCENT, 9.5, weight=700)
+    o += note(880, 250, "8 slots: 142 → 314", MUTED, 9)
+    o += note(880, 268, "tokens per second", MUTED, 9)
+    return o + "</svg>"
+
+
+@fig("fig58-3")
+def f58_3():
+    W, H = 1000, 280
+    o = head(W, H)
+    o += text(20, 22, "SAME MODEL, SAME 8 REQUESTS PER SECOND", 9, 600, MUTED, anchor="start", spacing="1")
+    rows = [("static, 8 slots", 142, 136.7), ("continuous, 8 slots", 314, 32.9), ("static, 32 slots", 395, 17.9), ("continuous, 32 slots", 490, 6.2)]
+    o += text(320, 48, "tokens per second (higher is better)", 9.5, 600, INK)
+    o += text(770, 48, "p95 latency, seconds (lower is better)", 9.5, 600, INK)
+    for i, (lab, tps, p95) in enumerate(rows):
+        y = 65 + i * 48
+        o += text(170, y + 15, lab, 10, 600, INK, anchor="end")
+        o += bar(180, y, tps * 0.55, 30, accent=i % 2 == 1) + text(180 + tps * 0.55 + 6, y + 15, str(tps), 9.5, 600, INK, anchor="start")
+        o += bar(600, y, p95 * 2.3, 30, accent=i % 2 == 1, warn=i == 0) + text(600 + p95 * 2.3 + 6, y + 15, f"{p95:g}", 9.5, 600, INK, anchor="start")
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 59
+@fig("fig59-1")
+def f59_1():
+    W, H = 1000, 320
+    o = head(W, H)
+    o += node(15, 60, 140, 80, "training run", "config · data hash", size=11)
+    o += path([(155, 100), (190, 100)])
+    o += store(195, 55, 150, 90, "tracker", "params · metrics · files", accent=True)
+    o += path([(345, 100), (380, 100)])
+    o += node(385, 55, 160, 90, "registry", "versions v1, v2, …", size=11)
+    o += path([(545, 100), (580, 100)])
+    o += diamond(655, 100, 150, 90, "promotion gate", accent=True)
+    o += path([(730, 100), (770, 100)])
+    o += node(775, 55, 200, 90, "production", "v1 router serves tickets", size=11)
+    o += note(655, 165, "fails: stays in registry", WARN, 9, weight=600)
+    o += path([(875, 145), (875, 205)])
+    o += node(775, 210, 200, 80, "drift monitor", "PSI on inputs and outputs", accent=True, size=11)
+    o += path([(775, 250), (90, 250), (90, 142)], muted=True, dashed=True)
+    o += note(430, 240, "alert: retrain on fresh tickets, then back through the gate", MUTED, 9, weight=600)
+    o += note(500, 300, "every model in production can be traced back to the run, data and code that made it", OK, 9.5, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig59-2")
+def f59_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += text(20, 22, "DRIFT ON THE PRODUCTION ROUTER · SHIPPING-DEADLINE TRAFFIC FROM DAY 5", 9, 600, MUTED, anchor="start", spacing="1")
+    x0, y0, w, h = 90, 50, 560, 200
+    psi = [0.0, 0.0, 0.0, 0.0, 0.701, 0.643, 0.628]
+    acc = [100, 100, 100, 100, 50, None, None]
+    o += line(x0, y0 + h, x0 + w, y0 + h, INK) + line(x0, y0, x0, y0 + h, INK)
+    ty = y0 + h - 0.25 * h / 0.8
+    o += line(x0, ty, x0 + w, ty, WARN, 1.2, dashed=True) + note(x0 + 8, ty - 6, "alert at 0.25", WARN, 9, anchor="start", weight=600)
+    pts = [(x0 + 40 + i * 80, y0 + h - v * h / 0.8) for i, v in enumerate(psi)]
+    o += poly(pts)
+    for i, (x, y) in enumerate(pts):
+        o += dot(x, y) + note(x, y0 + h + 18, f"day {i+1}", MUTED, 9)
+    o += note(x0 - 10, y0 + 5, "0.8", MUTED, 8.5, anchor="end") + note(x0 - 10, y0 + h, "0", MUTED, 8.5, anchor="end")
+    o += note(pts[4][0] - 12, pts[4][1] - 6, "intent PSI 0.70", ACCENT, 9.5, anchor="end", weight=700)
+    o += group(720, 50, 265, 200, "WHAT THE ALERT MEANT")
+    o += note(852, 90, "days 1 to 4: accuracy 100%", INK, 9.5, weight=600)
+    o += note(852, 120, "day 5: accuracy 50%", WARN, 10, weight=700)
+    o += note(852, 160, "PSI needs no labels:", INK, 9.5, weight=600)
+    o += note(852, 180, "it fires the same day,", MUTED, 9)
+    o += note(852, 198, "before anyone grades a ticket", MUTED, 9)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 60
+@fig("fig60-1")
+def f60_1():
+    W, H = 1000, 330
+    o = head(W, H)
+    o += text(20, 22, "MEMORY NEEDED TO SERVE 40 CHATS (FP8 WEIGHTS + KV CACHE) VS ONE GPU", 9, 600, MUTED, anchor="start", spacing="1")
+    sc = 2.4
+    rows = [("8B dense", 8, 17), ("70B dense", 71, 43), ("120B MoE, 5B active", 117, 10)]
+    for i, (lab, wgt, kv) in enumerate(rows):
+        y = 55 + i * 60
+        o += text(190, y + 17, lab, 10, 600, INK, anchor="end")
+        o += bar(200, y, wgt * sc, 34, accent=True) + bar(200 + wgt * sc, y, kv * sc, 34, hatch=True)
+        o += tag(200 + (wgt + kv) * sc + 8, y + 17, f"≈{wgt + kv} GB", INK, 9.5, anchor="start")
+    for gb, name in [(48, "L40S 48"), (80, "H100 80"), (141, "H200 141"), (192, "MI300X 192"), (288, "B300 288")]:
+        x = 200 + gb * sc
+        o += line(x, 45, x, 245, MUTED, 1, dashed=True) + note(x, 262, name, MUTED, 8.5)
+    o += bar(200, 285, 14, 12, accent=True) + note(220, 291, "weights", ACCENT, 8.5, anchor="start")
+    o += bar(300, 285, 14, 12, hatch=True) + note(320, 291, "KV cache: 40 chats × 3,300 tokens", MUTED, 8.5, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig60-2")
+def f60_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += group(15, 15, 470, 270, "DECODING ONE TOKEN · MEMORY-BOUND")
+    o += store(40, 60, 130, 90, "HBM", "read every step")
+    o += path([(170, 105), (240, 105)], accent=True)
+    o += note(205, 92, "3.35 TB/s", ACCENT, 9, weight=700)
+    o += node(245, 60, 210, 90, "tensor cores", "mostly waiting", size=11)
+    o += note(250, 190, "tokens/s ≈ bandwidth ÷ bytes read per token", INK, 10, weight=700)
+    o += note(250, 215, "batching reuses each byte read for many chats", MUTED, 9)
+    o += note(250, 240, "so the bill is set by memory, not FLOPs", MUTED, 9)
+    o += group(515, 15, 470, 270, "PREFILL AND TRAINING · COMPUTE-BOUND")
+    o += store(540, 60, 140, 90, "HBM", "weights read once")
+    o += path([(680, 105), (740, 105)])
+    o += node(745, 60, 210, 90, "tensor cores", "busy on thousands of tokens", accent=True, size=11)
+    o += note(750, 190, "time ≈ FLOPs ÷ (peak × utilization)", INK, 10, weight=700)
+    o += note(750, 215, "training ≈ 6 × parameters × tokens FLOPs", MUTED, 9)
+    o += note(750, 240, "first-token latency grows with the prompt", MUTED, 9)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 61
+@fig("fig61-1")
+def f61_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 90, 120, 120, "photo", "32 × 32 wheel", size=11)
+    o += path([(135, 150), (170, 150)])
+    o += group(175, 60, 160, 180, "16 PATCHES")
+    for r in range(4):
+        for c in range(4):
+            o += f'<rect x="{205 + c * 26}" y="{95 + r * 26}" width="22" height="22" fill="#fff" stroke="{INK}" stroke-width="1"/>'
+    o += path([(335, 150), (370, 150)])
+    o += node(375, 100, 150, 100, "vision encoder", "patch → vector", accent=True, size=11)
+    o += path([(525, 150), (560, 150)])
+    o += node(565, 100, 130, 100, "projector", "into the LLM's", size=11)
+    o += note(630, 180, "embedding space", MUTED, 9)
+    o += path([(695, 150), (730, 150)])
+    o += node(735, 100, 160, 100, "language model", "image tokens + text", size=11)
+    o += path([(895, 150), (925, 150)])
+    o += node(930, 115, 60, 70, "label", size=10)
+    o += note(450, 270, "the LLM never sees pixels: it sees 16 extra tokens, made to look like words", OK, 9.5, weight=600)
+    o += note(450, 70, "trained here", ACCENT, 9, weight=600)
+    o += note(815, 70, "frozen, or LoRA", MUTED, 9, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig61-2")
+def f61_2():
+    W, H = 1000, 280
+    o = head(W, H)
+    o += text(20, 22, "WHEEL-DAMAGE ACCURACY · FOUR CLASSES, CHANCE IS 25%", 9, 600, MUTED, anchor="start", spacing="1")
+    rows = [("untrained", 28.2), ("encoder only, LLM frozen", 57.8), ("encoder + LoRA on the LLM", 68.8)]
+    o += hbars(20, 50, rows, 5.5, h=30, gap=16, label_w=230, fmt="{}%", warn_rows=(0,))
+    o += line(250 + 25 * 5.5, 42, 250 + 25 * 5.5, 190, INK, 1, dashed=True) + note(250 + 25 * 5.5, 205, "chance", MUTED, 8.5)
+    o += group(720, 45, 265, 170, "WHERE IT STILL FAILS")
+    o += note(852, 85, "broken spoke → “no damage”", WARN, 10, weight=700)
+    o += note(852, 110, "69 of 100 confusions", INK, 9.5, weight=600)
+    o += note(852, 150, "a thin spoke is a few pixels", MUTED, 9)
+    o += note(852, 170, "in a 32 × 32 image: resolution", MUTED, 9)
+    o += note(852, 190, "limits what any model can see", MUTED, 9)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 62
+@fig("fig62-1")
+def f62_1():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += node(15, 100, 150, 90, "student weights", "float32 · 127.7 KB", size=11)
+    o += path([(165, 145), (200, 145)])
+    o += node(205, 100, 150, 90, "int8 per column", "+ tokenizer merges", accent=True, size=11)
+    o += note(280, 210, "JSON · 47.8 KB", INK, 9.5, weight=600)
+    o += path([(355, 145), (390, 145)])
+    o += node(395, 100, 130, 90, "gzip", "34.6 KB on the wire", size=11)
+    o += path([(525, 145), (560, 145)])
+    o += group(565, 40, 420, 210, "THE CUSTOMER'S BROWSER")
+    o += node(590, 90, 170, 110, "router.js", "6.7 KB · tokenizer + forward pass", accent=True, size=11)
+    o += path([(760, 145), (795, 145)])
+    o += node(800, 90, 160, 110, "route", "0.69 ms · no server", size=11)
+    o += note(775, 232, "parity check: 100% same route as Python on 402 tickets", OK, 9, weight=600)
+    o += note(280, 60, "same accuracy: 44.0%", MUTED, 9, weight=600)
+    return o + "</svg>"
+
+
+@fig("fig62-2")
+def f62_2():
+    W, H = 1000, 240
+    o = head(W, H)
+    o += group(15, 15, 470, 210, "PUT IT ON THE DEVICE WHEN")
+    for i, s in enumerate(["the model is small (MBs, or one small LLM)", "latency or offline use matters",
+                           "data should not leave the device", "a wrong answer is cheap to fix"]):
+        o += note(40, 65 + i * 50, "✓ " + s, OK, 10, anchor="start", weight=600)
+    o += group(515, 15, 470, 210, "KEEP IT ON THE SERVER WHEN")
+    for i, s in enumerate(["the model is large or changes weekly", "you need logs to debug and evaluate",
+                           "the weights are your advantage", "devices vary too much to test"]):
+        o += note(540, 65 + i * 50, "✗ " + s, WARN, 10, anchor="start", weight=600)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Chapter 63
+@fig("fig63-1")
+def f63_1():
+    W, H = 1000, 350
+    o = head(W, H)
+    o += text(20, 22, "WHERE IS THE INTENT? A LINEAR PROBE READ AT EACH POINT IN THE RESIDUAL STREAM", 9, 600, MUTED, anchor="start", spacing="1")
+    xs = [140, 400, 660]
+    labs = [("embedding", 18.5, 19.0), ("after layer 0", 25.8, 47.8), ("after layer 1", 43.2, 57.0)]
+    o += path([(40, 120), (900, 120)], accent=True, width=2.2)
+    o += note(40, 108, "residual stream", ACCENT, 9, anchor="start", weight=700)
+    o += node(250, 95, 90, 50, "layer 0", size=11) + node(510, 95, 90, 50, "layer 1", size=11)
+    o += node(905, 95, 80, 50, "head", size=11)
+    for x, (lab, b, r) in zip(xs, labs):
+        o += dot(x, 120, 6)
+        o += path([(x, 128), (x, 145)], muted=True)
+        o += note(x, 160, lab, INK, 10, weight=600)
+        o += bar(x - 60, 330 - b * 1.9, 50, b * 1.9) + note(x - 35, 323 - b * 1.9, f"{b}%", INK, 9)
+        o += bar(x + 10, 330 - r * 1.9, 50, r * 1.9, accent=True) + note(x + 35, 323 - r * 1.9, f"{r}%", ACCENT, 9, weight=700)
+    o += line(60, 330, 760, 330, INK)
+    o += bar(800, 230, 14, 12) + note(820, 236, "base model", INK, 8.5, anchor="start")
+    o += bar(800, 252, 14, 12, accent=True) + note(820, 258, "fine-tuned router", ACCENT, 8.5, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig63-2")
+def f63_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += text(20, 22, "STEERING: ADD α × (REFUND MEAN − ORDER MEAN) TO LAYER 0'S OUTPUT ON ORDER TICKETS", 9, 600, MUTED, anchor="start", spacing="1")
+    x0, y0, w, h = 90, 50, 560, 190
+    al = [0, 0.25, 0.5, 0.75, 1.0, 1.5]
+    order = [100, 98, 96, 72, 0, 0]
+    refund = [0, 2, 4, 28, 94, 92]
+    o += line(x0, y0 + h, x0 + w, y0 + h, INK) + line(x0, y0, x0, y0 + h, INK)
+    X = lambda a: x0 + 20 + a / 1.5 * (w - 40)
+    Y = lambda v: y0 + h - v / 100 * h
+    o += poly([(X(a), Y(v)) for a, v in zip(al, order)], INK) + poly([(X(a), Y(v)) for a, v in zip(al, refund)])
+    for a, v1, v2 in zip(al, order, refund):
+        o += dot(X(a), Y(v1), fill=INK) + dot(X(a), Y(v2)) + note(X(a), y0 + h + 18, f"α {a:g}", MUTED, 9)
+    o += note(x0 - 10, y0 + 5, "100%", MUTED, 8.5, anchor="end") + note(x0 - 10, y0 + h, "0", MUTED, 8.5, anchor="end")
+    o += note(X(0.25), Y(82), "routed to order", INK, 9.5, weight=600)
+    o += note(X(1.25), Y(94) - 12, "routed to refund", ACCENT, 9.5, weight=700)
+    o += group(720, 50, 265, 190, "WHAT IT SHOWS")
+    o += note(852, 90, "one direction in one layer", INK, 9.5, weight=600)
+    o += note(852, 110, "flips 94% of routes", INK, 9.5, weight=600)
+    o += note(852, 150, "the switch is sharp:", MUTED, 9)
+    o += note(852, 170, "72% stay at α 0.75, 0% at 1.0", MUTED, 9)
+    o += note(852, 205, "a probe found it; steering", OK, 9, weight=600)
+    o += note(852, 223, "proved the model uses it", OK, 9, weight=600)
+    return o + "</svg>"
+
+
+# ---------------------------------------------------------------- Part opener
+@fig("open")
+def f_open():
+    W, H = 760, 150
+    o = head(W, H).replace(f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>', "")
+    o += node(10, 44, 100, 52, "Data", accent=True) + path([(110, 70), (140, 70)], accent=True)
+    o += node(146, 44, 100, 52, "Train", accent=True) + path([(246, 70), (276, 70)], accent=True)
+    o += node(282, 44, 100, 52, "Distill", accent=True) + path([(382, 70), (412, 70)], accent=True)
+    o += node(418, 44, 100, 52, "Serve", accent=True) + path([(518, 70), (548, 70)], accent=True)
+    o += node(554, 44, 100, 52, "Monitor", accent=True) + path([(654, 70), (684, 70)], accent=True)
+    o += node(690, 44, 66, 52, "Look", accent=True)
+    o += path([(604, 96), (604, 128), (60, 128), (60, 102)], accent=True)
+    return o + "</svg>"
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     only = sys.argv[1:]

@@ -27,7 +27,8 @@ def residuals(p, cfg, tok, texts: list[str], steer=None) -> dict[str, np.ndarray
 
 
 # --8<-- [start:probe]
-def train_probe(X: np.ndarray, y: np.ndarray, steps: int = 300, lr: float = 0.5) -> np.ndarray:
+def train_probe(X: np.ndarray, y: np.ndarray, steps: int = 300,
+                lr: float = 0.5) -> np.ndarray:
     """Multinomial logistic regression, plain gradient descent."""
     mu, sd = X.mean(0), X.std(0) + 1e-6
     Xs = np.hstack([(X - mu) / sd, np.ones((len(X), 1))])  # (1) standardize, add a bias column

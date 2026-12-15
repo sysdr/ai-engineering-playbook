@@ -34,7 +34,8 @@ def export(p: dict, path: pathlib.Path) -> dict:
         if w.ndim == 2:
             scale = np.abs(w).max(axis=0) / 127 + 1e-12  # (1) one scale per column
             q = np.round(w / scale).astype(np.int8)
-            tensors[k] = {"shape": w.shape, "int8": _b64(q), "scale": _b64(scale.astype(np.float32))}
+            tensors[k] = {"shape": w.shape, "int8": _b64(q),
+                          "scale": _b64(scale.astype(np.float32))}
         else:
             tensors[k] = {"shape": w.shape, "f32": _b64(w)}
     doc = {"config": SMALL.__dict__, "intents": INTENTS, "tensors": tensors,

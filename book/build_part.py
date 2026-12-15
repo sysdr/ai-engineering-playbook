@@ -66,8 +66,22 @@ PART_TEXT = {
                "<code>spoke-infra report</code>, checks all of it.",
         "tag": "v1.0",
     },
+    "VI": {
+        "sub": "Level 5 · Chapters 52 to 63",
+        "lead": "Part V kept an AI product running. Part VI opens the model itself. You build a small GPT from "
+                "scratch, fine-tune it into Spoke's ticket router, teach it from corrections, fix its data, "
+                "distill it, serve it, track it, size the GPUs for a real one, teach it to see, ship it to a "
+                "browser, and look inside it. Every model is small enough to train on a laptop CPU, and every "
+                "claim is measured.",
+        "cap": "<b>Part capstone · Models you can vouch for.</b> A base model with an honest held-out loss; a "
+               "router scored on wording it never saw; a distilled student 40 times faster; a promotion gate that "
+               "blocks a student with a broken intent; a KV cache that changes no token; a browser build that "
+               "agrees with Python on every ticket; a self-hosting plan with its assumptions. One command, "
+               "<code>spoke-models report</code>, checks all of it.",
+        "tag": "v1.1",
+    },
 }
-ART = {"III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png"}
+ART = {"III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:

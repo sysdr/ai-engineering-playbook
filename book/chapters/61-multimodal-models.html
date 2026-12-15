@@ -1,0 +1,138 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">61</div>
+  </div>
+  <h1 class="ch-title">Multimodal and generative media</h1>
+  <p class="ch-promise">Teach SpokeGPT to look. A small vision encoder turns photos of damaged wheels into tokens the language model reads like words, and the results show what a vision-language model can learn, and what its resolution hides.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 53 Fine-tuning · Ch. 14 Multimodal basics</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch61-multimodal-models</code> · package <code>spoke_vision</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How does a vision-language model see an image?” A strong answer covers patches, the encoder, the projector, image tokens in the context, and how resolution limits what it can see</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>61.1</b>Why this matters</div><div><b>61.6</b>Generative media</div>
+   <div><b>61.2</b>Images as tokens</div><div><b>61.7</b>Lab</div>
+   <div><b>61.3</b>Training a vision adapter</div><div><b>61.8</b>Pitfalls and tools</div>
+   <div><b>61.4</b>Results</div><div><b>61.9</b>Interview lens</div>
+   <div><b>61.5</b>What resolution hides</div><div><b>61.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">61.1</span>Why this matters</h2>
+<p class="lead">Warranty claims at Spoke &amp; Chain arrive with photos. A customer writes “wheel is broken” and attaches a picture that shows a flat tire, which is not a warranty case, or a bent rim, which might be. Chapter 14 sent such photos to a hosted multimodal model. This chapter opens that model up and builds a tiny one, so you know what it does with the pixels and why it fails where it does.</p>
+<p>Almost every frontier model now reads images, and most open vision-language models are built the same way: an image encoder, a small projector, and a language model that receives the image as extra tokens. Knowing that design explains their costs, since an image is billed as tokens, their limits, since a detail smaller than a patch can vanish, and how teams adapt them to a domain, by training the small parts and leaving the language model mostly alone.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Send images to a hosted multimodal model</li><li>Fine-tune SpokeGPT with LoRA</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain how an image becomes tokens: patches, encoder, projector</li><li>Train a vision adapter onto a frozen language model, then add LoRA</li><li>Read a confusion matrix and trace a failure to resolution</li><li>Explain how image and video generation models work, at the level a product decision needs</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>The model labels wheel photos well above the 25% chance level</li>
+    <li>You can say which parts were trained in each setup and how many parameters that was</li>
+    <li>You have found the most common confusion and explained it from the images</li>
+    <li>You can estimate how many tokens an image costs on a hosted model</li>
+  </ul>
+</div>
+
+<h2><span class="sn">61.2</span>Images as tokens</h2>
+<p>The lab’s photos are simulated: 32 × 32 grayscale wheels, each with one of four labels, “no damage”, “flat tire”, “broken spoke” or “bent rim”. Every image shows the same object, so the model cannot win by recognizing “a wheel”; it has to look at detail. The <code>show</code> command prints them as text so you can see what the model sees.</p>
+<p>A vision-language model never feeds pixels to the language model. It cuts the image into patches, here 16 tiles of 8 × 8 pixels. An encoder turns each patch into a vector, and a projector maps that vector into the language model’s embedding space, the same space its word embeddings live in. The 16 resulting vectors go in front of the text prompt as if they were 16 words.</p>
+{{listing:ch61-multimodal-models/src/spoke_vision/vlm.py:encode|Listing 61.1|Image tokens in front of the text}}
+<ol class="callnotes">
+<li>Each patch is flattened and multiplied by a learned matrix, and a learned position vector says where in the image it came from.</li>
+<li>The projector maps each patch vector into the language model’s token space.</li>
+<li>The language model receives the image tokens first, then the prompt “Photo shows:”.</li>
+<li>The loss is computed only on the answer words, so the model learns to describe, not to predict the prompt.</li>
+</ol>
+<figure><img src="figures/part6/fig61-1.png" class="w100"/><figcaption><b>Figure 61.1</b> How a vision-language model reads a photo. Patches become vectors, the projector puts them in the language model’s embedding space, and the model reads them as 16 extra tokens before the text.</figcaption></figure>
+<div class="callout cost"><div class="callout-h">Cost · An image is billed as tokens</div>
+<p>Because images enter as tokens, they cost like text. Hosted models typically turn an image into hundreds to a few thousand tokens depending on its resolution, and some let you choose a lower detail setting. Resize images to the detail the task needs before you send them; a 4,000-pixel photo of a receipt rarely reads better than a 1,500-pixel one, and it can cost several times as much.</p></div>
+
+<h2><span class="sn">61.3</span>Training a vision adapter</h2>
+<p>Open vision-language models are usually trained in stages. First, the language model is frozen and only the projector, sometimes with the encoder, learns to map images into its space. Then the language model is fine-tuned, fully or with LoRA, on instructions that mix images and text. The first stage is cheap and teaches the model to see; the second teaches it to talk about what it sees.</p>
+<p>The lab does the same with SpokeGPT as the language model. In the first setup, the encoder and projector train for 400 steps while SpokeGPT stays frozen: 9,216 trainable parameters. In the second, LoRA adapters of rank 4 on SpokeGPT’s query, value and feed-forward weights train along with them: 13,824 parameters, still about a tenth of the language model.</p>
+
+<h2><span class="sn">61.4</span>Results</h2>
+<p>With an untrained encoder the model scores 28.2% on 400 test photos, about chance for four labels. Training the encoder and projector with the language model frozen lifts it to 57.8% in 44 seconds. Adding LoRA to the language model lifts it to 68.8%. The frozen language model can already produce the four answers; what it gains from LoRA is the ability to use the image tokens well, which the projector alone cannot fully give it.</p>
+<figure><img src="figures/part6/fig61-2.png" class="w100"/><figcaption><b>Figure 61.2</b> Accuracy on wheel photos. Training only the encoder and projector doubles accuracy; LoRA on the language model adds 11 points more. Broken spokes remain the weak spot.</figcaption></figure>
+<p>The confusion matrix tells the rest. Flat tires are right 94 times in 100 and bent rims 86 times. Broken spokes are right only 28 times: 69 of the 100 are called “no damage”.</p>
+
+<h2><span class="sn">61.5</span>What resolution hides</h2>
+<p>A broken spoke in a 32 × 32 image is a line of a few pixels that is missing. Cut into 8 × 8 patches, it changes a handful of values in one or two tiles out of 16, while a flat tire changes the whole outline. The encoder compresses each patch into a short vector, and a few missing pixels are exactly what that compression discards first. No amount of training on the language-model side can recover what the image tokens never contained.</p>
+<p>Real models hit the same wall at larger scale. A receipt total in small print, a hairline crack in a carbon frame, or a serial number in a corner can fall below what the encoder keeps at the resolution it was given. Modern models tile large images into several crops to keep detail, which is also why large images cost more tokens.</p>
+<div class="callout insight"><div class="callout-h">Insight · Match the input to the smallest detail that matters</div>
+<p>When a vision model misses something, ask first whether the detail survived resizing. Crop to the region that matters, send it at higher resolution, or ask the customer for a close-up. For Spoke, asking “please send a close photo of the spokes” would fix more broken-spoke cases than any amount of fine-tuning.</p></div>
+
+<h2><span class="sn">61.6</span>Generative media</h2>
+<p>Models that make images, video and audio work differently from the ones that read them. Most image and video generators are diffusion or flow-matching models: they start from random noise and remove it over many steps, guided by a text prompt encoded by a language model. They usually work in a compressed latent space, which is why they are fast enough to use. Some newer systems instead generate images as tokens inside a multimodal language model, which helps them follow detailed instructions and render text.</p>
+<p>For a product team, three facts matter more than the architecture. Generation is slow and costly next to text: seconds to minutes and cents to dollars per output. Quality varies between runs, so products generate several options and let a person or a checker pick. And the legal and safety questions are real: provenance labeling such as C2PA content credentials, rights to likeness and training data, and filtering harmful outputs. Spoke uses generation only for internal mock-ups of product photos, with a person approving each one.</p>
+<p class="realworld"><b>In the wild:</b> LLaVA (2023) popularized the encoder, projector and language-model design, and open families such as Qwen-VL, Gemma 3 and Llama 4 follow variants of it. Hosted frontier models accept images, PDFs and often audio and video. On the generative side, diffusion and flow-matching models power most image and video tools, from open models such as Stable Diffusion and FLUX to hosted video generators.</p>
+
+<h2><span class="sn">61.7</span>Lab: teach SpokeGPT to see</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>1 hour · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Look.</b> <code>uv run spoke-vision show</code>. Can you tell a broken spoke from no damage by eye?</li>
+<li><b>Compare.</b> <code>uv run spoke-vision compare</code> (about 2 minutes). Which pairs of labels get confused?</li>
+<li><b>Resolution.</b> Make the broken spoke thicker in <code>images.py</code> and rerun. How much does the confusion fall?</li>
+<li><b>Patch size.</b> Change <code>PATCH</code> to 4, so 64 image tokens. What happens to accuracy and to training time?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch61-multimodal-models</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-vision compare
+2000 training photos, 400 test photos, 4 labels
+setup                              trainable accuracy  secs
+untrained encoder                      9,216    28.2%     0
+encoder trained, LLM frozen            9,216    57.8%    44
+encoder + LoRA on the LLM             13,824    68.8%    64
+
+confusions (true -> said)
+  no damage       67    0   26    7
+  flat tire        2   94    3    1
+  broken spoke    69    1   28    2
+  bent rim         7    6    1   86</pre>
+<div class="lab-pass"><b>Pass bar:</b> the table reproduced · the main confusion explained from the images · one change to the images or patches, measured.</div>
+</div>
+
+<h2><span class="sn">61.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Sending full-size photos for every task.</div><div class="pit-f">Images cost tokens by resolution. Resize or crop to the detail that matters.</div></div>
+<div class="pit"><div class="pit-s">Fine-tuning harder when a detail is missed.</div><div class="pit-f">Check whether the detail survives resizing. Ours did not, and training could not fix it.</div></div>
+<div class="pit"><div class="pit-s">Reporting accuracy without a confusion matrix.</div><div class="pit-f">Our 68.8% hid a class right only 28% of the time.</div></div>
+<div class="pit"><div class="pit-s">Shipping generated images without provenance.</div><div class="pit-f">Label them, keep content credentials, and have a person approve customer-facing ones.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Open vision-language models</td><td>Listing 61.1</td><td>Qwen2.5-VL and Qwen3-VL, Gemma 3, Llama 4, SmolVLM, Molmo</td></tr>
+<tr><td>Fine-tuning them</td><td>Section 61.3</td><td>TRL with vision models, Unsloth, LLaMA-Factory</td></tr>
+<tr><td>Image and video generation</td><td>Section 61.6</td><td>FLUX, Stable Diffusion 3.5, Diffusers, hosted image and video APIs, C2PA content credentials</td></tr>
+</tbody></table>
+
+<h2><span class="sn">61.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How does a vision-language model process an image?”</div>
+<div class="a">It splits the image into patches, encodes each into a vector, and a projector maps those into the language model’s embedding space. The language model reads them as tokens before the text. That is why images are billed as tokens and why detail smaller than what a patch keeps can be lost.</div></div>
+<div class="qa"><div class="q">“How would you adapt an open VLM to your domain?”</div>
+<div class="a">Start by training the projector, and maybe the encoder, with the language model frozen, then add LoRA on the language model with domain examples. In our lab that went from 28% to 58% to 69%. Before training more, check the confusion matrix and whether the failing detail is even visible at the input resolution.</div></div>
+<div class="qa"><div class="q">“How do image generators work?”</div>
+<div class="a">Most are diffusion or flow-matching models that start from noise and denoise in a compressed latent space over many steps, guided by a text encoder. Some newer ones generate image tokens inside a multimodal model. For products, plan for cost, variance between runs, provenance labeling and safety filtering.</div></div>
+
+<h2><span class="sn">61.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What does the projector do, and why is it needed?</li>
+<li>Why train the projector first with the language model frozen?</li>
+<li>Why are broken spokes confused with no damage?</li>
+<li>How would a smaller patch size change cost and accuracy?</li>
+<li>Name three product concerns specific to generated media.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take 30 images from a task in your product. Send each to a hosted multimodal model at two resolutions, record the tokens billed and whether the answer was right, and find the smallest resolution that keeps accuracy.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Check what resolution your app sends images at and what that costs in tokens. If a smaller size or a crop answers just as well on a sample of real cases, you have found a cost cut and a latency cut in one change.</p>
+<p class="next"><b>Next:</b> Chapter 62 moves the distilled router out of the data center and into the customer’s browser.</p>
+</div>

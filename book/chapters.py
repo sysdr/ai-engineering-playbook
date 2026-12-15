@@ -64,8 +64,8 @@ PARTS = [
  ("VI","Models in Depth","L5","#EA580C",[
   ("Transformer internals: build a GPT",28,"nanoGPT-style model trained on a small corpus","ch44-gpt-from-scratch"),
   ("Fine-tuning: SFT, LoRA, QLoRA",22,"LoRA fine-tune vs prompted baseline on your eval","ch45-fine-tuning"),
-  ("Fine-tuning embeddings and rerankers",14,"Domain-tuned embedding model beats the base model on your recall@10","ch45b-embedding-tuning"),
-  ("Preference tuning and RL",20,"DPO, then GRPO with a code verifier","ch46-preference-rl"),
+  ("Embedding and reranker tuning",14,"Domain-tuned embedding model beats the base model on your recall@10","ch45b-embedding-tuning"),
+  ("Preference tuning and RL: DPO, GRPO",20,"DPO, then GRPO with a code verifier","ch46-preference-rl"),
   ("Data for models",12,"Synthetic data with dedup and decontamination","ch47-model-data"),
   ("Distillation and small models",10,"Distil the ticket router into a 1B model","ch48-distillation"),
   ("Inference and serving",22,"vLLM load test with throughput and cost report","ch49-serving"),

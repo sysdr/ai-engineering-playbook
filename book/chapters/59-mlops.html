@@ -1,0 +1,152 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VI · LEVEL 5 · MODELS IN DEPTH</div>
+    <div class="co-num">59</div>
+  </div>
+  <h1 class="ch-title">Experiment tracking and MLOps</h1>
+  <p class="ch-promise">Once you train models, you own them. Track every run with its data and code, promote models through a gate that checks what matters, and watch production traffic for drift before anyone grades a ticket.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 57 Distillation · Ch. 41 LLMOps and delivery</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch59-mlops</code> · package <code>spoke_mlops</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How do you know which model is in production, and when it needs retraining?” A strong answer covers lineage, a promotion gate with per-slice checks, and label-free drift signals</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>59.1</b>Why this matters</div><div><b>59.6</b>Retraining</div>
+   <div><b>59.2</b>Tracking runs</div><div><b>59.7</b>Lab</div>
+   <div><b>59.3</b>A registry and a gate</div><div><b>59.8</b>Pitfalls and tools</div>
+   <div><b>59.4</b>The gate in action</div><div><b>59.9</b>Interview lens</div>
+   <div><b>59.5</b>Drift without labels</div><div><b>59.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">59.1</span>Why this matters</h2>
+<p class="lead">Spoke now has a base model, a router, four students and a pile of experiments. Ask which student is the good one and the honest answer is “the one from Tuesday, I think, with temperature 2, maybe”. That is how most teams start, and it fails the first time something breaks in production and nobody can say which data the live model was trained on.</p>
+<p>Chapter 41 built LLMOps for prompts: versioned, evaluated, released behind a gate. A model you train needs the same discipline plus two things a prompt does not: a record of the data and code that produced each set of weights, and monitoring for the day the world stops looking like your training set. This chapter builds both, small enough to read in an afternoon: a tracker, a registry with a promotion gate, and a drift monitor.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Gate a prompt release on an eval in CI</li><li>Train and distill small models and compare them</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Track runs with parameters, metrics, a data fingerprint and the code commit</li><li>Write a promotion gate that checks every slice, not just the average</li><li>Detect drift with PSI on predictions and confidence, without labels</li><li>Decide when a drift alert means retrain</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li>Every model in the registry can be traced to its run, data fingerprint and commit</li>
+    <li>The gate rejects a student with a better average and a broken intent, and says why</li>
+    <li>The drift monitor fires on the day the traffic changes, with no labels</li>
+    <li>You can explain why the router’s confidence alone would have missed it</li>
+  </ul>
+</div>
+
+<h2><span class="sn">59.2</span>Tracking runs</h2>
+<p>A run tracker answers one question months later: what produced these weights? That needs four things recorded at training time: the parameters, the metrics, the data and the code. The first two everyone logs. The last two are the ones that are missing when you need them.</p>
+{{listing:ch59-mlops/src/spoke_mlops/tracker.py:tracker|Listing 59.1|A run tracker in SQLite}}
+<ol class="callnotes">
+<li>The data is recorded as a fingerprint, a hash of the training examples. Two runs with the same fingerprint trained on the same data, whatever the files were called.</li>
+<li>The code is recorded as the git commit.</li>
+<li>Each artifact, such as a weights file, is recorded with its hash and size, so a file in the registry can be matched to the run that made it.</li>
+</ol>
+<p>The demo trains four students: one on true labels and three on the teacher’s soft labels at temperatures 1, 2 and 4. The tracker shows that the three soft-label runs share a data fingerprint and the true-label run does not, which is the first thing you would want to know before comparing them. It also records each run’s worst intent, which is about to matter.</p>
+
+<h2><span class="sn">59.3</span>A registry and a gate</h2>
+<p>A model registry holds versions of a named model and a stage for each: candidate, production, rejected. Promotion to production goes through a gate, a set of checks the new version must pass against the one in production. The gate is where your team writes down what “better” means.</p>
+{{listing:ch59-mlops/src/spoke_mlops/registry.py:gate|Listing 59.2|The promotion gate}}
+<ol class="callnotes">
+<li>Overall accuracy may drop a little, at most 12 points, because the reason for the change is speed.</li>
+<li>No intent may drop by more than 25 points. This is the check that averages hide.</li>
+<li>The new model must be at least ten times faster, or the change is not worth making.</li>
+</ol>
+<figure><img src="figures/part6/fig59-1.png" class="w100"/><figcaption><b>Figure 59.1</b> The model lifecycle. Runs are tracked, versions go into the registry, a gate decides what reaches production, and a drift monitor on live traffic sends the loop back to training.</figcaption></figure>
+
+<h2><span class="sn">59.4</span>The gate in action</h2>
+<p>The production model is v1, the Chapter 53 router, at 53.5% on new wording. The true-label student, v2, fails accuracy and every-intent: it never predicts order at all, and sizing falls from 100% to 22%. The T = 4 student, v5, is the interesting one. Its accuracy is 53.0%, almost exactly the router’s, and it is far faster. It passes accuracy and latency. It fails every-intent, because the order intent drops from 100% to 68%. The gate rejects it, and v1 stays in production.</p>
+<p>On a dashboard that shows one number, v5 is a clear win: same accuracy, about 70 times faster. Customers asking about their orders would have found out otherwise. This is the most common way model updates go wrong, and the per-slice check is the cheapest protection against it.</p>
+<div class="callout insight"><div class="callout-h">Insight · Write the gate before you train</div>
+<p>Decide what a new model must show before you see its results, and put it in code. A gate written after the results tends to bend around the model you are excited about. Ours allows a 12-point accuracy drop and no more than 25 points on any intent, chosen from what Spoke’s support team said they could tolerate, not from what the students scored.</p></div>
+
+<h2><span class="sn">59.5</span>Drift without labels</h2>
+<p>In production you rarely have labels on the day you need them. Staff corrections arrive days later, if at all. But the model produces two things on every request that need no labels: which intent it predicted, and how confident it was. If either distribution moves far from what it was on known-good traffic, something changed.</p>
+{{listing:ch59-mlops/src/spoke_mlops/drift.py:psi|Listing 59.3|Population stability index}}
+<p>The population stability index compares two histograms. A value under 0.1 means little change, 0.1 to 0.25 is worth a look, and above 0.25 means act. The demo runs the production router on a week of simulated traffic. On day 5 a holiday shipping deadline arrives, and half the tickets become shipping questions in wording the router has never seen.</p>
+<figure><img src="figures/part6/fig59-2.png" class="w100"/><figcaption><b>Figure 59.2</b> Intent PSI on the production router over a week. The shipping deadline on day 5 pushes it from 0 to 0.70, and on the same day the router’s accuracy falls from 100% to 50%.</figcaption></figure>
+<p>Days 1 to 4 are quiet: PSI near zero and accuracy 100%. On day 5 the intent PSI jumps to 0.701 and the confidence PSI to 0.264, and the monitor raises an alert. The accuracy column, shown only to check the monitor, confirms it: the router is wrong on half of the day’s tickets. The share of low-confidence predictions barely moves, from 0% to 1%. The router is confidently wrong about the new shipping tickets, so a monitor that watched only for uncertain answers would have stayed silent.</p>
+<div class="callout security"><div class="callout-h">Security · Drift can be deliberate</div>
+<p>A sudden shift in what a model predicts can be a campaign, not a season: someone probing a classifier for wording that routes around a fraud check or into a refund queue. Alerts on prediction mix are worth sending to whoever owns abuse as well as to the model owner.</p></div>
+
+<h2><span class="sn">59.6</span>Retraining</h2>
+<p>An alert does not mean retrain at once. First, look at the tickets behind it. If the new traffic is a real change in what customers ask, label a sample, add it to the training data, retrain, and send the new version through the same gate. If it is a bug upstream, such as a form that started sending empty tickets, fix the bug. If it is a short event like a sale, a temporary rule may be cheaper than a new model.</p>
+<p>Whatever you do, the loop is the same: drift alert, investigation, a tracked run, the gate, production. Every step leaves a record, so when someone asks in six months why the router changed in December, the answer is a query, not a guess.</p>
+<p class="realworld"><b>In the wild:</b> MLflow, Weights &amp; Biases and Neptune-style trackers record runs this way, with parameters, metrics, artifacts and the commit. Registries in MLflow, SageMaker and Vertex AI use stages or aliases with approval steps. PSI comes from credit risk, where regulators have long expected lenders to monitor scorecard stability; drift tools such as Evidently and Arize compute it alongside other distance measures.</p>
+
+<h2><span class="sn">59.7</span>Lab: own your models</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline · CPU</span></div>
+<ol class="steps">
+<li><b>Run the demo.</b> <code>uv run spoke-mlops demo</code> (about 3 minutes). It trains four students, tracks them, tries to promote two, and watches a week of traffic.</li>
+<li><b>Lineage.</b> Open <code>.spoke-mlops/runs.db</code> with <code>sqlite3</code> and find the commit and data fingerprint of the T = 4 student.</li>
+<li><b>Loosen the gate.</b> Change the every-intent tolerance to 0.35. Which student would ship, and what would customers notice?</li>
+<li><b>Milder drift.</b> Change day 5 to replace 50 tickets instead of 150. Does the monitor still fire, and at what level?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch59-mlops</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-mlops demo
+runs
+  run      name               data         accuracy worst intent     ms
+  42cdc447 student-labels     d5ce83642612    23.5%     order 0%   0.28
+  39468af3 student-T1         d9e6e7886f50    44.8%    refund 0%   0.15
+  aa73e3d7 student-T2         d9e6e7886f50    45.5%    refund 0%   0.22
+  b7c66075 student-T4         d9e6e7886f50    53.0%    refund 0%   0.21
+
+promotion (production is v1, the Chapter 53 router)
+  v2 student-labels   accuracy FAIL  every intent FAIL  latency pass
+                      dropped: order 100%->0%, warranty 90%->40%, sizing 100%->22%
+  v5 student-T4       accuracy pass  every intent FAIL  latency pass
+                      dropped: order 100%->68%
+
+drift monitor (no labels used; accuracy shown only to check the monitor)
+  day  intent PSI confidence PSI low-conf status accuracy
+  4         0.000          0.018       0% ok         100%
+  5         0.701          0.264       1% ALERT       50%
+  6         0.643          0.269       0% ALERT       50%</pre>
+<p>Run ids are random and timings vary; everything else is reproducible.</p>
+<div class="lab-pass"><b>Pass bar:</b> the gate decisions reproduced · lineage found for one run · the effect of a looser gate explained · the milder-drift PSI reported.</div>
+</div>
+
+<h2><span class="sn">59.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Weights files named <code>final_v2_new.npz</code>.</div><div class="pit-f">Record the data fingerprint and commit with every run, and register artifacts by hash.</div></div>
+<div class="pit"><div class="pit-s">A gate on average accuracy only.</div><div class="pit-f">Check every slice. Our best-average student would have broken order tracking.</div></div>
+<div class="pit"><div class="pit-s">Monitoring only for low confidence.</div><div class="pit-f">Models are often confidently wrong on new traffic. Watch the prediction mix too.</div></div>
+<div class="pit"><div class="pit-s">Retraining on every alert.</div><div class="pit-f">Read the tickets first. Some drift is a bug or a one-day event.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Run tracking</td><td>Listing 59.1</td><td>MLflow, Weights &amp; Biases, Neptune, Comet, DVC for data versions</td></tr>
+<tr><td>Registry and promotion</td><td>Listing 59.2</td><td>MLflow Model Registry, SageMaker Model Registry, Vertex AI Model Registry, Hugging Face Hub</td></tr>
+<tr><td>Drift monitoring</td><td>Listing 59.3</td><td>Evidently, Arize, WhyLabs, Fiddler, NannyML</td></tr>
+</tbody></table>
+
+<h2><span class="sn">59.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“What should you record for every training run?”</div>
+<div class="a">Parameters, metrics, a fingerprint of the exact data, the code commit, and hashes of the artifacts it produced. With those, any model in production can be traced back and reproduced. Without the data fingerprint, two runs that look comparable may have trained on different sets.</div></div>
+<div class="qa"><div class="q">“How do you decide whether a new model replaces the old one?”</div>
+<div class="a">A gate written in advance, checked against the production model on the same test: overall quality within a tolerance, no slice dropping more than a set amount, and the property that motivated the change, such as latency. Our gate rejected a student with the same average accuracy because one intent fell from 100% to 68%.</div></div>
+<div class="qa"><div class="q">“How do you detect drift without labels?”</div>
+<div class="a">Compare distributions the model produces itself, its predicted classes and confidence, against a known-good window, using PSI or a similar distance. In our demo intent PSI went from 0 to 0.70 on the day accuracy halved, while the low-confidence rate stayed near 0%: the model was confidently wrong.</div></div>
+
+<h2><span class="sn">59.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Which two things that make up a run are most often missing when you need them?</li>
+<li>Why did the gate reject a student with the same average accuracy as production?</li>
+<li>What does a PSI above 0.25 mean?</li>
+<li>Why did the low-confidence rate miss the shipping-deadline drift?</li>
+<li>Name two causes of a drift alert that should not lead to retraining.</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> For one model or prompt in production at your company, write down how you would answer “what produced this, and on what data?”. Then compute PSI on its outputs for last week against the week it launched.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Add a per-slice check to whatever gate decides your next model or prompt release. Pick the slices your customers would notice, such as intents, languages or plan tiers, and fail the release if any one drops by more than a set amount.</p>
+<p class="next"><b>Next:</b> Chapter 60 answers the question every self-hosting plan starts with: which GPU, how many, and what will it cost per million tokens?</p>
+</div>

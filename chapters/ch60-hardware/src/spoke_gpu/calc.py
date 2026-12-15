@@ -15,14 +15,16 @@ def kv_gb(m: Model, tokens: int, bytes_per: float = 2) -> float:
     return 2 * m.layers * m.kv_heads * m.head_dim * tokens * bytes_per / 1e9  # (2) K and V, per token
 
 
-def fits(m: Model, g: GPU, n_gpus: int, bytes_per_param: float, tokens_in_flight: int) -> bool:
+def fits(m: Model, g: GPU, n_gpus: int, bytes_per_param: float,
+         tokens_in_flight: int) -> bool:
     need = weights_gb(m, bytes_per_param) + kv_gb(m, tokens_in_flight)
     return need * 1.1 <= g.mem_gb * n_gpus  # (3) ~10% for activations and the runtime
 # --8<-- [end:memory]
 
 
 # --8<-- [start:speed]
-def decode_tok_s(m: Model, g: GPU, n_gpus: int, bytes_per_param: float, batch: int, ctx: int,
+def decode_tok_s(m: Model, g: GPU, n_gpus: int, bytes_per_param: float,
+                 batch: int, ctx: int,
                  mfu: float = 0.4, mbu: float = 0.7) -> float:
     """Tokens per second for the whole batch, during generation."""
     touched = min(m.params_b, m.active_b * batch)  # MoE: a big batch wakes most experts

@@ -60,7 +60,8 @@ def _loss(p, cfg, xy):
 
 # --8<-- [start:train]
 def pretrain(p, cfg: Config, train: np.ndarray, val: np.ndarray, steps: int = 600,
-             bs: int = 16, lr: float = 3e-3, log_every: int = 100, seed: int = 52, on_log=print):
+             bs: int = 16, lr: float = 3e-3, log_every: int = 100, seed: int = 52,
+             on_log=print):
     rng = np.random.default_rng(seed)
     opt = AdamW([t for t in p.values() if t.requires_grad], lr=lr)
     data, history, t0 = batches(train, cfg.ctx, bs, rng), [], time.time()

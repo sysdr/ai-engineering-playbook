@@ -48,7 +48,8 @@ def block(p: dict, i: int, x: Tensor, cfg: Config, keep: dict | None = None) -> 
     B, T, d = x.shape
     H, hd = cfg.heads, d // cfg.heads
     h = layernorm(x, p[f"{i}.ln1.w"], p[f"{i}.ln1.b"])
-    q, k, v = (linear(p, f"{i}.{n}", h).reshape(B, T, H, hd).transpose(0, 2, 1, 3) for n in "qkv")
+    q, k, v = (linear(p, f"{i}.{n}", h).reshape(B, T, H, hd).transpose(0, 2, 1, 3)
+               for n in "qkv")
     scores = (q @ k.transpose(0, 1, 3, 2)) * (1.0 / np.sqrt(hd))  # (1) every token vs every token
     causal = np.tril(np.ones((T, T), bool))  # (2) no peeking at the future
     att = softmax(scores, mask=causal)
@@ -57,7 +58,8 @@ def block(p: dict, i: int, x: Tensor, cfg: Config, keep: dict | None = None) -> 
     y = (att @ v).transpose(0, 2, 1, 3).reshape(B, T, d)
     x = x + linear(p, f"{i}.o", y)  # (3) attention adds to the residual stream
     h = layernorm(x, p[f"{i}.ln2.w"], p[f"{i}.ln2.b"])
-    return x + linear(p, f"{i}.proj", gelu(linear(p, f"{i}.fc", h) + p[f"{i}.fc.b"])) + p[f"{i}.proj.b"]
+    m = gelu(linear(p, f"{i}.fc", h) + p[f"{i}.fc.b"])
+    return x + linear(p, f"{i}.proj", m) + p[f"{i}.proj.b"]
 # --8<-- [end:block]
 
 

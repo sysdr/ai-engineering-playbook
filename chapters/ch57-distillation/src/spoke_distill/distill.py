@@ -18,7 +18,8 @@ def teacher_probs(p, cfg, tok, tickets: list[str], T: float = 2.0) -> np.ndarray
 
 # --8<-- [start:distill]
 def train_student(p, cfg, tok, tickets: list[str], targets: np.ndarray, soft: bool,
-                  T: float = 2.0, steps: int = 600, bs: int = 64, lr: float = 3e-3, seed: int = 57):
+                  T: float = 2.0, steps: int = 600, bs: int = 64, lr: float = 3e-3,
+                  seed: int = 57):
     """targets: (N, 8) probabilities if soft, else (N,) intent indices."""
     rng, t0 = np.random.default_rng(seed), time.time()
     X, M = pad(tok, tickets, cfg.ctx)

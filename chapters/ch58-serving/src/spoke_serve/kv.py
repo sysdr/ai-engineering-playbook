@@ -39,7 +39,8 @@ def step(p, cfg: Config, token: int, pos: int, cache: list[dict]) -> np.ndarray:
         att /= att.sum(1, keepdims=True)
         x = x + np.einsum("ht,thd->hd", att, V).reshape(-1) @ _w(p, f"{i}.o")
         h = _ln(x, _w(p, f"{i}.ln2.w"), _w(p, f"{i}.ln2.b"))
-        x = x + _gelu(h @ _w(p, f"{i}.fc") + _w(p, f"{i}.fc.b")) @ _w(p, f"{i}.proj") + _w(p, f"{i}.proj.b")
+        m = _gelu(h @ _w(p, f"{i}.fc") + _w(p, f"{i}.fc.b"))
+        x = x + m @ _w(p, f"{i}.proj") + _w(p, f"{i}.proj.b")
     return _ln(x, _w(p, "lnf.w"), _w(p, "lnf.b")) @ _w(p, "wte").T
 # --8<-- [end:kv]
 

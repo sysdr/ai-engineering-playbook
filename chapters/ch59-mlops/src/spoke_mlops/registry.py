@@ -48,7 +48,8 @@ class Registry:
 # --8<-- [start:gate]
 GATE = {  # what a new router must show to replace the production one
     "accuracy": lambda new, old: new["accuracy"] >= old["accuracy"] - 0.12,  # (1) small loss allowed...
-    "every intent": lambda new, old: all(n >= o - 0.25 for n, o in zip(new["per_intent"], old["per_intent"])),  # (2)
+    "every intent": lambda new, old: all(  # (2)
+        n >= o - 0.25 for n, o in zip(new["per_intent"], old["per_intent"])),
     "latency": lambda new, old: new["ms"] <= old["ms"] / 10,  # (3) the reason for the change
 }
 
@@ -56,10 +57,12 @@ GATE = {  # what a new router must show to replace the production one
 def promote(reg: Registry, name: str, version: int) -> dict[str, bool]:
     prod = reg.production(name)
     new = reg.get(name, version)
-    checks = {k: f(new, reg.get(name, prod)) for k, f in GATE.items()} if prod else {"first": True}
+    old = reg.get(name, prod) if prod else None
+    checks = {k: f(new, old) for k, f in GATE.items()} if prod else {"first": True}
     if all(checks.values()):
         reg.set_stage(name, version, "production", "passed: " + ", ".join(checks))
     else:
-        reg.set_stage(name, version, "rejected", "failed: " + ", ".join(k for k, ok in checks.items() if not ok))
+        failed = ", ".join(k for k, ok in checks.items() if not ok)
+        reg.set_stage(name, version, "rejected", "failed: " + failed)
     return checks
 # --8<-- [end:gate]

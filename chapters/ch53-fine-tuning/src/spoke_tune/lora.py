@@ -10,7 +10,8 @@ from spoke_gpt.tensor import Tensor
 
 
 # --8<-- [start:lora]
-def attach(p: dict, targets=("q", "v"), r: int = 4, alpha: float = 8.0, seed: int = 53) -> dict:
+def attach(p: dict, targets=("q", "v"), r: int = 4, alpha: float = 8.0,
+           seed: int = 53) -> dict:
     rng = np.random.default_rng(seed)
     for t in p.values():
         t.requires_grad = False  # (1) the base model is frozen

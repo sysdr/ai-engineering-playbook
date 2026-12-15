@@ -18,7 +18,8 @@ def shingles(text: str, n: int = 3) -> set[int]:
 # --8<-- [start:minhash]
 def signature(sh: set[int], perms: int = 64, seed: int = 56) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    a = rng.integers(1, 1 << 32, perms, dtype=np.uint64)  # 32-bit a and x: a * x fits in 64 bits
+    # 32-bit a and x, so a * x fits in 64 bits
+    a = rng.integers(1, 1 << 32, perms, dtype=np.uint64)
     b = rng.integers(0, 1 << 32, perms, dtype=np.uint64)
     x = np.array(sorted(sh), dtype=np.uint64)[:, None]
     return ((x * a + b) % PRIME).min(axis=0)  # (1) min hash per permutation

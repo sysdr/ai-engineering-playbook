@@ -11,7 +11,8 @@ from .encoder import info_nce
 
 # --8<-- [start:adapter]
 def train_adapter(qv: np.ndarray, doc_of: np.ndarray, dv: np.ndarray, hard: bool = False,
-                  steps: int = 300, bs: int = 32, lr: float = 1e-2, seed: int = 54) -> np.ndarray:
+                  steps: int = 300, bs: int = 32, lr: float = 1e-2,
+                  seed: int = 54) -> np.ndarray:
     """qv: query vectors, doc_of: index of each query's doc, dv: doc vectors."""
     rng, dim = np.random.default_rng(seed), qv.shape[1]
     W = Tensor(np.eye(dim), requires_grad=True)  # (1) starts as "change nothing"

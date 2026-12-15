@@ -56,7 +56,7 @@ book/                manuscript, figures, theme and the PDF build
 
 ## Chapters
 
-Status: Chapters 16 to 51 (Parts III, IV and V) have code, tests and chapter text; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
+Status: Chapters 16 to 63 (Parts III to VI) have code, tests and chapter text; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
 
 ### Part I: Foundations (L0)
 
