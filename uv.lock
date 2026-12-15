@@ -73,6 +73,7 @@ members = [
     "spoke-ops",
     "spoke-platform",
     "spoke-prefs",
+    "spoke-pricing",
     "spoke-privacy",
     "spoke-problem",
     "spoke-prompt",
@@ -4765,6 +4766,11 @@ requires-dist = [
     { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
     { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
 ]
+
+[[package]]
+name = "spoke-pricing"
+version = "0.1.0"
+source = { editable = "chapters/ch75-pricing" }
 
 [[package]]
 name = "spoke-privacy"

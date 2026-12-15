@@ -204,6 +204,72 @@ def f74_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 75
+@fig("fig75-1")
+def f75_1():
+    import math
+    W, H = 1000, 360
+    o = head(W, H)
+    _src("ch75-pricing")
+    from spoke_pricing import pricing as pr
+    x0, y0, w, h = 90, 25, 620, 270
+    lx = lambda c: x0 + (math.log10(c) - math.log10(30)) / (math.log10(6000) - math.log10(30)) * w
+    ly = lambda v: y0 + h - min(v, 400) / 400 * h
+    o += axes(x0, y0, w, h, "conversations a month, per shop (log scale)", "dollars a month (top cut at $400)", yoff=62)
+    for c in (50, 100, 500, 1000, 5000):
+        o += text(lx(c), y0 + h + 16, f"{c:,}", 9, 500, MUTED)
+    for v in (0, 100, 200, 300, 400):
+        o += text(x0 - 8, ly(v), f"${v:,}", 9, 500, MUTED, anchor="end")
+    cs = pr.SHOPS
+    lines = [("cost to serve", lambda c: c * pr.COST_PER_CONV + pr.COST_PER_SHOP, INK, True),
+             ("flat $99", pr.PLANS["flat $99"], MUTED, False),
+             ("per resolved $0.40", pr.PLANS["per resolved $0.40"], ACCENT, False)]
+    for name, f, col, dash in lines:
+        o += poly([(lx(c), ly(f(c))) for c in cs if f(c) <= 420], col, 2.0 if col == ACCENT else 1.4,
+                  dashed=dash)
+    o += poly([(lx(c), ly(0.5 * c * pr.VALUE_PER_CONV)) for c in cs
+               if 0.5 * c * pr.VALUE_PER_CONV <= 420], FAINT, 1.4, dashed=True)
+    for c in cs:
+        if pr.PLANS["per resolved $0.40"](c) <= 400:
+            o += dot(lx(c), ly(pr.PLANS["per resolved $0.40"](c)), 2.8, ACCENT)
+    o += group(745, 25, 240, 270, "READING IT")
+    notes_ = [("per resolved $0.40", ACCENT), ("rises with value", INK), ("", INK),
+              ("flat $99", MUTED), ("below cost for 4 big shops,", INK),
+              ("above half the value for 7", INK), ("small ones", INK), ("", INK),
+              ("dashed: cost to serve", INK), ("pale: half the value", INK)]
+    for i, (t, col) in enumerate(notes_):
+        o += text(765, 62 + i * 22, t, 9.5, 700 if col != INK else 500, col, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig75-2")
+def f75_2():
+    W, H = 1000, 330
+    o = head(W, H)
+    _src("ch75-pricing")
+    from spoke_pricing.feedback import weeks
+    on, off = weeks(), weeks(loop=False)
+    x0, y0, w, h = 80, 25, 560, 240
+    o += axes(x0, y0, w, h, "week of the pilot", "wrong outputs", yoff=48)
+    sx = w / 12
+    for k in (1, 4, 8, 12):
+        o += text(x0 + (k - 0.5) * sx, y0 + h + 16, str(k), 9, 500, MUTED)
+    for v in (0, 0.04, 0.08):
+        o += text(x0 - 8, y0 + h - v / 0.1 * h, f"{v:.0%}", 9, 500, MUTED, anchor="end")
+    step = lambda ys: [p for i, y in enumerate(ys) for p in ((x0 + i * sx, y0 + h - y / 0.1 * h),
+                                                             (x0 + (i + 1) * sx, y0 + h - y / 0.1 * h))]
+    o += poly(step(off), MUTED, 1.4, dashed=True)
+    o += poly(step(on), ACCENT, 2.2)
+    o += note(x0 + 12 * sx - 4, y0 + h - 0.08 / 0.1 * h - 8, "no loop", MUTED, 9, anchor="end")
+    o += group(670, 25, 315, 285, "FIXED IN EACH RELEASE")
+    rel = [("week 6", "misspelled part names"), ("week 8", "e-bike motor jobs, outdated prices"),
+           ("week 10", "headset read as brakes"), ("still open", "tubeless, kids' sizes, cargo, non-English")]
+    for i, (wk, t) in enumerate(rel):
+        o += text(690, 64 + i * 40, wk, 9.5, 700, ACCENT if wk != "still open" else MUTED, anchor="start")
+        o += text(690, 82 + i * 40, t, 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():
