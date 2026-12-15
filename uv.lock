@@ -59,6 +59,7 @@ members = [
     "spoke-infra",
     "spoke-ingest",
     "spoke-interp",
+    "spoke-launch",
     "spoke-lead",
     "spoke-llm",
     "spoke-local",
@@ -4496,6 +4497,25 @@ requires-dist = [
     { name = "spoke-gpu", editable = "chapters/ch60-hardware" },
     { name = "spoke-serve", editable = "chapters/ch58-serving" },
     { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
+
+[[package]]
+name = "spoke-launch"
+version = "0.1.0"
+source = { editable = "chapters/ch76-launch" }
+dependencies = [
+    { name = "spoke-pricing" },
+    { name = "spoke-problem" },
+    { name = "spoke-spec" },
+    { name = "spoke-ux" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "spoke-pricing", editable = "chapters/ch75-pricing" },
+    { name = "spoke-problem", editable = "chapters/ch72-problem" },
+    { name = "spoke-spec", editable = "chapters/ch73-specs-evals" },
+    { name = "spoke-ux", editable = "chapters/ch74-ux" },
 ]
 
 [[package]]

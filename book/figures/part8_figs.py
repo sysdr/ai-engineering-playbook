@@ -270,6 +270,61 @@ def f75_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 76
+@fig("fig76-1")
+def f76_1():
+    W, H = 1000, 340
+    o = head(W, H)
+    _src("ch76-launch")
+    from spoke_launch.rollout import WEEKS, decide
+    x0, y0, w, h = 90, 30, 560, 200
+    o += axes(x0, y0, w, h, "week of the rollout", "complaints per 1,000", yoff=50)
+    sx = w / 5
+    sy = lambda v: y0 + h - v / 3.0 * h
+    o += line(x0, sy(2.0), x0 + w, sy(2.0), INK, 1.2, dashed=True)
+    for v in (0, 1, 2, 3):
+        o += text(x0 - 8, sy(v), str(v), 9, 500, MUTED, anchor="end")
+    o += text(x0 - 62, 289, "SHOPS", 8.5, 700, MUTED, anchor="start", spacing="1")
+    o += note(x0 + w - 4, sy(2.0) - 8, "guardrail 2.0", INK, 9, anchor="end")
+    pts = []
+    for i, wk in enumerate(WEEKS):
+        cx = x0 + (i + 0.5) * sx
+        d, _ = decide(wk)
+        pts.append((cx, sy(wk["complaints_per_1k"])))
+        o += text(cx, y0 + h + 16, str(wk["week"]), 9, 500, MUTED)
+        o += node(cx - 45, 276, 90, 26, f"{wk['shops']:.0%}", size=9.5,
+                  accent=d == "continue", dashed=d != "continue")
+        o += text(cx, 318, d, 9, 700, ACCENT if d == "continue" else INK)
+    o += poly(pts, ACCENT, 2.2)
+    for x, y in pts:
+        o += dot(x, y, 4.5, ACCENT)
+    o += group(690, 30, 295, 230, "WEEK 2")
+    for i, t in enumerate(["Complaints rose to 2.6 per 1,000", "as city shops joined: many",
+                           "messages not in English.", "", "Paused at 20% of shops, added", "language cases to the spec,",
+                           "shipped the fix, resumed."]):
+        o += text(710, 70 + i * 25, t, 10, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig76-2")
+def f76_2():
+    W, H = 1000, 300
+    o = head(W, H)
+    o += text(20, 24, "A COMPETITOR CAN COPY IN A WEEK", 9, 600, MUTED, anchor="start", spacing="1")
+    for i, t in enumerate(["the prompt", "the model choice", "the chat screen", "the price page"]):
+        o += node(15 + i * 160, 40, 145, 46, t, dashed=True, size=9.5)
+    o += text(20, 124, "TAKES A YEAR, AND GROWS WITH USE", 9, 600, ACCENT, anchor="start", spacing="1")
+    moats = [("the spec", "cases from 40 shops (Ch. 73)"), ("the feedback loop", "edits become fixes (Ch. 75)"),
+             ("integrations", "calendars, price lists, tills"), ("shop trust", "reasons, undo, handover (Ch. 74)"),
+             ("distribution", "shops that already pay")]
+    for i, (t, sub) in enumerate(moats):
+        o += node(15 + i * 197, 140, 180, 64, t, sub, accent=True, size=10.5)
+    o += text(500, 250, "Defend the product by investing where use makes it better, not where a", 10, 500,
+              INK)
+    o += text(500, 272, "new model makes everyone equal.", 10, 500, INK)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

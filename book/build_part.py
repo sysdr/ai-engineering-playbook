@@ -120,8 +120,21 @@ PART_TEXT = {
                "economics. One command, <code>spoke-lead report</code>, checks all of it.",
         "tag": "v0.7",
     },
+    "VIII": {
+        "sub": "Product track · Chapters 72 to 76",
+        "lead": "Parts I to VII taught you to build AI systems well. Part VIII is about building the right one, "
+                "and getting it into people's hands: choose a problem with twenty real examples, write the "
+                "spec as evals, design approval and undo, price it so every customer gains, and launch it in "
+                "stages with guardrails. The product is Spoke for Shops, sold to independent bike shops.",
+        "cap": "<b>Part capstone · A product shops pay for.</b> A problem worth solving even in the worst case; "
+               "a prototype that passes its whole spec; approvals that catch more by asking less; a price "
+               "above cost for every shop and a feedback loop that cuts errors; a checklist that runs and a "
+               "rollout that paused once and finished. One command, <code>spoke-product</code>, checks all "
+               "of it.",
+        "tag": "v0.8",
+    },
 }
-ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png", "VII": "figures/part7/open.png"}
+ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png", "VII": "figures/part7/open.png", "VIII": "figures/part8/open.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:
