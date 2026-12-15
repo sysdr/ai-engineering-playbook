@@ -37,14 +37,14 @@
     <li>Recall@5 is <b>0.80 or higher</b> on the 50 real customer questions in <code>evals/questions.jsonl</code></li>
     <li>Every answered in-scope question carries a citation that passes <code>verify()</code>, and all 10 out-of-scope questions abstain</li>
     <li>A shopper account can never retrieve a staff-only document (<code>test_permissions.py</code> passes)</li>
-    <li>Every request writes a trace with chunk ids, scores, tokens and latency per stage</li>
+    <li>Every request writes a trace with chunk IDs, scores, tokens and latency per stage</li>
   </ul>
 </div>
 
 <h2><span class="sn">19.2</span>The system you will build</h2>
 <p>RAG is two systems that share an index. <b>Ingestion</b> runs whenever a document changes: parse, chunk, embed, store. The <b>query path</b> runs on every question: retrieve, rerank, generate, verify. Blue marks this chapter’s work.</p>
 <figure><img src="figures/fig-arch.png" class="w100"/><figcaption><b>Figure 19.1</b> Spoke’s RAG architecture. ① to ⑥ are the decisions this chapter makes. The permission filter runs <i>inside</i> the index query, and every stage writes to the trace.</figcaption></figure>
-<p>Notice the change feed at the top right. Chapter 18 gave every chunk a stable id and every document a content hash, so editing one article re-embeds one chunk, not the whole help center.</p>
+<p>Notice the change feed at the top right. Chapter 18 gave every chunk a stable ID and every document a content hash, so editing one article re-embeds one chunk, not the whole help center.</p>
 
 <h2><span class="sn">19.3</span>Where RAG breaks</h2>
 <p>A wrong answer is a symptom. Before you change anything, find the stage that failed. Researchers who studied three production RAG systems listed seven recurring failure points (<a href="https://arxiv.org/abs/2401.05856">Barnett et al., 2024</a>). The map below adapts that list to stages you can measure.</p>
@@ -61,7 +61,7 @@
 <tr><td>F7 Unfaithful</td><td>Claim not supported by the cited source</td><td>Citation check, then a judge on a sample</td></tr>
 </tbody></table>
 <div class="callout insight"><div class="callout-h">Insider insight · Read the gap, not the score</div>
-<p>Track recall@50 and recall@5 side by side. A large gap means retrieval found the chunk but ranking buried it, so a reranker will help. Both low means the chunk is bad or missing, and no reranker can fix that. This one comparison stops weeks of tuning the wrong stage.</p></div>
+<p>Track recall@50 and recall@5 side by side. A large gap means retrieval found the chunk, but ranking buried it, so a reranker will help. Both low means the chunk is bad or missing, and no reranker can fix that. This one comparison stops weeks of tuning the wrong stage.</p></div>
 
 <h2><span class="sn">19.4</span>Chunking: keep facts whole</h2>
 <p>A chunk is the unit the index can return. If it holds half a table, the model gets half the facts. Fixed-size chunking cuts wherever the counter lands, often through tables, lists and numbered steps.</p>
@@ -111,7 +111,7 @@
 <li>Overlapping chunks can be near-copies; the model needs only one of them.</li>
 </ol>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Rerank a shortlist</div>
-<p>A cross-encoder reranker reads the question and each chunk together. That is far more accurate than comparing embeddings, and its cost grows with every candidate. Fuse first, rerank the top 50, keep 5, and log rerank time as its own span.</p></div>
+<p>A cross-encoder reranker reads the question and each chunk together. That is far more accurate than comparing embeddings, and its cost grows with every candidate. Fuse first, rerank the top 50, keep 5 and log rerank time as its own span.</p></div>
 
 <h2><span class="sn">19.7</span>Grounded answers</h2>
 <p>Treat the answer step as a small state machine, not one prompt. The model answers only when the evidence is strong, gets one chance to rewrite a weak query, and otherwise abstains on purpose.</p>
@@ -119,7 +119,7 @@
 {{listing:ch19-rag/src/spoke_rag/answer.py:answer|Listing 19.5|Grounded answer with citations}}
 <p>Listing 19.6 wraps it in the state machine from Figure 19.5. Read it next to the figure: each comment names a state.</p>
 {{listing:ch19-rag/src/spoke_rag/answer.py:flow|Listing 19.6|Retrieve, assess, rewrite once, answer, verify}}
-<p><code>verify()</code> is deliberately simple: every cited sentence must point at a real source and share most of its key words with it. It catches invented citations and claims stitched from nowhere. Chapter 39 adds a calibrated model judge on top for the cases word overlap cannot see.</p>
+<p><code>verify()</code> is deliberately simple: every cited sentence must point at a real source and share most of its keywords with it. It catches invented citations and claims stitched from nowhere. Chapter 39 adds a calibrated model judge on top for the cases word overlap cannot see.</p>
 <p>Order matters inside the context. Models use information at the start and end of a long context better than the middle (<a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>). Newer long-context models show the effect less, but ordering costs nothing. Put the best chunk first, keep it to five, and drop near-duplicates.</p>
 <div class="callout security"><div class="callout-h">Security · Filter inside the search, and distrust the sources</div>
 <p>Put the user’s access groups into the index query as a filter. Filtering <i>after</i> the top 5 can leave a shopper with zero results, and the gap itself leaks that hidden notes exist. Retrieved text can also carry instructions, which is why sources sit in <code>&lt;source&gt;</code> tags and the system prompt says they are data.</p></div>

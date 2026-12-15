@@ -44,7 +44,7 @@
 
 <h2><span class="sn">23.2</span>Two kinds of memory</h2>
 <figure><img src="figures/part3/fig23-1.png" class="w100"/><figcaption><b>Figure 23.1</b> Short-term memory (left) is what goes into each request: a summary of older turns plus recent turns verbatim. Long-term memory (right) is a small store of facts per customer, extracted after each turn, filtered, recalled by relevance and visible to the customer.</figcaption></figure>
-<p><b>Short-term memory</b> is the current conversation. It must fit in the context window and, more importantly, in your cost budget. <b>Long-term memory</b> is what survives the conversation. It must be small, correct, and under the customer’s control.</p>
+<p><b>Short-term memory</b> is the current conversation. It must fit in the context window and, more importantly, in your cost budget. <b>Long-term memory</b> is what survives the conversation. It must be small, correct and under the customer’s control.</p>
 
 <h2><span class="sn">23.3</span>A rolling summary</h2>
 <p>Sending the whole history every turn makes turn 100 cost 100 times as much as turn 1, and long contexts get worse at using what is in the middle. The usual fix: keep recent turns word for word, and fold older turns into a short summary.</p>
@@ -56,19 +56,19 @@
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · A summary also helps the cache</div>
 <p>Prompt caching (Chapter 43) only reuses a prefix that did not change. If you trim one old turn every request, the prefix changes every request and nothing is cached. Rolling in halves keeps the same prefix for many turns in a row.</p></div>
 <div class="callout insight"><div class="callout-h">Insider insight · Never summarize identifiers</div>
-<p>Summaries paraphrase, and paraphrase breaks order numbers, part numbers and amounts. The summary prompt tells the model to keep them, but do not rely on it: also keep a plain list of ids mentioned in the chat, copied by code, next to the summary.</p></div>
+<p>Summaries paraphrase, and paraphrase breaks order numbers, part numbers and amounts. The summary prompt tells the model to keep them, but do not rely on it: also keep a plain list of IDs mentioned in the chat, copied by code, next to the summary.</p></div>
 
 <h2><span class="sn">23.4</span>What is worth remembering</h2>
-<p>Good long-term memories are stable facts that change the next answer: which bikes they own, their size, their home store, “prefers email over phone”. Bad ones are moods, one-off questions, anything secret, and anything that reads like an instruction.</p>
+<p>Good long-term memories are stable facts that change the next answer: which bikes they own, their size, their home store, “prefers email over phone”. Bad ones are moods, one-off questions, anything secret and anything that reads like an instruction.</p>
 {{listing:ch23-memory/src/spoke_memory/memory.py:propose|Listing 23.2|Extract, filter, update in place}}
 <ol class="callnotes">
 <li>Secrets are dropped by a pattern check in code, not by asking the model nicely. The extractor prompt also says “not payment details”; the pattern is what actually enforces it.</li>
-<li>A “fact” that gives orders is a planted instruction. It is refused and the attempt is written to the audit log.</li>
+<li>A “fact” that gives orders is a planted instruction. It is refused, and the attempt is written to the audit log.</li>
 <li>A new fact about the same subject replaces the old one, so “56 cm Cadence” replaces “54 cm Cadence” instead of sitting next to it.</li>
 </ol>
 
 <h2><span class="sn">23.5</span>A memory item’s life</h2>
-<figure><img src="figures/part3/fig23-2.png" class="w100"/><figcaption><b>Figure 23.2</b> The states of one memory. Most candidates are kept; secrets and instructions end at Rejected. A newer value updates the item. Deletion wipes the content, resets summaries, and leaves only an audit event behind.</figcaption></figure>
+<figure><img src="figures/part3/fig23-2.png" class="w100"/><figcaption><b>Figure 23.2</b> The states of one memory. Most candidates are kept; secrets and instructions end at Rejected. A newer value updates the item. Deletion wipes the content, resets summaries and leaves only an audit event behind.</figcaption></figure>
 <p>Each item keeps the turn it came from and the date. That lets Spoke say “You mentioned in March that you ride a 56 cm Cadence. Is that still right?” Dated memories can be questioned; undated ones get trusted forever.</p>
 
 <h2><span class="sn">23.6</span>Recall: less is more</h2>
@@ -147,5 +147,5 @@ model calls 9</pre>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Pick one piece of user data your AI feature stores and list every place it is copied. If the list is longer than the places your delete button reaches, you have found your next ticket.</p>
-<p class="next"><b>Next:</b> Chapter 24 puts Spoke in front of people: streaming answers, visible sources, and feedback that links back to the trace.</p>
+<p class="next"><b>Next:</b> Chapter 24 puts Spoke in front of people: streaming answers, visible sources and feedback that links back to the trace.</p>
 </div>

@@ -76,7 +76,7 @@
 <p>A sudden shift in what a model predicts can be a campaign, not a season: someone probing a classifier for wording that routes around a fraud check or into a refund queue. Alerts on prediction mix are worth sending to whoever owns abuse as well as to the model owner.</p></div>
 
 <h2><span class="sn">59.6</span>Retraining</h2>
-<p>An alert does not mean retrain at once. First, look at the tickets behind it. If the new traffic is a real change in what customers ask, label a sample, add it to the training data, retrain, and send the new version through the same gate. If it is a bug upstream, such as a form that started sending empty tickets, fix the bug. If it is a short event like a sale, a temporary rule may be cheaper than a new model.</p>
+<p>An alert does not mean retrain at once. First, look at the tickets behind it. If the new traffic is a real change in what customers ask, label a sample, add it to the training data, retrain and send the new version through the same gate. If it is a bug upstream, such as a form that started sending empty tickets, fix the bug. If it is a short event like a sale, a temporary rule may be cheaper than a new model.</p>
 <p>Whatever you do, the loop is the same: drift alert, investigation, a tracked run, the gate, production. Every step leaves a record, so when someone asks in six months why the router changed in December, the answer is a query, not a guess.</p>
 <p class="realworld"><b>In the wild:</b> MLflow, Weights &amp; Biases and Neptune-style trackers record runs this way, with parameters, metrics, artifacts and the commit. Registries in MLflow, SageMaker and Vertex AI use stages or aliases with approval steps. PSI comes from credit risk, where regulators have long expected lenders to monitor scorecard stability; drift tools such as Evidently and Arize compute it alongside other distance measures.</p>
 
@@ -109,7 +109,7 @@ drift monitor (no labels used; accuracy shown only to check the monitor)
   4         0.000          0.018       0% ok         100%
   5         0.701          0.264       1% ALERT       50%
   6         0.643          0.269       0% ALERT       50%</pre>
-<p>Run ids are random and timings vary; everything else is reproducible.</p>
+<p>Run IDs are random and timings vary; everything else is reproducible.</p>
 <div class="lab-pass"><b>Pass bar:</b> the gate decisions reproduced · lineage found for one run · the effect of a looser gate explained · the milder-drift PSI reported.</div>
 </div>
 
@@ -148,5 +148,5 @@ drift monitor (no labels used; accuracy shown only to check the monitor)
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Add a per-slice check to whatever gate decides your next model or prompt release. Pick the slices your customers would notice, such as intents, languages or plan tiers, and fail the release if any one drops by more than a set amount.</p>
-<p class="next"><b>Next:</b> Chapter 60 answers the question every self-hosting plan starts with: which GPU, how many, and what will it cost per million tokens?</p>
+<p class="next"><b>Next:</b> Chapter 60 answers the question every self-hosting plan starts with: which GPU, how many and what will it cost per million tokens?</p>
 </div>

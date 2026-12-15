@@ -4,7 +4,7 @@
     <div class="co-num">46</div>
   </div>
   <h1 class="ch-title">Online experiments for AI features</h1>
-  <p class="ch-promise">Find out whether a prompt that won offline actually helps customers: a sample size before you start, sticky assignment, a check that the split is honest, a stopping rule that survives peeking, guardrails, and the segment the average hides.</p>
+  <p class="ch-promise">Find out whether a prompt that won offline actually helps customers: a sample size before you start, sticky assignment, a check that the split is honest, a stopping rule that survives peeking, guardrails and the segment the average hides.</p>
   <table class="ch-meta">
     <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
     <tr><td>Before this</td><td>Ch. 39 Evals · Ch. 40 Observability · Ch. 41 LLMOps</td></tr>
@@ -23,7 +23,7 @@
 
 <h2><span class="sn">46.1</span>Why this matters</h2>
 <p class="lead">Prompt v8 teaches Spoke to ask one clarifying question before it answers sizing and product questions: “Which model, and how tall are you?” Offline evals liked it. On day nine of the A/B test, the dashboard says v8 wins, and the team wants to ship. But the two arms are not the same size, and that difference is the real result: the logging for v8 is broken, and the win is an artifact of it.</p>
-<p>Offline evals (Chapter 39) tell you whether a change is correct on the cases you wrote down. They cannot tell you whether customers resolve more problems, wait longer or give up on SMS. Only real traffic can, and real traffic is noisy, so the comparison needs care. This chapter runs Spoke’s first experiment, v5 against v8, and shows the four mistakes that most often turn a test into a confident wrong answer: no plan for its size, a broken split, peeking, and trusting the average.</p>
+<p>Offline evals (Chapter 39) tell you whether a change is correct on the cases you wrote down. They cannot tell you whether customers resolve more problems, wait longer or give up on SMS. Only real traffic can, and real traffic is noisy, so the comparison needs care. This chapter runs Spoke’s first experiment, v5 against v8, and shows the four mistakes that most often turn a test into a confident wrong answer: no plan for its size, a broken split, peeking and trusting the average.</p>
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Gate prompt changes on offline evals</li><li>Roll out with a canary and roll back by label</li></ul></div>
@@ -51,7 +51,7 @@
 <p>Run this before the test, not after. A test sized for +5 points that shows +2 is not evidence that v8 helps a little; it is a test that could not tell. And notice how the duration falls out of traffic: a small shop on Spoke would need months to detect what Spoke &amp; Chain sees in two weeks, which is a good reason to test the big changes and skip the small ones.</p>
 
 <h2><span class="sn">46.4</span>Is the split honest?</h2>
-<p>Assignment uses a hash of the customer id and the experiment name, so a customer sees the same version on every visit, and two experiments do not put the same customers in the same arm. With a 50/50 split the two arms should hold nearly equal numbers. The sample-ratio mismatch (SRM) check measures how far they are apart: a chi-square above 10.8 means a split that uneven would happen by chance less than once in a thousand tests.</p>
+<p>Assignment uses a hash of the customer ID and the experiment name, so a customer sees the same version on every visit, and two experiments do not put the same customers in the same arm. With a 50/50 split the two arms should hold nearly equal numbers. The sample-ratio mismatch (SRM) check measures how far they are apart: a chi-square above 10.8 means a split that uneven would happen by chance less than once in a thousand tests.</p>
 <p>In the broken run, the logger drops some long v8 conversations, the ones where Spoke asked a clarifying question and the customer took a while to answer. Over the run the arms are 8,984 against 8,514, chi-square 12.6. The missing conversations are not random: they are the slow ones, which resolve less often. Removing them makes v8 look better, and the sequential test declares “B wins at look 3”, on day nine. Nothing about that win is real. The SRM check comes first in the readout for this reason, and when it fails nobody reads the rest.</p>
 <div class="callout insight"><div class="callout-h">Insight · An SRM is a bug report</div>
 <p>A failed sample-ratio check almost always means the treatment changed who gets counted: a crash, a timeout in logging, a redirect, bots in one arm, a cache that serves one version. AI features add their own causes, such as long answers that time out the logger or a guard that ends some conversations early. Find the cause before rerunning; the bias it hides is usually the effect you were measuring.</p></div>
@@ -105,7 +105,7 @@ resolved                             61.1% -> 64.1%   B wins at look 3</pre>
 <div class="pit"><div class="pit-s">The test “won” on day three.</div><div class="pit-f">Early looks need a much higher bar. Plan the looks and use sequential bounds.</div></div>
 <div class="pit"><div class="pit-s">The winner disappeared after launch.</div><div class="pit-f">Check the sample ratio. A treatment that changes who gets logged creates fake wins.</div></div>
 <div class="pit"><div class="pit-s">“No significant difference,” so the change is harmless.</div><div class="pit-f">Underpowered tests cannot tell. Size the test for the smallest effect you care about.</div></div>
-<div class="pit"><div class="pit-s">The average went up and one group got worse.</div><div class="pit-f">Name segments in the plan and read them before shipping. Ship per segment when the stories differ.</div></div>
+<div class="pit"><div class="pit-s">The average went up, and one group got worse.</div><div class="pit-f">Name segments in the plan and read them before shipping. Ship per segment when the stories differ.</div></div>
 </div>
 <table class="tools">
 <thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>

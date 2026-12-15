@@ -17,7 +17,7 @@
    <div><b>18.2</b>The system you will build</div><div><b>18.8</b>Freshness and orchestration</div>
    <div><b>18.3</b>Parsing without losing tables</div><div><b>18.9</b>Lab</div>
    <div><b>18.4</b>Change detection</div><div><b>18.10</b>Pitfalls and tools</div>
-   <div><b>18.5</b>Stable chunk ids</div><div><b>18.11</b>Interview lens</div>
+   <div><b>18.5</b>Stable chunk IDs</div><div><b>18.11</b>Interview lens</div>
    <div><b>18.6</b>Near-duplicates</div><div><b>18.12</b>Checkpoint and takeaway</div>
   </div>
 </section>
@@ -28,7 +28,7 @@
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Embed text and store vectors with a payload</li><li>Filter by audience inside the index</li></ul></div>
-  <div><h4>By the end you can</h4><ul><li>Parse HTML into clean, table-preserving Markdown</li><li>Detect new, changed, unchanged and deleted documents</li><li>Give chunks ids that survive re-ingestion</li><li>Find near-duplicates without comparing every pair</li><li>Set and check a freshness SLA</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Parse HTML into clean, table-preserving Markdown</li><li>Detect new, changed, unchanged and deleted documents</li><li>Give chunks IDs that survive re-ingestion</li><li>Find near-duplicates without comparing every pair</li><li>Set and check a freshness SLA</li></ul></div>
 </div>
 
 <div class="success">
@@ -65,8 +65,8 @@
 <li>Documents in the manifest but missing from the source were deleted. A pipeline that only looks at what exists can never notice a deletion.</li>
 </ol>
 
-<h2><span class="sn">18.5</span>Stable chunk ids</h2>
-<p>When one paragraph of an article changes, the other paragraphs’ chunks should keep their ids and their vectors. That only works if a chunk’s id comes from what it is, not from when it was made.</p>
+<h2><span class="sn">18.5</span>Stable chunk IDs</h2>
+<p>When one paragraph of an article changes, the other paragraphs’ chunks should keep their IDs and their vectors. That only works if a chunk’s ID comes from what it is, not from when it was made.</p>
 {{listing:ch18-data-pipelines/src/spoke_ingest/ids.py:chunkid|Listing 18.2|Chunk ids that survive re-ingestion}}
 <p>Three things depend on this. Updates touch only changed chunks. Citations in old conversations still resolve. And the labels in your eval set, which point at chunks, stay valid after the docs team edits an article.</p>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · What the second run costs</div>
@@ -88,7 +88,7 @@
 <ul>
 <li>Copy the access list (here, <code>audience</code>) onto every chunk, every time.</li>
 <li>Treat a permission change as a content change (Listing 18.1, note 1).</li>
-<li>When permissions come from groups, store group ids, not user ids, so one membership change does not rewrite millions of chunks.</li>
+<li>When permissions come from groups, store group IDs, not user IDs, so one membership change does not rewrite millions of chunks.</li>
 </ul>
 <div class="callout security"><div class="callout-h">Security · The 24-hour window</div>
 <p>If permissions sync nightly, a document restricted at 9:00 stays visible to everyone until the next run. For sensitive sources, run the permission sync more often than the content sync, or check permissions again at query time against the source of truth.</p></div>
@@ -112,7 +112,7 @@
 <ol class="steps">
 <li><b>First run.</b> <code>uv run spoke-ingest run</code>. Note chunks embedded and calls.</li>
 <li><b>Second run.</b> Run it again. Calls must be zero.</li>
-<li><b>Edit one section.</b> Change “$59” to “$69” in <code>data/spoke/help/returns-policy.md</code>, run again, and confirm one changed document and one embedded chunk. Then undo the edit.</li>
+<li><b>Edit one section.</b> Change “$59” to “$69” in <code>data/spoke/help/returns-policy.md</code>, run again and confirm one changed document and one embedded chunk. Then undo the edit.</li>
 <li><b>Change a permission.</b> Set <code>audience: staff</code> on one article and confirm it shows as changed.</li>
 <li><b>Find near-duplicates.</b> <code>uv run spoke-ingest dupes --threshold 0.5</code>. Decide, for two pairs, whether to merge them or keep both.</li>
 <li><b>Run the tests.</b> <code>uv run pytest chapters/ch18-data-pipelines</code>.</li>
@@ -128,9 +128,9 @@ chunks embedded 0  reused 0  embedding calls 0</pre>
 
 <h2><span class="sn">18.10</span>Pitfalls and tools</h2>
 <div class="pitfalls">
-<div class="pit"><div class="pit-s">Every document is “changed” on every run.</div><div class="pit-f">You hash something that always changes: raw HTML, a timestamp, a random id. Hash normalized parsed text plus permissions.</div></div>
+<div class="pit"><div class="pit-s">Every document is “changed” on every run.</div><div class="pit-f">You hash something that always changes: raw HTML, a timestamp, a random ID. Hash normalized parsed text plus permissions.</div></div>
 <div class="pit"><div class="pit-s">Deleted pages keep appearing in answers.</div><div class="pit-f">The pipeline never compares the manifest with the source, so it cannot see deletions.</div></div>
-<div class="pit"><div class="pit-s">Eval labels stop matching after a docs edit.</div><div class="pit-f">Chunk ids are counters or UUIDs. Derive them from document, heading and text.</div></div>
+<div class="pit"><div class="pit-s">Eval labels stop matching after a docs edit.</div><div class="pit-f">Chunk IDs are counters or UUIDs. Derive them from document, heading and text.</div></div>
 <div class="pit"><div class="pit-s">A big backfill blocks fresh edits for hours.</div><div class="pit-f">Run backfills in a separate queue with lower priority than live changes.</div></div>
 </div>
 <table class="tools">
@@ -144,16 +144,16 @@ chunks embedded 0  reused 0  embedding calls 0</pre>
 
 <h2><span class="sn">18.11</span>Interview lens</h2>
 <div class="qa"><div class="q">“How do you keep a RAG index in sync with a changing wiki?”</div>
-<div class="a">A manifest of content hashes per document, stable chunk ids derived from content, re-embedding only changed chunks, explicit handling of deletions, and a freshness SLA measured on every run. Trigger on publish webhooks where possible and poll as a fallback.</div></div>
+<div class="a">A manifest of content hashes per document, stable chunk IDs derived from content, re-embedding only changed chunks, explicit handling of deletions, and a freshness SLA measured on every run. Trigger on publish webhooks where possible and poll as a fallback.</div></div>
 <div class="qa"><div class="q">“How do you enforce document permissions in retrieval?”</div>
 <div class="a">Copy the source’s access list into every chunk at ingest, filter inside the index at query time, treat permission changes as content changes, and sync permissions faster than content for sensitive sources.</div></div>
 <div class="qa"><div class="q">“Why not just re-embed everything nightly?”</div>
-<div class="a">It costs money for unchanged text, makes freshness at least a day, and with random ids it breaks citations and eval labels on every run.</div></div>
+<div class="a">It costs money for unchanged text, makes freshness at least a day, and with random IDs it breaks citations and eval labels on every run.</div></div>
 
 <h2><span class="sn">18.12</span>Checkpoint</h2>
 <ol class="quiz">
 <li>Why does the content hash include the audience field?</li>
-<li>What three things break if chunk ids are random?</li>
+<li>What three things break if chunk IDs are random?</li>
 <li>How does MinHash avoid comparing every pair of documents?</li>
 <li>Name a near-duplicate you should <i>not</i> remove, and why.</li>
 <li>Your SLA is 15 minutes and the pipeline runs every 30. What happens, and what do you change?</li>

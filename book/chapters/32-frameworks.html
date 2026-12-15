@@ -57,7 +57,7 @@
 <p>Write tools as plain functions with plain types, as Spoke does, and wrap them for whichever framework you use. Frameworks come and go; tools that hold your business rules should not have to be rewritten each time. The same functions already serve the Chapter 27 loop, the MCP server and LangGraph in this book.</p></div>
 
 <h2><span class="sn">32.4</span>Durable execution</h2>
-<p>The idea fits in one sentence: write down the result of every step before you take the next one, and on a restart, return saved results instead of running finished steps again. The record is called a <b>journal</b> (or event history, or checkpoint). The workflow code is then re-run from the top with the same run id; finished steps replay instantly from the journal, and the first unfinished step runs for real.</p>
+<p>The idea fits in one sentence: write down the result of every step before you take the next one, and on a restart, return saved results instead of running finished steps again. The record is called a <b>journal</b> (or event history, or checkpoint). The workflow code is then re-run from the top with the same run ID; finished steps replay instantly from the journal, and the first unfinished step runs for real.</p>
 {{listing:ch32-frameworks/src/spoke_durable/journal.py:journal|Listing 32.1|A step journal in SQLite}}
 <ol class="callnotes">
 <li>Steps are matched by their order. That only works if the workflow is deterministic: the same code, given the same step results, must call the same steps in the same order. No random choices, no reading the clock, outside a step.</li>
@@ -66,7 +66,7 @@
 </ol>
 {{listing:ch32-frameworks/src/spoke_durable/refund.py:workflow|Listing 32.2|The refund workflow, made durable}}
 <ol class="callnotes">
-<li>The idempotency key is derived from the run id and the step number, so it is the same on every attempt of this step. The payment provider uses it to refuse a duplicate.</li>
+<li>The idempotency key is derived from the run ID and the step number, so it is the same on every attempt of this step. The payment provider uses it to refuse a duplicate.</li>
 </ol>
 <figure><img src="figures/part4/fig32-2.png" class="w100"/><figcaption><b>Figure 32.2</b> A crash after paying. Without a journal, the retry runs every step again and pays twice. With a journal, the resume replays lookup and pay from saved results and runs only the email. Blue steps ran for real; gray steps were replayed.</figcaption></figure>
 <p>The same journal makes the agent loop durable. Each model call and each tool call becomes a step. After a crash at turn 2, the resume replays four saved steps, makes one new model call, and records exactly one refund. For a long agent run, that is the difference between paying for the run once and paying for it after every deploy.</p>
@@ -79,7 +79,7 @@
 <p>There is always a moment after a side effect happens and before the journal records it. Kill the worker there and the resume will run the step again. No framework can make that moment disappear, because the payment provider and your journal are two systems and you cannot write to both at once. What you can do is make the step safe to repeat.</p>
 <p>The fix is an <b>idempotency key</b>: a value that is the same every time this step is attempted, sent along with the request, so the other system can recognize a repeat. Stripe, Adyen, most payment APIs and many internal APIs accept one. Spoke’s demo kills the worker inside the payment step: <code>pay()</code> is called twice, the provider sees the same key, and the customer is paid once. For APIs without idempotency keys, check before you act (“is there already a refund for this order?”) and accept that the check-then-act window is small, not zero.</p>
 <div class="callout security"><div class="callout-h">Security · Retries are actions too</div>
-<p>Every automatic retry of a write is an action nobody approved separately. Make writes idempotent, cap retries, and log each attempt with its key. An agent that retries a failed transfer five times, each with a new key, has made five transfers.</p></div>
+<p>Every automatic retry of a write is an action nobody approved separately. Make writes idempotent, cap retries and log each attempt with its key. An agent that retries a failed transfer five times, each with a new key, has made five transfers.</p></div>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Journal writes are cheap; model calls are not</div>
 <p>A journal write is one small database insert per step, a few milliseconds. A replayed model call saves its full price and latency. For long agent runs, durable execution usually pays for itself the first time a deploy restarts workers mid-run.</p></div>
 
@@ -87,7 +87,7 @@
 <p>LangGraph’s functional API maps onto the same ideas: <code>@task</code> is a journaled step, the checkpointer is the journal, and <code>interrupt()</code> pauses the run until a person answers, which is how human approval works without holding a process open.</p>
 {{listing:ch32-frameworks/src/spoke_durable/lg.py:langgraph|Listing 32.4|Refund workflow in LangGraph}}
 <ol class="callnotes">
-<li>With a checkpointer, each task’s result is saved under the thread id. Invoking the workflow again with the same thread id and no input resumes it; finished tasks are not run again (the test checks <code>pay()</code> was called once).</li>
+<li>With a checkpointer, each task’s result is saved under the thread ID. Invoking the workflow again with the same thread ID and no input resumes it; finished tasks are not run again (the test checks <code>pay()</code> was called once).</li>
 <li>For a large refund, <code>interrupt()</code> stores the state and returns. Hours later, <code>Command(resume=True)</code> continues from that line. Nothing waits in memory meanwhile.</li>
 </ol>
 <p>Use an in-memory checkpointer in tests and a database-backed one (SQLite or Postgres) in production. LangGraph also lets you trade safety for speed with its durability setting: save after every step, in the background, or only at exit. For anything that moves money, save after every step.</p>
@@ -131,11 +131,11 @@ resume: 4 steps replayed, 1 new model call(s), 1 refund recorded</pre>
 
 <h2><span class="sn">32.9</span>Interview lens</h2>
 <div class="qa"><div class="q">“The worker died after charging the card but before saving that it did. What happens on retry?”</div>
-<div class="a">With only a journal, the charge step runs again, so the payment call must be idempotent: send a key that is the same on every attempt of that step, derived from the run id and step. Then the provider returns the first result instead of charging twice. Without a key, I would check for an existing charge before acting.</div></div>
+<div class="a">With only a journal, the charge step runs again, so the payment call must be idempotent: send a key that is the same on every attempt of that step, derived from the run ID and step. Then the provider returns the first result instead of charging twice. Without a key, I would check for an existing charge before acting.</div></div>
 <div class="qa"><div class="q">“Why must durable workflow code be deterministic?”</div>
 <div class="a">On resume, the code re-runs from the top and matches steps to saved results by order. If it takes a different path, saved results are fed to the wrong steps. Randomness, time and external reads go inside steps so their results are saved too.</div></div>
 <div class="qa"><div class="q">“How do you choose an agent framework?”</div>
-<div class="a">By provider fit, fixed versus open paths, run length, and what we can operate and trace. I keep tools framework-free so switching costs stay low, and I add a durable layer when runs are long or wait on people.</div></div>
+<div class="a">By provider fit, fixed versus open paths, run length and what we can operate and trace. I keep tools framework-free so switching costs stay low, and I add a durable layer when runs are long or wait on people.</div></div>
 
 <h2><span class="sn">32.10</span>Checkpoint</h2>
 <ol class="quiz">

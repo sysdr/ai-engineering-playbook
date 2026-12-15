@@ -52,7 +52,7 @@
 <p>The first three changes do not touch the model or the prompt’s instructions, and the gate shows no change in quality for any of them. Retrieve 4 chunks instead of 8: Chapter 21’s evaluation showed recall reaches its ceiling at 4 for Spoke’s help center, so the extra four were paid for and ignored. Cost falls from $18.98 to $14.28. Send only the four tool schemas the current task can use, instead of all nine: $11.86. Cap replies at 120 tokens, which Spoke’s style guide asked for anyway: $11.13.</p>
 <p>Each lever is one field in the request shape, and the simulation replays the same 1,000 conversations with the same seeds for each, so the differences come from the change. A pass rate that stays at 94% with an interval of +0.0% to +0.0% means the changed requests produced the same answers.</p>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · The levers in order</div>
-<p>Work down this list, gating each step: remove what is sent and unused (chunks, tools, history), cap output, cache the stable prefix (Ch. 43), move offline work to batch APIs at about half price, then route by difficulty. Changing the model for everything comes last, because it is the only lever that always changes answers.</p></div>
+<p>Work down this list, gating each step: remove what is sent and unused (chunks, tools, history), cap output, cache the stable prefix (Chapter 43), move offline work to batch APIs at about half price, then route by difficulty. Changing the model for everything comes last, because it is the only lever that always changes answers.</p></div>
 
 <h2><span class="sn">42.4</span>Latency is mostly output</h2>
 <p>A model reads the input in parallel and writes the output one token at a time. Reading 5,000 tokens takes a fraction of a second; writing 220 tokens on a model that writes 85 per second takes over 2.5 seconds. So the 120-token cap, which cut cost by 6%, cut median total time from 3.5 to 2.4 seconds. Removing chunks and tools barely moved latency, because they are input.</p>
@@ -101,7 +101,7 @@ baseline: smart model, 8 chunks  18.98   912ms 3,547ms 6,615ms  94%  -
 
 <h2><span class="sn">42.8</span>Pitfalls and tools</h2>
 <div class="pitfalls">
-<div class="pit"><div class="pit-s">The bill doubled and nobody knows why.</div><div class="pit-f">Cost is not on traces. Record tokens per call and compute cost per conversation, per tenant and per intent (Ch. 45).</div></div>
+<div class="pit"><div class="pit-s">The bill doubled and nobody knows why.</div><div class="pit-f">Cost is not on traces. Record tokens per call and compute cost per conversation, per tenant and per intent (Chapter 45).</div></div>
 <div class="pit"><div class="pit-s">A cheaper model made things more expensive.</div><div class="pit-f">It needed more turns or longer answers. Compare cost per conversation, not price per token.</div></div>
 <div class="pit"><div class="pit-s">Answers got faster on average and slower for some customers.</div><div class="pit-f">The router adds a call before the first token. Watch time to first token and p95, not only the mean.</div></div>
 <div class="pit"><div class="pit-s">A cost cut passed review and quality fell a week later.</div><div class="pit-f">It was not gated. Every cost change runs the same gate as a prompt change.</div></div>
@@ -118,7 +118,7 @@ baseline: smart model, 8 chunks  18.98   912ms 3,547ms 6,615ms  94%  -
 <div class="qa"><div class="q">“Finance says the AI bill must halve next quarter. What do you do first?”</div>
 <div class="a">Measure where tokens go per conversation, from traces. Then cut what is sent and unused: extra chunks, unused tool schemas, long history, uncapped output. Then cache the stable prefix and route easy traffic to a cheaper model. Each change goes through the release gate, so quality is proven, not assumed.</div></div>
 <div class="qa"><div class="q">“Our responses are slow. Should we switch to a faster model?”</div>
-<div class="a">Probably not first. Latency is mostly output length and number of turns. I would cap output, cut agent turns, stream, and measure time to first token and p95 before and after.</div></div>
+<div class="a">Probably not first. Latency is mostly output length and number of turns. I would cap output, cut agent turns, stream and measure time to first token and p95 before and after.</div></div>
 <div class="qa"><div class="q">“How do you know routing didn’t hurt quality?”</div>
 <div class="a">The same golden set and paired comparison as any release: the interval for the pass-rate change has to sit above the margin, and the critical failure modes cannot lose a pass. I would also check the router’s own mistakes on a labeled sample.</div></div>
 
@@ -130,9 +130,9 @@ baseline: smart model, 8 chunks  18.98   912ms 3,547ms 6,615ms  94%  -
 <li>The router’s interval is −0.5% to +0.0%. Would you ship it under a 0.3-point margin?</li>
 <li>Name one lever in your own system that removes tokens without changing answers.</li>
 </ol>
-<p class="mini"><b>Mini-project.</b> Compute cost per conversation for a system you run, from a day of traces. Break it into system prompt, tools, retrieved context, history and output, pick the largest part, cut it, and run your gate before and after.</p>
+<p class="mini"><b>Mini-project.</b> Compute cost per conversation for a system you run, from a day of traces. Break it into system prompt, tools, retrieved context, history and output, pick the largest part, cut it and run your gate before and after.</p>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Add cost per conversation to the dashboard you already watch, computed from token counts on traces. Then find the biggest block of tokens you send on every call and ask whether the model needs it.</p>
-<p class="next"><b>Next:</b> Chapter 43 caches at every layer: the prompt prefix, whole answers, and the data behind them, and measures when a cache saves money and when it serves stale answers.</p>
+<p class="next"><b>Next:</b> Chapter 43 caches at every layer: the prompt prefix, whole answers and the data behind them, and measures when a cache saves money and when it serves stale answers.</p>
 </div>

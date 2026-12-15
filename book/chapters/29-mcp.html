@@ -43,7 +43,7 @@
 </div>
 
 <h2><span class="sn">29.2</span>What MCP is</h2>
-<p>MCP has three roles. A <b>host</b> is the app the person uses, such as Claude, an IDE, or Spoke’s own agent. Inside it, a <b>client</b> holds a connection to one <b>server</b>. The server offers <b>tools</b> (functions the model can call), <b>resources</b> (data the host can read, such as a file or a record) and <b>prompts</b> (templates the user can pick). Most servers in practice are mostly tools.</p>
+<p>MCP has three roles. A <b>host</b> is the app the person uses, such as Claude, an IDE or Spoke’s own agent. Inside it, a <b>client</b> holds a connection to one <b>server</b>. The server offers <b>tools</b> (functions the model can call), <b>resources</b> (data the host can read, such as a file or a record) and <b>prompts</b> (templates the user can pick). Most servers in practice are mostly tools.</p>
 <figure><img src="figures/part4/fig29-1.png" class="w100"/><figcaption><b>Figure 29.1</b> One server, many hosts. Each host runs a client per server. Local servers run as a subprocess over stdio; remote servers speak Streamable HTTP and must check a token on every request. Spoke’s order server is remote, so the right half of this picture is the one to secure.</figcaption></figure>
 <p>There are two transports. <b>stdio</b> starts the server as a local process; it inherits your machine’s permissions and needs no network auth, which is why local servers are both convenient and risky to install. <b>Streamable HTTP</b> serves MCP from a URL, so it can be shared, and it must be protected like any other API.</p>
 <p class="realworld"><b>In the wild:</b> MCP started at Anthropic in late 2024 and is now maintained under the Linux Foundation’s Agentic AI Foundation. Claude, ChatGPT, Gemini, VS Code, Cursor and most agent SDKs speak it, and companies such as GitHub, Stripe, Atlassian and Sentry run official remote servers.</p>
@@ -65,7 +65,7 @@
 {{listing:ch29-mcp/src/spoke_mcp/server.py:tools|Listing 29.1|Spoke’s order tools as an MCP server}}
 <ol class="callnotes">
 <li>Each tool checks for its own scope. Reading orders and moving money are different permissions, even for the same customer.</li>
-<li>The customer id comes from the verified token’s subject, never from an argument. There is no way for a client to say “as customer 87”.</li>
+<li>The customer ID comes from the verified token’s subject, never from an argument. There is no way for a client to say “as customer 87”.</li>
 <li>The refund tool needs <code>orders:write</code>. An app that only shows order status never gets a token that can refund.</li>
 </ol>
 <p>The server reuses the Chapter 27 shop code unchanged. That is the point of MCP: the business logic stays where it was, and the protocol is a thin layer on top. Errors meant for the client are raised as <code>ToolError</code>, so the model sees “this tool needs the orders:write scope” instead of a generic failure.</p>
@@ -81,7 +81,7 @@
 </ol>
 <p>The lab signs tokens with a shared secret so it runs offline. In production you verify against your identity provider’s published keys (JWKS), and the SDK’s <code>AuthSettings</code> with <code>validate_token_resource=True</code> enforces the audience check for you.</p>
 <div class="callout security"><div class="callout-h">Security · Never pass the token through</div>
-<p>If the MCP server calls another API, it must not forward the token it received. That token was minted for the MCP server. Forwarding it turns your server into a confused deputy and breaks the audience check downstream. Exchange it for a new token for the downstream API, or call that API with the server’s own credentials and the user id.</p></div>
+<p>If the MCP server calls another API, it must not forward the token it received. That token was minted for the MCP server. Forwarding it turns your server into a confused deputy and breaks the audience check downstream. Exchange it for a new token for the downstream API, or call that API with the server’s own credentials and the user ID.</p></div>
 
 <h2><span class="sn">29.6</span>Scopes per tool</h2>
 <p>Scopes are how a person grants an app less than everything. Spoke uses two: <code>orders:read</code> for <code>order_status</code>, and <code>orders:write</code> for <code>request_refund</code>. The server requires <code>orders:read</code> for any connection, then each tool checks its own scope. A status widget asks only for read; the support agent asks for both; a person sees exactly that on the consent screen.</p>
@@ -123,7 +123,7 @@
 <h2><span class="sn">29.9</span>Pitfalls and tools</h2>
 <div class="pitfalls">
 <div class="pit"><div class="pit-s">Any valid company token works on the MCP server.</div><div class="pit-f">The audience is not checked. Require the token to be minted for this server’s URL.</div></div>
-<div class="pit"><div class="pit-s">The agent can read other customers’ orders.</div><div class="pit-f">The customer id is a tool argument. Take it from the token subject.</div></div>
+<div class="pit"><div class="pit-s">The agent can read other customers’ orders.</div><div class="pit-f">The customer ID is a tool argument. Take it from the token subject.</div></div>
 <div class="pit"><div class="pit-s">Tests pass, production leaks.</div><div class="pit-f">Tests call the server in memory, where auth never runs. Add HTTP-level tests with real tokens.</div></div>
 <div class="pit"><div class="pit-s">An installed server starts behaving differently.</div><div class="pit-f">Its tool descriptions changed. Pin versions and diff tool lists on every update.</div></div>
 </div>
@@ -137,7 +137,7 @@
 
 <h2><span class="sn">29.10</span>Interview lens</h2>
 <div class="qa"><div class="q">“Who is the caller when an MCP tool runs?”</div>
-<div class="a">The user the access token was issued for, acting through a specific client. The server verifies the token on every request, checks issuer, audience, expiry and scopes, and takes the user id from the token subject. The model never supplies identity.</div></div>
+<div class="a">The user the access token was issued for, acting through a specific client. The server verifies the token on every request, checks issuer, audience, expiry and scopes, and takes the user ID from the token subject. The model never supplies identity.</div></div>
 <div class="qa"><div class="q">“When would you build an MCP server instead of plain function tools?”</div>
 <div class="a">When more than one host or team needs the same tools, or when users bring their own agents. For one agent inside one service, plain tools in-process are simpler; I would still design them so they could become MCP tools later.</div></div>
 <div class="qa"><div class="q">“What are the risks of connecting third-party MCP servers?”</div>

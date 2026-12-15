@@ -9,7 +9,7 @@
     <tr><td>Time</td><td>3 hours, including the lab</td></tr>
     <tr><td>Before this</td><td>Ch. 52 Build a GPT · Ch. 50 Infrastructure for AI services</td></tr>
     <tr><td>Repo</td><td><code>chapters/ch58-serving</code> · package <code>spoke_serve</code></td></tr>
-    <tr><td>Hiring signal</td><td>“Why is LLM serving different from serving a web API?” A strong answer covers the KV cache, memory-bound decoding, continuous batching, and the latency-throughput trade</td></tr>
+    <tr><td>Hiring signal</td><td>“Why is LLM serving different from serving a web API?” A strong answer covers the KV cache, memory-bound decoding, continuous batching and the latency-throughput trade</td></tr>
   </table>
   <div class="ch-toc-h">IN THIS CHAPTER</div>
   <div class="ch-toc">
@@ -41,7 +41,7 @@
 </div>
 
 <h2><span class="sn">58.2</span>Prefill and decode</h2>
-<p>Generating a reply has two phases. Prefill reads the whole prompt in one pass: thousands of tokens processed in parallel, so the GPU’s arithmetic units are busy and the phase is limited by compute. It sets the time to the first token. Decode then produces the reply one token at a time. Each step does very little arithmetic for one sequence, but it has to read every weight of the model from memory. Decode is limited by memory bandwidth, and it sets how fast the reply streams.</p>
+<p>Generating a reply has two phases. Prefill reads the whole prompt in one pass: thousands of tokens processed in parallel, so the GPU’s arithmetic units are busy, and the phase is limited by compute. It sets the time to the first token. Decode then produces the reply one token at a time. Each step does very little arithmetic for one sequence, but it has to read every weight of the model from memory. Decode is limited by memory bandwidth, and it sets how fast the reply streams.</p>
 <p>That asymmetry explains most of serving. A long prompt makes the first token slow. A long reply makes the whole answer slow. And because a decode step reads all the weights anyway, doing it for 32 sequences at once costs little more than doing it for one. Batching is where the money is. Chapter 60 turns this into numbers for real GPUs.</p>
 
 <h2><span class="sn">58.3</span>The KV cache</h2>

@@ -58,7 +58,7 @@
 <figure><img src="figures/part5/fig43-2.png" class="w100"/><figcaption><b>Figure 43.2</b> The same request in two orders. With the timestamp first, the cached prefix changes every time and caching costs 12% more than none. With stable content first, system prompt and tools are read from cache; at 60 chats an hour input cost falls by 44%.</figcaption></figure>
 <p>At 60 chats an hour or more, the stable-first layout hits on every request and cuts input cost by 44%. At 6 chats an hour, gaps between chats often exceed 5 minutes, the hit rate drops to 62% and the saving to 23%. A 1-hour lifetime fixes that, at 100% hits and a 44% saving, because the higher write price is paid rarely. With the timestamp first, the 1-hour lifetime is the worst choice of all: 47% more than no caching, paying the larger write premium on every request.</p>
 <div class="callout insight"><div class="callout-h">Insider insight · Freeze the prefix in code</div>
-<p>Cache hit rates fall silently when someone adds a date, a request id or a user name near the top of a prompt, or builds the tool list from a dictionary whose order changes. Build the cached prefix in one function, test that two requests from different users produce identical bytes, and alert when the cache-read share of input tokens drops.</p></div>
+<p>Cache hit rates fall silently when someone adds a date, a request ID or a username near the top of a prompt, or builds the tool list from a dictionary whose order changes. Build the cached prefix in one function, test that two requests from different users produce identical bytes, and alert when the cache-read share of input tokens drops.</p></div>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Caching speeds up the first token</div>
 <p>Cached tokens do not have to be processed again, so time to first token falls along with cost, most noticeably for long prefixes. For an agent that resends a growing history on every turn, put a second marker after the history so each turn reads the previous one from cache.</p></div>
 
@@ -71,7 +71,7 @@
 </ol>
 <p>A semantic cache goes further: it returns a stored answer for any question whose embedding is close enough. The trouble is that in support, questions that are worded alike often have different answers. “How long do I have to return a bike?” and “Can I return a bike after 30 days?” should share an answer; “Do you ship to Alaska?” and “Do you ship to Canada?” should not. Run <code>spoke-cache semantic</code> on 20 labeled pairs, 10 that should hit and 10 that should not. At 0.99 similarity the cache catches 1 of 10 paraphrases. At 0.95 it catches 1 and also serves 1 wrong answer. At 0.80 it catches 4 and serves 3 wrong answers.</p>
 <div class="callout security"><div class="callout-h">Security · A cache is shared memory</div>
-<p>An answer cache is shared across customers, and across tenants if you are not careful (Ch. 45). Never cache personal answers, include the tenant in every key, and treat cache poisoning as a threat: if one user’s odd question can store an answer that others receive, someone will find out how.</p></div>
+<p>An answer cache is shared across customers, and across tenants if you are not careful (Chapter 45). Never cache personal answers, include the tenant in every key, and treat cache poisoning as a threat: if one user’s odd question can store an answer that others receive, someone will find out how.</p></div>
 
 <h2><span class="sn">43.6</span>Stale answers</h2>
 <p>A cached answer is only as current as the documents it was built from. Spoke’s returns policy changed at hour 82 of the simulated month. With answers keyed on the question alone, a 1-hour lifetime served 2 stale answers, a 24-hour lifetime 67, and a 30-day lifetime 427. Keying on the question plus the version of every document the answer used served none at any lifetime, because the new policy document has a new version and the old answers can no longer be reached.</p>
@@ -108,7 +108,7 @@ TTL  24 h: stale answers after the policy change: key = question only: 67,
 
 <h2><span class="sn">43.8</span>Pitfalls and tools</h2>
 <div class="pitfalls">
-<div class="pit"><div class="pit-s">Caching is on and the bill went up.</div><div class="pit-f">Something changing sits before the cache marker. Move timestamps, ids and names after it, and check <code>cache_read_input_tokens</code>.</div></div>
+<div class="pit"><div class="pit-s">Caching is on, and the bill went up.</div><div class="pit-f">Something changing sits before the cache marker. Move timestamps, IDs and names after it, and check <code>cache_read_input_tokens</code>.</div></div>
 <div class="pit"><div class="pit-s">Hit rate is high at noon and low at night.</div><div class="pit-f">Gaps exceed the cache lifetime. Use the longer lifetime for low-traffic routes.</div></div>
 <div class="pit"><div class="pit-s">A customer got another customer’s order status.</div><div class="pit-f">A personal answer was cached. Block personal questions from the answer cache by rule.</div></div>
 <div class="pit"><div class="pit-s">The new policy is live and Spoke still quotes the old one.</div><div class="pit-f">Answers are keyed by question only. Add document versions to the key.</div></div>
@@ -125,7 +125,7 @@ TTL  24 h: stale answers after the policy change: key = question only: 67,
 <div class="qa"><div class="q">“Would you put a semantic cache in front of a support bot?”</div>
 <div class="a">Only for a reviewed set of public questions, and never for anything personal. In support, similar wording often means a different answer, so any threshold low enough to hit often also hits wrongly. I would get the savings from prompt caching first, which cannot change answers.</div></div>
 <div class="qa"><div class="q">“Prompt caching is on but you see no savings. Why?”</div>
-<div class="a">Usually the prefix changes: a timestamp, a user id or a reordered tool list before the cache marker, or a prefix below the minimum length, or traffic gaps longer than the lifetime. I would check the cache-read tokens per request and diff two prompts byte by byte.</div></div>
+<div class="a">Usually the prefix changes: a timestamp, a user ID or a reordered tool list before the cache marker, or a prefix below the minimum length, or traffic gaps longer than the lifetime. I would check the cache-read tokens per request and diff two prompts byte by byte.</div></div>
 <div class="qa"><div class="q">“How do you stop a cache serving stale policy?”</div>
 <div class="a">Put the version of every source document in the key, so new content means a new key. Lifetimes are a backup, not the mechanism.</div></div>
 

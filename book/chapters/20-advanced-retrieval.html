@@ -9,7 +9,7 @@
     <tr><td>Time</td><td>5 hours, including the lab</td></tr>
     <tr><td>Before this</td><td>Ch. 19 RAG</td></tr>
     <tr><td>Repo</td><td><code>chapters/ch20-advanced-retrieval</code> · package <code>spoke_adv</code></td></tr>
-    <tr><td>Hiring signal</td><td>“Your RAG system misses multi-part questions. What do you try first, and how do you know it worked?”</td></tr>
+    <tr><td>Hiring signal</td><td>“Your RAG system misses multipart questions. What do you try first, and how do you know it worked?”</td></tr>
   </table>
   <div class="ch-toc-h">IN THIS CHAPTER</div>
   <div class="ch-toc">
@@ -28,7 +28,7 @@
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Run hybrid search with a reranker and a trace</li><li>Measure recall@5 and MRR on 50 questions</li></ul></div>
-  <div><h4>By the end you can</h4><ul><li>Sort misses into failure shapes from traces</li><li>Split a multi-part question and fuse the results</li><li>Give chunks the context they lost</li><li>Link documents through the parts and models they mention</li><li>Let the model search again, with a hard budget</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Sort misses into failure shapes from traces</li><li>Split a multipart question and fuse the results</li><li>Give chunks the context they lost</li><li>Link documents through the parts and models they mention</li><li>Let the model search again, with a hard budget</li></ul></div>
 </div>
 
 <div class="success">
@@ -97,7 +97,7 @@
 <figure><img src="figures/part3/fig20-3.png" class="w90"/><figcaption><b>Figure 20.3</b> Agentic retrieval as a state machine. The model only chooses between “enough” and “search for this next”. The code owns the budget and the exits.</figcaption></figure>
 {{listing:ch20-advanced-retrieval/src/spoke_adv/agentic.py:agentic|Listing 20.5|Search until the judge says enough, or the budget runs out}}
 <ol class="callnotes">
-<li>A hard step budget. The model will sometimes ask for “one more search” forever; three steps covers nearly every help-center question.</li>
+<li>A hard step budget. The model will sometimes ask for “one more search” forever; three steps cover nearly every help-center question.</li>
 <li>An unreadable verdict ends the loop and answers with what was found. Never retry in a loop on a parse error.</li>
 </ol>
 <p>Each step costs a search plus a model call, so a three-step question can take 2 to 4 seconds. Route only the questions that need it here (Chapter 21 builds the router), and keep simple questions on the fast path. Chapter 27 turns this loop into a full agent.</p>
@@ -135,10 +135,10 @@ all questions, recall@5 (vector only): plain 0.92  free context 0.90</pre>
 </tbody></table>
 
 <h2><span class="sn">20.11</span>Interview lens</h2>
-<div class="qa"><div class="q">“Your RAG system misses multi-part questions. What do you try first?”</div>
-<div class="a">Confirm from traces that the misses really are multi-part. Then split the question into sub-queries with a small model, keep the original as one query, search each and fuse with RRF. Measure recall on that slice and latency overall, and keep it only if the slice improves without hurting the rest.</div></div>
+<div class="qa"><div class="q">“Your RAG system misses multipart questions. What do you try first?”</div>
+<div class="a">Confirm from traces that the misses really are multipart. Then split the question into sub-queries with a small model, keep the original as one query, search each and fuse with RRF. Measure recall on that slice and latency overall, and keep it only if the slice improves without hurting the rest.</div></div>
 <div class="qa"><div class="q">“When would you use GraphRAG?”</div>
-<div class="a">When answers need documents linked by shared entities, or summaries across a whole corpus. Start with cheap pattern-based entities if the domain has ids. Use model-extracted graphs only when the entities are free-text names, because indexing cost scales with corpus size. If the link exists as a database field, query the database instead.</div></div>
+<div class="a">When answers need documents linked by shared entities, or summaries across a whole corpus. Start with cheap pattern-based entities if the domain has IDs. Use model-extracted graphs only when the entities are free-text names, because indexing cost scales with corpus size. If the link exists as a database field, query the database instead.</div></div>
 <div class="qa"><div class="q">“What is contextual retrieval and what does it cost?”</div>
 <div class="a">Prepending a model-written sentence to each chunk that places it in its document, before embedding and keyword indexing. It is one call per chunk at index time, made cheap with prompt caching and incremental ingestion, and zero cost per query.</div></div>
 

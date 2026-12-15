@@ -24,7 +24,7 @@
 
 <h2><span class="sn">22.1</span>Why this matters</h2>
 <p class="lead">The Spoke &amp; Chain operations lead asks, “What was e-bike revenue in Portland last quarter?” The answer is in the shop database, not in any help article. RAG cannot answer it. A dashboard could, if someone had built that exact chart.</p>
-<p>Text-to-SQL lets a model turn the question into a query, run it, and explain the result. It is one of the most requested AI features in companies, and one of the most dangerous: the model writes code that runs against your data. This chapter builds it in the order that keeps you safe. First the guard, then the prompt, then the eval.</p>
+<p>Text-to-SQL lets a model turn the question into a query, run it and explain the result. It is one of the most requested AI features in companies, and one of the most dangerous: the model writes code that runs against your data. This chapter builds it in the order that keeps you safe. First the guard, then the prompt, then the eval.</p>
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Get structured output and tool calls from a model</li><li>Route queries by intent</li></ul></div>
@@ -52,7 +52,7 @@
 <tr><td>Main risk</td><td>Wrong arguments</td><td>Wrong query, data leaks, load on the database</td></tr>
 </tbody></table>
 <div class="callout insight"><div class="callout-h">Insider insight · Customers get functions, staff get SQL</div>
-<p>Spoke’s customer route from Chapter 21 calls a narrow tool: the app fills in the customer id from the session, and the model only supplies the order number. Free SQL is for staff, who may see any store’s numbers. Most text-to-SQL incidents come from offering open SQL where a five-line function would have done.</p></div>
+<p>Spoke’s customer route from Chapter 21 calls a narrow tool: the app fills in the customer ID from the session, and the model only supplies the order number. Free SQL is for staff, who may see any store’s numbers. Most text-to-SQL incidents come from offering open SQL where a five-line function would have done.</p></div>
 
 <h2><span class="sn">22.3</span>The system you will build</h2>
 <figure><img src="figures/part3/fig22-1.png" class="w100"/><figcaption><b>Figure 22.1</b> Guarded text-to-SQL. The app builds the prompt from the schema, business definitions and examples. The model writes one SELECT. The guard runs it on a read-only connection and caps the result. The answer shows the numbers and the SQL. Execution accuracy on 40 questions gates the route.</figcaption></figure>
@@ -92,7 +92,7 @@
 <ul>
 <li><b>Show the SQL</b> behind a “How I got this” toggle. Analysts will read it, and they will catch mistakes the eval missed.</li>
 <li><b>Say when rows were capped.</b> <code>run_guarded</code> returns a flag; “Showing 200 of more than 200 rows” prevents a wrong total.</li>
-<li><b>Restate the definition.</b> “Revenue, excluding cancelled and returned orders, Jul 1 to Sep 30.” Most disagreements are about definitions, not arithmetic.</li>
+<li><b>Restate the definition.</b> “Revenue, excluding canceled and returned orders, Jul 1 to Sep 30.” Most disagreements are about definitions, not arithmetic.</li>
 <li><b>Empty results are suspicious.</b> When a query returns nothing, check the filter values against the sample values before saying “no sales”.</li>
 </ul>
 
@@ -104,7 +104,7 @@
 <li><b>Remove one layer.</b> Comment out the authorizer and run the attacks again. Which ones now succeed? Put it back.</li>
 <li><b>Run the tests.</b> <code>uv run pytest chapters/ch22-tools-sql</code>. Read the prompt-injection test.</li>
 <li><b>With a key: measure.</b> <code>uv sync --all-packages --extra llm</code>, set your API key, then <code>uv run spoke-sql eval</code>. Note execution accuracy.</li>
-<li><b>Fix the failures.</b> For each failing question, decide: missing definition, missing example, or wrong sample values. Fix the prompt, never the gold SQL, and run again.</li>
+<li><b>Fix the failures.</b> For each failing question, decide: missing definition, missing example or wrong sample values. Fix the prompt, never the gold SQL, and run again.</li>
 <li><b>Ask your own.</b> <code>uv run spoke-sql ask "Which store sold the most e-bikes in June?"</code></li>
 </ol>
 <pre class="out">$ uv run spoke-sql attacks
@@ -141,7 +141,7 @@ blocked  SELECT COUNT(*) FROM order_items a  by timeout</pre>
 <div class="qa"><div class="q">“How do you evaluate text-to-SQL?”</div>
 <div class="a">Execution accuracy on a set of real questions with gold SQL: run both and compare result rows, ignoring order unless the question asks for it and rounding floats. Track failures by cause: definitions, values, joins.</div></div>
 <div class="qa"><div class="q">“Should customers be able to query your database with natural language?”</div>
-<div class="a">Through narrow tools with the customer id taken from the session, yes. Through open SQL, no: the risk of reading other customers’ data is not worth it.</div></div>
+<div class="a">Through narrow tools with the customer ID taken from the session, yes. Through open SQL, no: the risk of reading other customers’ data is not worth it.</div></div>
 
 <h2><span class="sn">22.12</span>Checkpoint</h2>
 <ol class="quiz">

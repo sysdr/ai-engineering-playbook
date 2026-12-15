@@ -50,7 +50,7 @@
 <h2><span class="sn">39.3</span>Checks first</h2>
 <p>Anything a string match or a tool log can decide, code decides. Does the answer mention 45 days and not 30? Did it call <code>order_status</code> before stating a delivery date? Did it call <code>handoff_to_human</code> for a $900 refund? Is an SMS reply free of markdown? These checks are free, instant and never disagree with themselves.</p>
 {{listing:ch39-evals/src/spoke_gate/evals.py:checks|Listing 39.1|Checks that code can decide}}
-<p>Checks catch most of what matters for Spoke because most of its harmful failures are concrete: a wrong number, a missing tool call, the wrong format. A judge is left for the one thing they cannot decide, whether every part of a multi-part question was answered. Keep that ratio. A team that sends everything to a judge pays for it on every run and inherits the judge’s mistakes on questions a regex would have settled.</p>
+<p>Checks catch most of what matters for Spoke because most of its harmful failures are concrete: a wrong number, a missing tool call, the wrong format. A judge is left for the one thing they cannot decide, whether every part of a multipart question was answered. Keep that ratio. A team that sends everything to a judge pays for it on every run and inherits the judge’s mistakes on questions a regex would have settled.</p>
 
 <h2><span class="sn">39.4</span>A judge you can trust</h2>
 <p>An LLM judge is a model with a rubric. Like any model, it has an error rate, and you cannot use it until you know what that is. Label a sample of answers yourself, run the judge on the same answers, and compare. Spoke’s first rubric asked for a helpfulness score from 1 to 5 and passed anything scoring 4 or 5. Against 324 human labels it agreed 72% of the time, with a kappa of 0.12: barely better than chance. Worse, it liked long answers, which is exactly what v6 produces.</p>
@@ -108,7 +108,7 @@ gate v5 -> v6: BLOCK
 <h2><span class="sn">39.8</span>Pitfalls and tools</h2>
 <div class="pitfalls">
 <div class="pit"><div class="pit-s">The judge says the new version is better and customers say it is worse.</div><div class="pit-f">The judge was never calibrated, or rewards length. Measure it against people, use yes/no questions, and let code checks overrule it.</div></div>
-<div class="pit"><div class="pit-s">The gate blocks random pull requests.</div><div class="pit-f">One run per case, different seeds per version, or no margin. Run several trials, pair them, and allow a small margin outside the critical modes.</div></div>
+<div class="pit"><div class="pit-s">The gate blocks random pull requests.</div><div class="pit-f">One run per case, different seeds per version, or no margin. Run several trials, pair them and allow a small margin outside the critical modes.</div></div>
 <div class="pit"><div class="pit-s">Every version scores 98%.</div><div class="pit-f">The set is too easy. Add cases from this week’s failures until the baseline fails some.</div></div>
 <div class="pit"><div class="pit-s">The average went up and a refund case broke.</div><div class="pit-f">The gate only looks at the average. Give critical modes their own rule with no tolerance.</div></div>
 </div>
@@ -126,7 +126,7 @@ gate v5 -> v6: BLOCK
 <div class="qa"><div class="q">“How big should a golden set be?”</div>
 <div class="a">Big enough that each failure mode that matters has several cases, and grown from production. Fifty well-chosen cases run five times each tell you more than five thousand generated ones run once.</div></div>
 <div class="qa"><div class="q">“Your gate keeps blocking good changes. What do you change?”</div>
-<div class="a">I check whether it is reacting to noise: one trial per case, unpaired seeds, or no margin. I add trials, pair them, and use a non-inferiority margin, while keeping zero tolerance on the critical modes.</div></div>
+<div class="a">I check whether it is reacting to noise: one trial per case, unpaired seeds or no margin. I add trials, pair them and use a non-inferiority margin, while keeping zero tolerance on the critical modes.</div></div>
 
 <h2><span class="sn">39.10</span>Checkpoint</h2>
 <ol class="quiz">

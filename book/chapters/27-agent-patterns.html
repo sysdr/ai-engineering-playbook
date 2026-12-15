@@ -23,7 +23,7 @@
 </section>
 
 <h2><span class="sn">27.1</span>Why this matters</h2>
-<p class="lead">A customer writes: “Order 193 arrived but the Switchback is too big. Can I get my money back?” Spoke from Part III can explain the return policy. It cannot look up the order, check the date against the window, or start the refund. Doing those things, in an order the model decides, is what makes Spoke an agent.</p>
+<p class="lead">A customer writes: “Order 193 arrived, but the Switchback is too big. Can I get my money back?” Spoke from Part III can explain the return policy. It cannot look up the order, check the date against the window, or start the refund. Doing those things, in an order the model decides, is what makes Spoke an agent.</p>
 <p>That freedom has a price. Every step the model chooses is a step you did not test, a few hundred more tokens, and one more chance to do something you would not have allowed. This chapter gives you the loop, and then five patterns that are not agents at all. Most production “agents” are one of those five with a good name. Knowing the difference is the most useful judgment in this part of the book.</p>
 
 <div class="beforeafter">
@@ -66,7 +66,7 @@
 <li>An order that belongs to someone else gets exactly the same answer as one that does not exist. Otherwise the agent becomes a way to find out which order numbers are real.</li>
 <li>The return window, the order status and the customer check are enforced inside the tool. The system prompt can mention them, but the prompt is advice; the tool is the law.</li>
 </ol>
-<p>The customer id is not a tool parameter. It comes from the signed-in session, so the model cannot ask about customer 87 by changing an argument. This is the same idea as the row-level filter in Chapter 22, one level up. Chapter 29 does it again with OAuth tokens.</p>
+<p>The customer ID is not a tool parameter. It comes from the signed-in session, so the model cannot ask about customer 87 by changing an argument. This is the same idea as the row-level filter in Chapter 22, one level up. Chapter 29 does it again with OAuth tokens.</p>
 <div class="callout security"><div class="callout-h">Security · The model is a confused deputy</div>
 <p>Your tools act with your service’s authority, on behalf of whoever is typing. Any check you leave to the model, a clever message can talk it out of. Identity, ownership, limits and state checks belong in code that runs on every call, whatever the model says.</p></div>
 <p>Run it and something uncomfortable happens. <code>spoke-agent ask "I want a refund for order 193"</code> looks up the order and requests a refund of $3,514, with nobody’s approval. Every rule in the tool passed: delivered, inside the 30-day window, the customer’s own order. The agent did exactly what it was built to do. What is missing is a rule about <i>who should decide</i>. Chapter 30 adds a procedure and Chapter 37 adds an approval gate; keep this example in mind until then.</p>
@@ -143,7 +143,7 @@ $ uv run spoke-agent ask "I want a refund for order 193"
 <h2><span class="sn">27.11</span>Checkpoint</h2>
 <ol class="quiz">
 <li>Name the three ways the loop in Listing 27.1 can stop, and what each usually means in production.</li>
-<li>Why is the customer id not a parameter of <code>order_status</code>?</li>
+<li>Why is the customer ID not a parameter of <code>order_status</code>?</li>
 <li>Which pattern fits “check every outgoing answer for promises about dates”, and why?</li>
 <li>What is the difference between sectioning and voting?</li>
 <li>The agent refunded $3,514 without asking anyone. Which rule was missing, and where should it live?</li>

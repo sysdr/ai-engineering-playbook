@@ -209,7 +209,7 @@ def f18_1():
     o += path([(266, 104), (296, 104)])
     o += node(302, 74, 150, 60, "Hash compare", "vs manifest", accent=True)
     o += path([(452, 104), (536, 104)], accent=True) + tag(494, 84, "changed", ACCENT, 9.5)
-    o += node(542, 74, 120, 60, "Chunk", "stable ids", accent=True)
+    o += node(542, 74, 120, 60, "Chunk", "stable IDs", accent=True)
     o += path([(662, 104), (690, 104)], accent=True)
     o += node(696, 74, 140, 60, "Embed new", "chunks only", accent=True)
     o += path([(836, 104), (864, 104)], accent=True)
@@ -479,7 +479,7 @@ def f24_1():
     o += msg(90, 90, 330, "POST /api/ask")
     o += msg(124, 330, 530, "search, public only")
     o += msg(152, 530, 330, "5 chunks", muted=True, dashed=True)
-    o += msg(186, 330, 90, "event: meta (trace id)", acc=True)
+    o += msg(186, 330, 90, "event: meta (trace ID)", acc=True)
     o += msg(222, 330, 90, "event: sources", acc=True)
     o += msg(256, 330, 710, "stream(prompt)")
     for i, y in enumerate((284, 318, 352)):

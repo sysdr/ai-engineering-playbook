@@ -4,7 +4,7 @@
     <div class="co-num">16</div>
   </div>
   <h1 class="ch-title">Embeddings and semantic search</h1>
-  <p class="ch-promise">Turn the Spoke &amp; Chain help center into vectors, search it by meaning, and learn exactly where meaning search goes blind.</p>
+  <p class="ch-promise">Turn the Spoke &amp; Chain help center into vectors, search it by meaning and learn exactly where meaning search goes blind.</p>
   <table class="ch-meta">
     <tr><td>Time</td><td>4 to 5 hours, including the lab</td></tr>
     <tr><td>Before this</td><td>Ch. 4 The math you actually need · Ch. 12 Model APIs in real code</td></tr>
@@ -137,7 +137,7 @@ PASS (pass bar: semantic recall@10 >= 0.75)</pre>
 
 <h2><span class="sn">16.10</span>Pitfalls and tools</h2>
 <div class="pitfalls">
-<div class="pit"><div class="pit-s">Search quality fell overnight, with no code change.</div><div class="pit-f">Someone upgraded the embedding model or its provider changed the default version. Pin the model id and compare fingerprints.</div></div>
+<div class="pit"><div class="pit-s">Search quality fell overnight, with no code change.</div><div class="pit-f">Someone upgraded the embedding model or its provider changed the default version. Pin the model ID and compare fingerprints.</div></div>
 <div class="pit"><div class="pit-s">Exact part numbers return the wrong part.</div><div class="pit-f">Meaning search blurs codes (Figure 16.2). Route code-shaped queries to keyword search, or run both (Chapter 19).</div></div>
 <div class="pit"><div class="pit-s">Queries embed badly, documents look fine.</div><div class="pit-f">Some models expect a prefix such as “query:” or a separate query mode. Read the model card; a missing prefix can cost several points of recall.</div></div>
 <div class="pit"><div class="pit-s">Recall is great in testing and poor in production.</div><div class="pit-f">Your test questions were written by someone who had read the articles. Rebuild the set from real search logs.</div></div>
@@ -162,7 +162,7 @@ PASS (pass bar: semantic recall@10 >= 0.75)</pre>
 <h2><span class="sn">16.12</span>Checkpoint</h2>
 <ol class="quiz">
 <li>Why does normalizing vectors let you use a dot product instead of cosine similarity?</li>
-<li>Your ANN recall is 0.99 but retrieval recall is 0.60. Is the index the problem?</li>
+<li>Your ANN recall is 0.99, but retrieval recall is 0.60. Is the index the problem?</li>
 <li>Give two query types where BM25 beats an embedding model, with an example each.</li>
 <li>What breaks if you embed questions with model B and search an index built with model A?</li>
 <li>Why is a similarity cutoff of 0.75 copied from a tutorial a bad idea?</li>

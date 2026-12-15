@@ -103,7 +103,7 @@
 {{listing:ch26-prototyping/src/spoke_capstone/report.py:report|Listing 26.2|One command checks every Part III pass bar}}
 <ol class="callnotes">
 <li>The report always shows one measured improvement, from the naive baseline to your pipeline, so the number has context.</li>
-<li>Answer checks need a model. Offline, they are skipped and the UI runs on the demo stand-in, so the report still runs anywhere.</li>
+<li>Answer checks need a model. Offline, they are skipped, and the UI runs on the demo stand-in, so the report still runs anywhere.</li>
 <li>Each Part III service gets at least one row: retrieval, permissions, SQL guard, memory deletion, voice latency and the streaming UI.</li>
 </ol>
 <div class="lab">
@@ -113,7 +113,7 @@
 <li><b>Run it with a model.</b> Set your key and run <code>uv run spoke-capstone report</code>. Two more rows appear: cited answers and abstentions. Tune the abstain threshold in Chapter 19 until both pass.</li>
 <li><b>Prototype something new.</b> Pick one: invoice drafting from mechanic notes, a “which bike fits me” advisor, or ticket triage. Collect 20 real-looking examples first, then prototype in the fastest tool.</li>
 <li><b>Measure and run a ceiling test.</b> Record pass rate, cost per task, p95 and severe failures, with and without perfect context.</li>
-<li><b>Decide.</b> Run <code>decide()</code> on your numbers and write one paragraph: verdict, reasons, and what would change your mind.</li>
+<li><b>Decide.</b> Run <code>decide()</code> on your numbers and write one paragraph: verdict, reasons and what would change your mind.</li>
 </ol>
 <pre class="out">$ uv run spoke-capstone report --no-answers
 | Pass bar                                 | Result | Evidence                          |

@@ -41,7 +41,7 @@
 </div>
 
 <h2><span class="sn">57.2</span>Teacher and student</h2>
-<p>The teacher is the router: 136,448 parameters, two layers, fine-tuned in Chapter 53. It scores 53.5% on the new-wording test and takes about 15 ms per ticket on one CPU core. The student has 30,824 parameters, one layer, and a smaller context of 48 tokens. Instead of scoring eight intent texts, it reads the ticket once and outputs eight numbers through a small classification head. That design change matters as much as the size: one forward pass instead of eight.</p>
+<p>The teacher is the router: 136,448 parameters, two layers, fine-tuned in Chapter 53. It scores 53.5% on the new-wording test and takes about 15 ms per ticket on one CPU core. The student has 30,824 parameters, one layer and a smaller context of 48 tokens. Instead of scoring eight intent texts, it reads the ticket once and outputs eight numbers through a small classification head. That design change matters as much as the size: one forward pass instead of eight.</p>
 <p>The student starts from random weights. It does not inherit anything from the teacher except what it is taught, which keeps the comparison honest: any accuracy it has came from the labels.</p>
 <figure><img src="figures/part6/fig57-1.png" class="w100"/><figcaption><b>Figure 57.1</b> Distillation. The teacher reads each ticket and produces a probability for every intent. The student learns from those probabilities, which say not only “refund” but also that “returns” was a close second.</figcaption></figure>
 
@@ -67,7 +67,7 @@
 <p>The student takes about 0.2 ms per ticket against the teacher’s 15, about 80 times faster on the same core. Its weights take 128 KB against 553 KB. Most of the speed comes from the single forward pass and the smaller model; the rest comes from not generating any text.</p>
 <p>What it loses is not spread evenly. Overall accuracy hides that some intents survive distillation better than others, and that the student’s mistakes are different from the teacher’s. Before shipping a student, compare per-intent accuracy with the teacher’s and read a sample of the tickets where they disagree. Chapter 59 builds exactly that check into a promotion gate, and the gate rejects the T = 4 student despite its better average.</p>
 <div class="callout cost"><div class="callout-h">Cost · Price the whole pipeline</div>
-<p>Distillation has a cost up front: teacher inference on all the training traffic, training runs, and an evaluation that you will repeat each time the teacher improves. It pays back when volume is high or latency is tight. At a few thousand requests a day, a cheaper hosted model and a cached prompt usually beat building and maintaining your own student.</p></div>
+<p>Distillation has a cost up front: teacher inference on all the training traffic, training runs and an evaluation that you will repeat each time the teacher improves. It pays back when volume is high or latency is tight. At a few thousand requests a day, a cheaper hosted model and a cached prompt usually beat building and maintaining your own student.</p></div>
 
 <h2><span class="sn">57.6</span>When to distill</h2>
 <p>Distill when one narrow task runs at high volume, when the task is stable enough that the student will not need retraining every week, and when you have a strong teacher and unlabeled traffic to label. Spoke’s router fits: eight intents, thousands of tickets, and a teacher that already exists.</p>

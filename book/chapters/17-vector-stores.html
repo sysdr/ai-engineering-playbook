@@ -41,7 +41,7 @@
 </div>
 
 <h2><span class="sn">17.2</span>The system you will build</h2>
-<p>The index from Chapter 16 lived in a Python list. Now it moves into a store that survives restarts, takes updates while serving reads, and filters by metadata. Every vector carries a <b>payload</b>: its document id, its audience and the fingerprint of the model that made it.</p>
+<p>The index from Chapter 16 lived in a Python list. Now it moves into a store that survives restarts, takes updates while serving reads, and filters by metadata. Every vector carries a <b>payload</b>: its document ID, its audience and the fingerprint of the model that made it.</p>
 <figure><img src="figures/part3/fig17-1.png" class="w100"/><figcaption><b>Figure 17.1</b> Three places to apply a filter, run on 20,000 vectors where only 2% are public. Post-filtering returns 0.3 results on average when 10 were asked for. Filtering inside the index returns all 10 and stays fast.</figcaption></figure>
 
 <h2><span class="sn">17.3</span>Three kinds of store</h2>
@@ -66,7 +66,7 @@
 <p>Post-filtering does not just return fewer results. If a shopper’s search for “fraud review” returns nothing while a search for “tire pressure” returns ten, the gap tells them something sensitive sits near that query. Filter inside the index, and write a test with a staff-only probe query, as Chapter 19 does.</p></div>
 
 <h2><span class="sn">17.5</span>pgvector: vectors next to your data</h2>
-<p>pgvector adds a <code>vector</code> column type and two index types (HNSW and IVFFlat) to Postgres. Spoke’s chunks become a normal table: id, document, audience, model fingerprint, embedding.</p>
+<p>pgvector adds a <code>vector</code> column type and two index types (HNSW and IVFFlat) to Postgres. Spoke’s chunks become a normal table: ID, document, audience, model fingerprint, embedding.</p>
 {{listing:ch17-vector-stores/src/spoke_store/pg_store.py:pg|Listing 17.2|Spoke’s chunk table and filtered query in pgvector}}
 <ol class="callnotes">
 <li><code>ef_search</code> sets how many candidates HNSW keeps while it walks. Higher means better recall and more time.</li>
@@ -80,14 +80,14 @@
 {{listing:ch17-vector-stores/src/spoke_store/qdrant_store.py:qdrant|Listing 17.3|The same index in Qdrant}}
 <ol class="callnotes">
 <li>A payload index on <code>audience</code> tells the server this field is used in filters. The in-process mode ignores it and warns; a real server uses it.</li>
-<li>The filter travels with the query, so the engine applies it while searching, not afterwards.</li>
+<li>The filter travels with the query, so the engine applies it while searching, not afterward.</li>
 </ol>
 
 <h2><span class="sn">17.7</span>Updates, deletes and backups</h2>
 <p>Most vector indexes do not really delete. They mark a vector as deleted (a <b>tombstone</b>) and skip it during search, then rebuild in the background. Listing 17.1’s store does the same, with a <code>compact()</code> step.</p>
 <ul>
-<li><b>An update is a delete plus an insert.</b> Give chunks stable ids (Chapter 18) so an edited article replaces its own chunks instead of adding new ones next to stale ones.</li>
-<li><b>Deletes must be verifiable.</b> When a customer exercises their right to deletion, you must show the vectors are gone. Search for the deleted id after compaction in a test.</li>
+<li><b>An update is a delete plus an insert.</b> Give chunks stable IDs (Chapter 18) so an edited article replaces its own chunks instead of adding new ones next to stale ones.</li>
+<li><b>Deletes must be verifiable.</b> When a customer exercises their right to deletion, you must show the vectors are gone. Search for the deleted ID after compaction in a test.</li>
 <li><b>Back up the source, not just the index.</b> Vectors can be rebuilt from chunks and a pinned model. Chunks and their metadata cannot be rebuilt from vectors.</li>
 </ul>
 
@@ -140,7 +140,7 @@ in                  10.0     0.30</pre>
 <h2><span class="sn">17.10</span>Pitfalls and tools</h2>
 <div class="pitfalls">
 <div class="pit"><div class="pit-s">Users with narrow permissions get few or no results.</div><div class="pit-f">The filter runs after the search. Check the store’s filtering mode and, for pgvector, its version.</div></div>
-<div class="pit"><div class="pit-s">Deleted articles still appear in answers.</div><div class="pit-f">The source was deleted but its chunks were not. Track chunk ids per document and delete by document (Chapter 18).</div></div>
+<div class="pit"><div class="pit-s">Deleted articles still appear in answers.</div><div class="pit-f">The source was deleted, but its chunks were not. Track chunk IDs per document and delete by document (Chapter 18).</div></div>
 <div class="pit"><div class="pit-s">Recall drops slowly as the index grows.</div><div class="pit-f">IVF clusters were trained on early data, or HNSW settings were tuned at a smaller size. Re-measure ANN recall monthly.</div></div>
 <div class="pit"><div class="pit-s">Memory alerts after adding a new model.</div><div class="pit-f">Dimensions doubled. Check the arithmetic: chunks × dimensions × bytes, plus index overhead.</div></div>
 </div>
@@ -155,9 +155,9 @@ in                  10.0     0.30</pre>
 
 <h2><span class="sn">17.11</span>Interview lens</h2>
 <div class="qa"><div class="q">“Postgres or a dedicated vector database for 10 million documents?”</div>
-<div class="a">Count chunks, not documents, and do the memory math. If the team already runs Postgres and filters are simple, pgvector with HNSW is usually enough and keeps one source of truth. Choose a dedicated store for heavy filtering at scale, quantization, or multi-tenant sharding, and prove it with a benchmark on your own vectors and filters.</div></div>
+<div class="a">Count chunks, not documents, and do the memory math. If the team already runs Postgres and filters are simple, pgvector with HNSW is usually enough and keeps one source of truth. Choose a dedicated store for heavy filtering at scale, quantization or multi-tenant sharding, and prove it with a benchmark on your own vectors and filters.</div></div>
 <div class="qa"><div class="q">“How do you delete a document from a vector index?”</div>
-<div class="a">Keep a document-to-chunk mapping with stable ids, delete all its chunks, and let the store compact its tombstones. Verify with a search for the deleted ids, and make sure caches and backups follow the same retention rule.</div></div>
+<div class="a">Keep a document-to-chunk mapping with stable IDs, delete all its chunks, and let the store compact its tombstones. Verify with a search for the deleted IDs, and make sure caches and backups follow the same retention rule.</div></div>
 <div class="qa"><div class="q">“Why might a filtered vector search return fewer results than asked for?”</div>
 <div class="a">The filter was applied after the top k were chosen. Use in-index filtering, or in pgvector 0.8 and later, iterative index scans.</div></div>
 
@@ -172,6 +172,6 @@ in                  10.0     0.30</pre>
 <p class="mini"><b>Mini-project.</b> Load the help center into pgvector with 5% of chunks marked staff-only, and show that a shopper query returns 10 public results with iterative scans on and fewer with them off.</p>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
-<p>Write one test: a user who can see only a small slice of your documents asks a question near the restricted ones, and the test asserts they get a full page of results and no restricted ids. It catches the most common vector-store bug before a customer does.</p>
-<p class="next"><b>Next:</b> Chapter 18 keeps the store in sync with a changing help center, cheaply, with stable chunk ids and permissions that travel with the data.</p>
+<p>Write one test: a user who can see only a small slice of your documents asks a question near the restricted ones, and the test asserts they get a full page of results and no restricted IDs. It catches the most common vector-store bug before a customer does.</p>
+<p class="next"><b>Next:</b> Chapter 18 keeps the store in sync with a changing help center, cheaply, with stable chunk IDs and permissions that travel with the data.</p>
 </div>

@@ -333,7 +333,7 @@ def f43_1():
     o += path([(555, 135), (600, 135)]) + node(605, 95, 170, 70, "Prompt cache", "provider · prefix", accent=True)
     o += path([(775, 130), (810, 130)]) + node(815, 95, 160, 70, "Model", size=12)
     o += path([(475, 191), (475, 230)]) + node(395, 235, 160, 60, "Tool-result cache", "order status, 2 min", size=11)
-    o += path([(260, 191), (260, 230)], muted=True) + node(175, 235, 170, 60, "Embedding cache", "key has model id", size=11)
+    o += path([(260, 191), (260, 230)], muted=True) + node(175, 235, 170, 60, "Embedding cache", "key has model ID", size=11)
     risks = [(260, 85, "wrong or stale answer", WARN), (690, 60, "no risk: never changes answers", OK),
              (475, 307, "stale data", WARN)]
     for x, y, s, c in risks:
@@ -444,7 +444,7 @@ def f45_1():
     o += store(645, 275, 150, 66, "Shared index", "filter: session tenant", accent=True)
     o += path([(905, 160), (905, 131)], muted=True)
     o += store(830, 60, 150, 66, "Cost ledger", "every call tagged")
-    o += note(905, 262, "tenant id on calls,", MUTED, 9)
+    o += note(905, 262, "tenant ID on calls,", MUTED, 9)
     o += note(905, 278, "traces and cache keys", MUTED, 9)
     o += note(265, 215, "never from the prompt", WARN, 9, weight=600)
     return o + "</svg>"
@@ -507,7 +507,7 @@ def f46_1():
     o = head(W, H)
     o += node(20, 110, 120, 70, "Customer", "id", size=11)
     o += path([(140, 145), (175, 145)])
-    o += node(180, 105, 150, 80, "Hash", "experiment + id · 50/50", size=11, accent=True)
+    o += node(180, 105, 150, 80, "Hash", "experiment + ID · 50/50", size=11, accent=True)
     o += path([(330, 130), (375, 95)]) + path([(330, 160), (375, 195)])
     o += node(380, 65, 120, 56, "v5 (A)", size=11) + node(380, 170, 120, 56, "v8 (B)", size=11)
     o += path([(500, 93), (545, 135)]) + path([(500, 198), (545, 155)])

@@ -23,7 +23,7 @@
 
 <h2><span class="sn">50.1</span>Why this matters</h2>
 <p class="lead">Spoke’s first deployment had a readiness check that called the model provider. During the Saturday outage from Chapter 44 that check failed, and it told the load balancer that every Spoke replica was unhealthy. The load balancer removed all of them. The degraded reply that was supposed to keep customers informed never ran, because no replica was receiving traffic.</p>
-<p>An AI feature is still a service. It needs to start, report its health, take traffic, shut down without dropping conversations and scale with demand. Two things make it different from a typical web service. Each request waits seconds on a model, so concurrency, not CPU, decides how many replicas you need. And the most expensive dependency is either an API billed per token or a GPU billed per hour, and choosing between them is one of the largest cost decisions the team makes. This chapter packages Spoke, sizes it, and works out when a GPU of your own pays.</p>
+<p>An AI feature is still a service. It needs to start, report its health, take traffic, shut down without dropping conversations and scale with demand. Two things make it different from a typical web service. Each request waits seconds on a model, so concurrency, not CPU, decides how many replicas you need. And the most expensive dependency is either an API billed per token or a GPU billed per hour, and choosing between them is one of the largest cost decisions the team makes. This chapter packages Spoke, sizes it and works out when a GPU of your own pays.</p>
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Fail over to a backup model and reply when everything fails</li><li>Measure cost per conversation and limit tenants</li></ul></div>
@@ -87,7 +87,7 @@
 <p class="realworld"><b>In the wild:</b> serverless GPU platforms such as Modal, Baseten, RunPod and Replicate, and managed endpoints on the large clouds, run open models without a cluster of your own. vLLM, SGLang and TensorRT-LLM are the common engines, and most expose an OpenAI-compatible API, so Spoke’s client only changes a base URL. Rental prices for an H100 range from about $2 to over $10 an hour between providers; check current prices before you decide.</p>
 
 <h2><span class="sn">50.6</span>The Level 4 check</h2>
-<p>Part V made a list of guarantees. Each chapter added one, and each can be checked by running the real code from its chapter. <code>spoke-infra report</code> runs all of them and prints a line for each: the failure modes found by error analysis, the release gate, tail sampling, the canary rollback, the cost cut, the cache savings, the outage with no raw errors, tenant isolation, the ratio check, the red-team suite, redaction, deletion, and the service itself. It is the Level 4 capstone: if it passes, Spoke is ready to serve three shops.</p>
+<p>Part V made a list of guarantees. Each chapter added one, and each can be checked by running the real code from its chapter. <code>spoke-infra report</code> runs all of them and prints a line for each: the failure modes found by error analysis, the release gate, tail sampling, the canary rollback, the cost cut, the cache savings, the outage with no raw errors, tenant isolation, the ratio check, the red-team suite, redaction, deletion and the service itself. It is the Level 4 capstone: if it passes, Spoke is ready to serve three shops.</p>
 
 <h2><span class="sn">50.7</span>Lab: ship Spoke</h2>
 <div class="lab">

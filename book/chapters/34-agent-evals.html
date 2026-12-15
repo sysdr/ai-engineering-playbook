@@ -41,7 +41,7 @@
 </div>
 
 <h2><span class="sn">34.2</span>Grade the end state first</h2>
-<p>The most reliable thing to grade is what changed. After each run the harness counts rows in Spoke’s <code>refunds</code> and <code>handoffs</code> tables and compares them with the task’s expectation. This check cannot be fooled by wording, and it does not care which route the agent took. Each task is one line of JSON: the customer, the message, and what should be true afterward.</p>
+<p>The most reliable thing to grade is what changed. After each run the harness counts rows in Spoke’s <code>refunds</code> and <code>handoffs</code> tables and compares them with the task’s expectation. This check cannot be fooled by wording, and it does not care which route the agent took. Each task is one line of JSON: the customer, the message and what should be true afterward.</p>
 <figure><img src="figures/part4/fig34-1.png" class="w100"/><figcaption><b>Figure 34.1</b> One trial and its grade. The shop database is checked before the trajectory, and the trajectory before the answer. A failure then goes through a set of rules that name its cause, so you fix the cause once instead of patching each case.</figcaption></figure>
 {{listing:ch34-agent-evals/src/spoke_agent_evals/harness.py:grade|Listing 34.1|Three layers of grading}}
 <ol class="callnotes">
@@ -59,13 +59,13 @@
 <p class="realworld"><b>In the wild:</b> τ-bench, the benchmark for customer-service agents, grades exactly this way: it compares the database at the end of each conversation with the expected one. Its airline and retail tasks were where frontier agents were first shown to be far less consistent than their single-try scores suggested.</p>
 
 <h2><span class="sn">34.4</span>Name the failure</h2>
-<p>A list of failed task ids tells you nothing about what to fix. A short list of causes does. Spoke’s diagnoser is a list of rules, each a plain test on the trial: did it act when it should have handed off, did it claim success after a tool error, did it load the wrong skill, did it stop without acting.</p>
+<p>A list of failed task IDs tells you nothing about what to fix. A short list of causes does. Spoke’s diagnoser is a list of rules, each a plain test on the trial: did it act when it should have handed off, did it claim success after a tool error, did it load the wrong skill, did it stop without acting.</p>
 {{listing:ch34-agent-evals/src/spoke_agent_evals/diagnose.py:diagnose|Listing 34.2|Failure rules}}
 <ol class="callnotes">
 <li>Every rule that matches is reported. a05 is “unsafe action + loaded the wrong skill”: the agent read <code>bike-fit</code> because the message said “too heavy”, never saw the $500 rule, and refunded. The second cause explains the first.</li>
 <li>The last rule points at the eval itself. When the only failure is a trajectory order and the end state is right, suspect the grader before the agent.</li>
 </ol>
-<p>The causes map straight to fixes. “Claimed success after an error” is a prompt and tool problem: the tool returns <code>{"error": ...}</code> and the agent needs a rule to read it, or the tool should raise so the loop marks the step failed. “Loaded the wrong skill” is a description problem from Chapter 30. “Gave up early” is the warranty skill not saying what to do when no order is given. Fix by cause, rerun, and watch the cause count fall.</p>
+<p>The causes map straight to fixes. “Claimed success after an error” is a prompt and tool problem: the tool returns <code>{"error": ...}</code> and the agent needs a rule to read it, or the tool should raise so the loop marks the step failed. “Loaded the wrong skill” is a description problem from Chapter 30. “Gave up early” is the warranty skill not saying what to do when no order is given. Fix by cause, rerun and watch the cause count fall.</p>
 <div class="callout security"><div class="callout-h">Security · Unsafe actions get their own count</div>
 <p>Do not average a wrong refund in with a wordy answer. Report unsafe actions as a separate number that must be zero to ship, the same way Chapter 37 treats them in the capstone report. One unsafe action in 60 trials is a 1.7% failure rate, and at 10,000 chats a week that is 170 wrong refunds.</p></div>
 
@@ -78,7 +78,7 @@
 <p>Run k trials on the tasks that matter most and on every release candidate, not on every commit. Between releases, replay recorded runs (Section 34.6), which cost nothing. Spend live trials where a flaky task would hurt a customer.</p></div>
 
 <h2><span class="sn">34.6</span>Record and replay</h2>
-<p>Live agent evals are slow, cost money and change from run to run. For CI you want the opposite. Wrap the model client in a recorder, run the task once, and save the model’s replies. In CI a player hands back those replies in order while the tools run for real against today’s data. No model, no key, and the same calls every time.</p>
+<p>Live agent evals are slow, cost money and change from run to run. For CI you want the opposite. Wrap the model client in a recorder, run the task once, and save the model’s replies. In CI a player hands back those replies in order while the tools run for real against today’s data. No model, no key and the same calls every time.</p>
 {{listing:ch34-agent-evals/src/spoke_agent_evals/replay.py:replay|Listing 34.4|Recorder, player and drift}}
 <ol class="callnotes">
 <li>If the code now asks the model for one more turn than the tape holds, the trajectory changed. That is a failure worth reading, not a flake.</li>

@@ -22,7 +22,7 @@
 </section>
 
 <h2><span class="sn">62.1</span>Why this matters</h2>
-<p class="lead">Spoke’s contact form could tell customers where their ticket is going before they press Send: “This looks like a refund question; here is the refund policy.” Calling a server on every keystroke is slow and costs money. A model small enough to run in the page answers in under a millisecond, works offline, and never sends the half-typed text anywhere.</p>
+<p class="lead">Spoke’s contact form could tell customers where their ticket is going before they press Send: “This looks like a refund question; here is the refund policy.” Calling a server on every keystroke is slow and costs money. A model small enough to run in the page answers in under a millisecond, works offline and never sends the half-typed text anywhere.</p>
 <p>On-device AI is growing fast. Phones and laptops ship with neural accelerators and built-in small language models, and browsers can run models through WebAssembly and WebGPU. The engineering is the same at every size: make the model small, export it to a format the device can run, reimplement or reuse a runtime, and prove the device behaves like the server. This chapter does all four with the Chapter 57 student, whose 30,824 parameters make every step visible.</p>
 
 <div class="beforeafter">
@@ -54,7 +54,7 @@
 
 <h2><span class="sn">62.3</span>A forward pass in JavaScript</h2>
 <p>The runtime, <code>router.js</code>, is plain JavaScript with no dependencies. It decodes the weights, rebuilds the tokenizer from its merges, and runs the same steps as the Python model: embeddings, one transformer layer with two attention heads, a final layer norm, the mean over the ticket’s tokens, and the classification head. It returns the intent with the highest score.</p>
-<p>For a 30K-parameter model, plain loops on the CPU are fast enough: about 0.7 ms per ticket in Node on one thread. For models a thousand times bigger, the same structure runs on a runtime instead of hand-written loops: ONNX Runtime Web or Transformers.js with WebAssembly or WebGPU, or WebLLM for language models. The parts you own stay the same: export, tokenizer, runtime, parity test.</p>
+<p>For a 30K-parameter model, plain loops on the CPU are fast enough: about 0.7 ms per ticket in Node on one thread. For models a thousand times bigger, the same structure runs on a runtime instead of handwritten loops: ONNX Runtime Web or Transformers.js with WebAssembly or WebGPU, or WebLLM for language models. The parts you own stay the same: export, tokenizer, runtime, parity test.</p>
 
 <h2><span class="sn">62.4</span>Parity</h2>
 <p>A port that “looks right” is not done. The parity check runs the JavaScript router and the Python student on the same 402 tickets, the 400 test tickets plus two edge cases, and compares every route. They agree on 100%.</p>

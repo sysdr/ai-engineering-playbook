@@ -23,7 +23,7 @@
 
 <h2><span class="sn">38.1</span>Why this matters</h2>
 <p class="lead">Spoke has been live for a week at Spoke &amp; Chain and two other shops that now use it. It answered about a thousand conversations. Nobody has complained much. In that same week it told dozens of customers the wrong returns window, made up delivery dates, and kept refund requests that should have gone to a person.</p>
-<p>Part IV ended with an agent you can let act. Part V is about running it: knowing what goes wrong, stopping regressions, paying less, staying up, and keeping customers’ data safe. All of it starts here, because every later chapter needs a list of the ways Spoke actually fails. That list cannot come from a benchmark or a brainstorm. It comes from reading what Spoke did, one conversation at a time, and writing down what you see.</p>
+<p>Part IV ended with an agent you can let act. Part V is about running it: knowing what goes wrong, stopping regressions, paying less, staying up and keeping customers’ data safe. All of it starts here, because every later chapter needs a list of the ways Spoke actually fails. That list cannot come from a benchmark or a brainstorm. It comes from reading what Spoke did, one conversation at a time, and writing down what you see.</p>
 
 <div class="beforeafter">
   <div><h4>You can already</h4><ul><li>Grade answers and agent runs with checks and a judge</li><li>Read a trace of tool calls</li></ul></div>
@@ -41,8 +41,8 @@
 </div>
 
 <h2><span class="sn">38.2</span>Read first, then count</h2>
-<p>A trace is the whole record of one conversation: the question, the documents retrieved, the tools called and what they returned, the answer, and any feedback. Spoke already logs these (Chapter 40 makes the logging production-grade). Error analysis is reading them with a notepad. For each trace you write one short note in plain words: “says 30 days but the memo moved bikes to 45”, “never called order_status, made up a date”, “fine”. You do not pick from a list. A list written before reading only finds what you already expected.</p>
-<figure><img src="figures/part5/fig38-1.png" class="w100"/><figcaption><b>Figure 38.1</b> Where error analysis sits in Part V. Traces from production become notes, notes become a ranked taxonomy, and each top failure mode becomes an eval case (Ch. 39) and a fix. The loop runs again after every release, because fixed failures make room for the next ones.</figcaption></figure>
+<p>A trace is the whole record of one conversation: the question, the documents retrieved, the tools called and what they returned, the answer and any feedback. Spoke already logs these (Chapter 40 makes the logging production-grade). Error analysis is reading them with a notepad. For each trace you write one short note in plain words: “says 30 days but the memo moved bikes to 45”, “never called order_status, made up a date”, “fine”. You do not pick from a list. A list written before reading only finds what you already expected.</p>
+<figure><img src="figures/part5/fig38-1.png" class="w100"/><figcaption><b>Figure 38.1</b> Where error analysis sits in Part V. Traces from production become notes, notes become a ranked taxonomy, and each top failure mode becomes an eval case (Chapter 39) and a fix. The loop runs again after every release, because fixed failures make room for the next ones.</figcaption></figure>
 <p>Read the trace the way the customer lived it. Start with what they asked, then what they got, and only then open the tool calls to see why. Write the first thing that is wrong, not every flaw: a trace with a made-up delivery date does not also need a note about tone. One person should read the first batch alone. That person should know the business well enough to spot a wrong policy, and in a small team that is often the product owner, not the engineer.</p>
 <div class="callout insight"><div class="callout-h">Insider insight · The benevolent dictator</div>
 <p>Committees produce taxonomies with 30 vague codes. Teams that get value from error analysis appoint one person who owns the taxonomy and has the final say on what each code means. Others can read and suggest; one person decides. Rotate the role every quarter so the taxonomy does not become one person’s blind spot.</p></div>
@@ -61,7 +61,7 @@
 <h2><span class="sn">38.4</span>How many traces is enough</h2>
 <p>You stop when new traces stop showing new failure modes. Track it as you go: after each trace, count the distinct codes seen so far. The curve rises fast and then goes flat. Spoke saw 3 modes after 10 traces, 5 after 25 and all 8 by trace 34. The next 66 traces changed the counts but not the list. That flat stretch is your evidence that 100 was enough for this week.</p>
 <figure><img src="figures/part5/fig38-2.png" class="w100"/><figcaption><b>Figure 38.2</b> Left: the saturation curve, distinct failure modes seen after k traces. Right: the same failures ranked by count times harm. The first three bars carry 64% of the harm, so they get evals and fixes first.</figcaption></figure>
-<p>Sample on purpose. Pick traces at random for most of the batch, then add traces you know are risky: refund conversations, long sessions, SMS, and anything a customer rated. A purely random sample of a quiet week can miss a rare failure that does real damage. Write down how you sampled, because the next review should be comparable.</p>
+<p>Sample on purpose. Pick traces at random for most of the batch, then add traces you know are risky: refund conversations, long sessions, SMS and anything a customer rated. A purely random sample of a quiet week can miss a rare failure that does real damage. Write down how you sampled, because the next review should be comparable.</p>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Two hours a week</div>
 <p>Reading 100 traces takes about two hours once you have a viewer that shows one conversation per screen. That is the cheapest quality work in this book. Teams that skip it spend the time later, building evals for problems they do not have.</p></div>
 
@@ -141,7 +141,7 @@ too_long             0.72  keep a person on it</pre>
 <li>Why is raw agreement a poor measure for a labeler on mostly clean traces?</li>
 <li>Name a failure in your own product that users would rate well.</li>
 </ol>
-<p class="mini"><b>Mini-project.</b> Take 100 traces from a system you run, or 100 conversations from a public chatbot you use. Write the notes, build the taxonomy, rank it, and write one sentence per top mode on how you would check for it automatically.</p>
+<p class="mini"><b>Mini-project.</b> Take 100 traces from a system you run, or 100 conversations from a public chatbot you use. Write the notes, build the taxonomy, rank it and write one sentence per top mode on how you would check for it automatically.</p>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Block two hours, open your trace store, and read 50 conversations with a notepad. Do not fix anything yet. Group the notes on Tuesday, and bring the top three to your next planning meeting.</p>

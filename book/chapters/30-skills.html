@@ -35,7 +35,7 @@
   <div class="success-h">You are done when</div>
   <ul class="checks">
     <li>With skills, “refund order 193” loads <code>refund-request</code>, looks up the order and hands off to a person; without skills, the same agent refunds directly</li>
-    <li>A $18 refund (order 140) still goes through on its own</li>
+    <li>An $18 refund (order 140) still goes through on its own</li>
     <li><code>spoke-skills lint</code> passes three skills and flags all five problems in the broken one</li>
     <li>The catalog costs about 179 tokens per request instead of 659 for everything</li>
     <li><code>spoke-skills agentsmd book</code> finds both AGENTS.md files and reports them clean</li>
@@ -63,7 +63,7 @@
 <h2><span class="sn">30.4</span>The refund skill</h2>
 {{listing:ch30-skills/skills/refund-request/SKILL.md:all|Listing 30.2|skills/refund-request/SKILL.md}}
 <p>Look at what the description does. It says what the skill handles and then “Use when the customer asks for a refund, a return for money, or a chargeback.” That sentence is the only part the agent sees until it decides to load the skill, so it must contain the words customers actually use. The body is written as numbered steps with the tool names in backticks, the threshold in bold, and the reason next to the rule (“large refunds need a person to approve them”). Models follow rules better when they know why.</p>
-<p>Run it: <code>spoke-skills ask "I want a refund for order 193"</code> now loads the skill, looks up the order, sees $3,514, and calls <code>handoff_to_human</code>. Run the same agent with <code>--no-skills</code> and it refunds directly, as in Chapter 27. A $18 refund for order 140 still goes straight through.</p>
+<p>Run it: <code>spoke-skills ask "I want a refund for order 193"</code> now loads the skill, looks up the order, sees $3,514, and calls <code>handoff_to_human</code>. Run the same agent with <code>--no-skills</code> and it refunds directly, as in Chapter 27. An $18 refund for order 140 still goes straight through.</p>
 <div class="callout security"><div class="callout-h">Security · A skill is advice, not a control</div>
 <p>The handoff rule works only if the model loads the skill and follows it. In Chapter 34 you will measure how often it does not; in one run, a refund request about an e-bike loaded the bike-fit skill instead. Use skills to make good behavior likely, and use the approval gate in Chapter 37 to make bad behavior impossible. Also treat skills from outside your team like code: a skill’s scripts run with the agent’s permissions.</p></div>
 
@@ -121,7 +121,7 @@ $ uv run spoke-skills tokens
 <div class="pitfalls">
 <div class="pit"><div class="pit-s">The agent never loads the skill.</div><div class="pit-f">The description lacks the customer’s words. Add a “Use when …” sentence with the phrases people really type.</div></div>
 <div class="pit"><div class="pit-s">The wrong skill loads.</div><div class="pit-f">Two descriptions overlap. Make each say when <i>not</i> to use it, and add both to your eval set.</div></div>
-<div class="pit"><div class="pit-s">The skill loads but steps get skipped.</div><div class="pit-f">The body is long prose. Use numbered steps, tool names, and the reason next to each rule.</div></div>
+<div class="pit"><div class="pit-s">The skill loads, but steps get skipped.</div><div class="pit-f">The body is long prose. Use numbered steps, tool names and the reason next to each rule.</div></div>
 <div class="pit"><div class="pit-s">Coding agents run commands that no longer exist.</div><div class="pit-f">AGENTS.md went stale. Check its commands and paths in CI.</div></div>
 </div>
 <table class="tools">
@@ -148,7 +148,7 @@ $ uv run spoke-skills tokens
 <li>When would you skip skills and put procedures in the system prompt?</li>
 <li>Name two ways an AGENTS.md goes stale, and how to catch each.</li>
 </ol>
-<p class="mini"><b>Mini-project.</b> Interview someone on a support or ops team about one procedure they do weekly. Write it as a skill with one reference file, lint it, and write five requests that should load it and two that should not.</p>
+<p class="mini"><b>Mini-project.</b> Interview someone on a support or ops team about one procedure they do weekly. Write it as a skill with one reference file, lint it and write five requests that should load it and two that should not.</p>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Add an AGENTS.md to one repo you own, with the exact test command and three things agents must not do. Add a CI step that runs the command from the file. If it fails today, you just found why your coding agent keeps guessing.</p>

@@ -59,7 +59,7 @@
 
 <h2><span class="sn">33.4</span>Compaction</h2>
 <p>Compaction replaces the history with a summary when the window passes a threshold, 70% in Spoke’s runs. Done well, it keeps the facts that matter and drops the bulk. Done with a generic “summarize this conversation” prompt, it keeps what looks important to a summarizer, which is often the latest topic, not the memo from an hour ago.</p>
-<p>Spoke’s compaction prompt says: keep every rule or fact that changes how later tickets must be answered, word for word; list the ticket ids already answered; drop the search results. With it, the memo survives every compaction and both late answers say 45 days. The test suite swaps in “Summarize the work so far briefly.” and both answers go back to 30 days, with the same model and the same history.</p>
+<p>Spoke’s compaction prompt says: keep every rule or fact that changes how later tickets must be answered, word for word; list the ticket IDs already answered; drop the search results. With it, the memo survives every compaction and both late answers say 45 days. The test suite swaps in “Summarize the work so far briefly.” and both answers go back to 30 days, with the same model and the same history.</p>
 <div class="callout cost"><div class="callout-h">Cost &amp; latency · Compaction trades one call for many cheaper ones</div>
 <p>In one session, compaction used 259,682 tokens and peaked at 5,500, against 352,038 tokens for clearing alone. The summary call costs a little; every later call is shorter. It also resets the cached prefix, so compact in large steps, not a little every turn (the same reason Chapter 23 rolls history in halves).</p></div>
 
@@ -150,5 +150,5 @@ clear+notes      30/30        3              done     3548  163056       2/2</pr
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>Pick your longest-running agent or job. Plant one instruction at the start that should change something near the end, run it for real, and check the end. If it fails, you know which kind of memory to add.</p>
-<p class="next"><b>Next:</b> Chapter 34 measures agents properly: outcomes, trajectories, and how often they succeed every time, not just once.</p>
+<p class="next"><b>Next:</b> Chapter 34 measures agents properly: outcomes, trajectories and how often they succeed every time, not just once.</p>
 </div>

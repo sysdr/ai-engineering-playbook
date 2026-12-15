@@ -58,9 +58,9 @@
 
 <h2><span class="sn">44.4</span>A backup model</h2>
 <p>A second provider fails independently, so the chance that both fail on the same request is small. The trick is the time budget: if the primary uses all 12 seconds, there is nothing left for the backup. Spoke gives the primary 6 seconds, including its retries, and the backup whatever remains. With that, the outage answer rate jumps to 99.2% and the day’s errors fall to 5.</p>
-<p>The price is calls: 3.19 per request during the outage, because every request still tries the failing primary, retries it, then moves on. The backup must also be a real product decision, not an afterthought. It needs to pass the same release gate (Ch. 39), its prompt may need its own version (Ch. 41), and its data-handling terms must be acceptable for your customers’ data (Ch. 49).</p>
+<p>The price is calls: 3.19 per request during the outage, because every request still tries the failing primary, retries it, then moves on. The backup must also be a real product decision, not an afterthought. It needs to pass the same release gate (Chapter 39), its prompt may need its own version (Chapter 41), and its data-handling terms must be acceptable for your customers’ data (Chapter 49).</p>
 <div class="callout security"><div class="callout-h">Security · A backup provider is a second data processor</div>
-<p>Failing over sends customer messages to a different company. Check its retention and training terms, its region, and your contracts before you turn it on, and record on the trace which provider answered. A failover that quietly moves European customers’ data to another region is an incident of its own.</p></div>
+<p>Failing over sends customer messages to a different company. Check its retention and training terms, its region and your contracts before you turn it on, and record on the trace which provider answered. A failover that quietly moves European customers’ data to another region is an incident of its own.</p></div>
 
 <h2><span class="sn">44.5</span>Stop calling a provider that is down</h2>
 <p>A circuit breaker counts recent failures. After five in 30 seconds it opens, and for the next 60 seconds every request skips the primary and goes straight to the backup. Then it lets exactly one request through as a probe: if it succeeds the breaker closes, and if it fails the breaker opens for another 60 seconds. Chapter 44’s breaker was in the code from the start; the serving function shows where it sits.</p>
@@ -122,9 +122,9 @@ one call, 60 s timeout                   98.47%          440    4.0      1.00
 <div class="qa"><div class="q">“Your model provider is returning errors on 60% of calls. What does your system do?”</div>
 <div class="a">The breaker opens after a few failures and sends traffic to a backup model that passed the same evals, within the request’s deadline. If both fail, the customer gets a useful message and a ticket. The on-call person checks the runbook, confirms the backup is healthy and does not raise retries.</div></div>
 <div class="qa"><div class="q">“Why not just retry more?”</div>
-<div class="a">Retries help with random, short errors. In an outage they multiply load on a provider that is failing, add latency up to the deadline, and still fail. Bound them by a deadline and a budget, jitter them, and stop calling a provider that is down.</div></div>
+<div class="a">Retries help with random, short errors. In an outage they multiply load on a provider that is failing, add latency up to the deadline, and still fail. Bound them by a deadline and a budget, jitter them and stop calling a provider that is down.</div></div>
 <div class="qa"><div class="q">“What do you alarm on?”</div>
-<div class="a">Answered rate and p95 over short windows and per tenant, breaker state, and the share of traffic served by the backup. Those describe what customers feel and what the system is doing about it.</div></div>
+<div class="a">Answered rate and p95 over short windows and per tenant, breaker state and the share of traffic served by the backup. Those describe what customers feel and what the system is doing about it.</div></div>
 
 <h2><span class="sn">44.10</span>Checkpoint</h2>
 <ol class="quiz">

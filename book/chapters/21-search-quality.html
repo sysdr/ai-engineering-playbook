@@ -110,7 +110,7 @@
 <li><b>Add understanding.</b> <code>uv run spoke-rank eval --understand</code>. Explain in two sentences why it does not help on this eval set.</li>
 <li><b>Write a messy set.</b> Rewrite 10 questions the way customers type them, with typos and slang, and compare both modes on that set.</li>
 <li><b>Break the clicks.</b> In a Python shell, run <code>simulate_clicks</code> with the best page at rank 6 and <code>eta=2</code>. Does weighting still find it? How many sessions does it need?</li>
-<li><b>Add a feature.</b> Add article freshness (days since <code>updated</code>) to <code>features</code>, retrain, and keep it only if held-out nDCG improves.</li>
+<li><b>Add a feature.</b> Add article freshness (days since <code>updated</code>) to <code>features</code>, retrain and keep it only if held-out nDCG improves.</li>
 <li><b>Run the tests.</b> <code>uv run pytest chapters/ch21-search-quality</code>.</li>
 </ol>
 <pre class="out">$ uv run spoke-rank eval

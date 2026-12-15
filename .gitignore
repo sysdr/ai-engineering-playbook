@@ -8,6 +8,7 @@ book/figures/*.png
 book/sample.html
 *.sqlite
 book/part*.html
+book/book.html
 book/*.pdf
 .spoke-mlops/
 dist/

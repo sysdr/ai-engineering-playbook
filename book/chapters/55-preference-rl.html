@@ -22,7 +22,7 @@
 </section>
 
 <h2><span class="sn">55.1</span>Why this matters</h2>
-<p class="lead">Spoke’s router has been live for a month. When it misroutes a ticket, a staff member drags it to the right queue, and the system logs the ticket, the router’s answer and the fix. That log is the most valuable training data Spoke has: real tickets, real mistakes, and the right answer from someone who knows.</p>
+<p class="lead">Spoke’s router has been live for a month. When it misroutes a ticket, a staff member drags it to the right queue, and the system logs the ticket, the router’s answer and the fix. That log is the most valuable training data Spoke has: real tickets, real mistakes and the right answer from someone who knows.</p>
 <p>Supervised fine-tuning can use the right answers. Preference tuning also uses the wrong ones: it teaches the model to prefer the fix over the mistake it actually made. Reinforcement learning goes further and needs no answers at all, only a way to check them. These are the methods behind how frontier models are aligned and taught to reason: RLHF and DPO for preferences, and GRPO with verifiable rewards for math and code. This chapter runs both on the router, and measures what they buy and what they break.</p>
 
 <div class="beforeafter">
@@ -61,7 +61,7 @@
 <h2><span class="sn">55.4</span>When DPO goes wrong</h2>
 <p>DPO only cares about the gap between chosen and rejected. It does not care whether the chosen answer gets more likely or whether both get less likely, with the rejected one falling faster. With a learning rate of 1e-4, the chosen intent’s log probability rises by 3.6 over training, and 70% of the router’s generated answers are still valid intent names. Raise the learning rate to 1e-3 and the picture changes. Log p(chosen) climbs to +4.3 by step 30, then slides back to −0.15 by the end, while the margin keeps growing. Only 2% of generated answers are still an intent name; the rest are fragments.</p>
 <div class="callout insight"><div class="callout-h">Insight · Watch the chosen answer, not just the loss</div>
-<p>A falling DPO loss says the gap is growing. It does not say the model is getting better at saying the right thing. Log the change in log p(chosen) alongside the loss, and check generations, not just scores. If chosen falls, lower the learning rate, raise beta, or add a supervised term on the chosen answers; several published DPO variants do exactly that.</p></div>
+<p>A falling DPO loss says the gap is growing. It does not say the model is getting better at saying the right thing. Log the change in log p(chosen) alongside the loss, and check generations, not just scores. If chosen falls, lower the learning rate, raise beta or add a supervised term on the chosen answers; several published DPO variants do exactly that.</p></div>
 
 <h2><span class="sn">55.5</span>GRPO and verifiable rewards</h2>
 <p>Some answers can be checked by a program. A math answer can be compared with the solution, code can be run against tests, and a routing answer can be compared with the queue staff chose. When a checker exists, you do not need pairs. You need the model to try, and the checker to grade. This is reinforcement learning with verifiable rewards, and GRPO (Group Relative Policy Optimization), introduced by DeepSeek in 2024 and used for DeepSeek-R1, is the most common way to do it.</p>
@@ -151,5 +151,5 @@ answers that are a valid intent: 2%</pre>
 <div class="takeaway">
 <div class="takeaway-h">Take this to work on Monday</div>
 <p>For every reward, judge or automatic grader you use, write down one way a model could score well without doing the job. Then add a check, or a held-out measure, that would catch it.</p>
-<p class="next"><b>Next:</b> Chapter 56 attacks the router’s weak spot, wording it has never seen, from the data side: synthetic tickets, deduplication, and a test set kept clean.</p>
+<p class="next"><b>Next:</b> Chapter 56 attacks the router’s weak spot, wording it has never seen, from the data side: synthetic tickets, deduplication and a test set kept clean.</p>
 </div>
