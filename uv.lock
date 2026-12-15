@@ -24,8 +24,10 @@ members = [
     "spoke-cost",
     "spoke-durable",
     "spoke-embed",
+    "spoke-embtune",
     "spoke-errors",
     "spoke-gate",
+    "spoke-gpt",
     "spoke-guards",
     "spoke-hitl",
     "spoke-incidents",
@@ -34,9 +36,11 @@ members = [
     "spoke-long",
     "spoke-mcp",
     "spoke-memory",
+    "spoke-modeldata",
     "spoke-multi",
     "spoke-obs",
     "spoke-ops",
+    "spoke-prefs",
     "spoke-privacy",
     "spoke-rag",
     "spoke-rank",
@@ -47,6 +51,7 @@ members = [
     "spoke-store",
     "spoke-tenants",
     "spoke-tools",
+    "spoke-tune",
     "spoke-voice",
     "spoke-web",
 ]
@@ -3538,6 +3543,25 @@ requires-dist = [
 provides-extras = ["local", "api"]
 
 [[package]]
+name = "spoke-embtune"
+version = "0.1.0"
+source = { editable = "chapters/ch54-embedding-tuning" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-embed" },
+    { name = "spoke-gpt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+]
+
+[[package]]
 name = "spoke-errors"
 version = "0.1.0"
 source = { editable = "chapters/ch38-error-analysis" }
@@ -3561,6 +3585,21 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
+]
+
+[[package]]
+name = "spoke-gpt"
+version = "0.1.0"
+source = { editable = "chapters/ch52-gpt-from-scratch" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
 ]
 
 [[package]]
@@ -3742,6 +3781,25 @@ requires-dist = [
 ]
 
 [[package]]
+name = "spoke-modeldata"
+version = "0.1.0"
+source = { editable = "chapters/ch56-model-data" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
+]
+
+[[package]]
 name = "spoke-multi"
 version = "0.1.0"
 source = { editable = "chapters/ch31-multi-agent" }
@@ -3809,6 +3867,25 @@ requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-errors", editable = "chapters/ch38-error-analysis" },
     { name = "spoke-gate", editable = "chapters/ch39-evals" },
+]
+
+[[package]]
+name = "spoke-prefs"
+version = "0.1.0"
+source = { editable = "chapters/ch55-preference-rl" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+    { name = "spoke-tune" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
+    { name = "spoke-tune", editable = "chapters/ch53-fine-tuning" },
 ]
 
 [[package]]
@@ -3973,6 +4050,23 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-embed", editable = "chapters/ch16-embeddings" },
+]
+
+[[package]]
+name = "spoke-tune"
+version = "0.1.0"
+source = { editable = "chapters/ch53-fine-tuning" }
+dependencies = [
+    { name = "numpy" },
+    { name = "playbook" },
+    { name = "spoke-gpt" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-gpt", editable = "chapters/ch52-gpt-from-scratch" },
 ]
 
 [[package]]
