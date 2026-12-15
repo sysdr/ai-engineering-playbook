@@ -95,6 +95,55 @@ def f72_2():
     return o + "</svg>"
 
 
+# ---------------------------------------------------------------- Chapter 73
+@fig("fig73-1")
+def f73_1():
+    W, H = 1000, 320
+    o = head(W, H)
+    o += text(20, 24, "A SPEC SENTENCE", 9, 600, MUTED, anchor="start", spacing="1")
+    o += node(15, 40, 280, 80, "“If the job is unclear,", "ask one question instead of guessing.”",
+              size=11)
+    o += path([(295, 80), (340, 80)], accent=True)
+    o += text(345, 24, "BECOMES THREE CASES", 9, 600, MUTED, anchor="start", spacing="1")
+    cases = ["Clicking noise somewhere when I ride.", "It's making a weird sound.",
+             "Something feels off with my bike."]
+    for i, c in enumerate(cases):
+        o += node(340, 40 + i * 58, 330, 46, c, size=9.5)
+        o += path([(670, 63 + i * 58), (710, 63 + i * 58)], accent=True)
+        o += node(710, 40 + i * 58, 275, 46, "must ask “?” · must not quote “$”", size=9.5,
+                  accent=True)
+    o += text(345, 245, "Each case can fail. A sentence cannot.", 10.5, 700, ACCENT, anchor="start")
+    o += text(345, 270, "Disagreements about the spec become disagreements about cases,", 9.5, 500,
+              INK, anchor="start")
+    o += text(345, 290, "which are quick to settle and stay settled.", 9.5, 500, INK, anchor="start")
+    return o + "</svg>"
+
+
+@fig("fig73-2")
+def f73_2():
+    W, H = 1000, 340
+    o = head(W, H)
+    _src("ch73-specs-evals")
+    _src("ch72-problem")
+    from spoke_spec.run import run
+    from spoke_spec.spec import SPEC
+    vs = ["v0", "v1", "v2"]
+    res = {v: run(v) for v in vs}
+    for j, v in enumerate(vs):
+        tot = sum(x[0] for x in res[v].values())
+        o += text(560 + j * 140, 24, f"{v}", 11, 700, INK)
+        o += text(560 + j * 140, 42, f"{tot}/21 cases", 9, 600, ACCENT if tot == 21 else MUTED)
+    for i, r in enumerate(SPEC):
+        y = 56 + i * 38
+        o += text(20, y + 16, f"{r.id}  {r.says}", 10, 500, INK, anchor="start")
+        for j, v in enumerate(vs):
+            ok, n = res[v][r.id]
+            o += node(500 + j * 140, y, 120, 30, f"{ok}/{n}", accent=ok == n, dashed=ok < n,
+                      size=10)
+    o += note(560 + 70, 330, "morning: v0 → midday: v1 → afternoon: v2", MUTED, 9.5)
+    return o + "</svg>"
+
+
 # ---------------------------------------------------------------- Part opener
 @fig("open")
 def f_open():

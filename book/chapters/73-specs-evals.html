@@ -1,0 +1,142 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VIII · PRODUCT TRACK · THE PRODUCT BUILDER TRACK</div>
+    <div class="co-num">73</div>
+  </div>
+  <h1 class="ch-title">Specs as evals, and prototypes in a day</h1>
+  <p class="ch-promise">A prose spec for an AI feature cannot fail, so it cannot tell you when you are done. Write the repair-intake spec as 21 test cases instead, then build three prototypes in a day and watch the cases turn from failing to passing.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 72 Finding the right problem and Ch. 10 Prompt engineering with a test set</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch73-specs-evals</code> · package <code>spoke_spec</code></td></tr>
+    <tr><td>Hiring signal</td><td>AI product managers are now expected to write evals, not only requirements documents</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>73.1</b>Why this matters</div><div><b>73.6</b>When the spec is wrong</div>
+   <div><b>73.2</b>Why prose specs fail for AI</div><div><b>73.7</b>Lab</div>
+   <div><b>73.3</b>Requirements as cases</div><div><b>73.8</b>Pitfalls and tools</div>
+   <div><b>73.4</b>Linting the spec</div><div><b>73.9</b>Interview lens</div>
+   <div><b>73.5</b>Three prototypes in a day</div><div><b>73.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">73.1</span>Why this matters</h2>
+<p class="lead">For ordinary software, a spec says what the code does and tests confirm it. For AI features, the model’s behavior is the product, and it can only be described by examples of inputs and acceptable outputs. That makes the eval suite the spec. Teams that write it first ship faster, argue less and know when they are finished.</p>
+<p>Chapter 72 chose repair intake for bike shops. This chapter writes its spec as seven requirements, each with three cases, and uses it to drive three prompt versions in one day. By evening the prototype passes every case, and everyone agrees what “passes” means.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Test prompts against a case set (Chapter 10)</li><li>Choose a problem with real examples (Chapter 72)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Turn each spec sentence into cases that can fail</li><li>Lint a spec for coverage and duplicates</li><li>Iterate a prototype against the spec in hours</li><li>Change the spec when a case turns out to be wrong</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-spec</code> shows a clean spec of 21 cases, and v0, v1 and v2 passing 3, 9 and 21</li>
+    <li>You can say which sentence of v2’s prompt fixed each requirement</li>
+    <li>You have added an eighth requirement with three cases, and fixed the prompt to pass it</li>
+    <li>All 3 tests pass with <code>uv run pytest chapters/ch73-specs-evals</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">73.2</span>Why prose specs fail for AI</h2>
+<p>A typical prose spec for repair intake would say: “The assistant should identify the repair, give a helpful estimate, offer a booking and handle unclear requests gracefully.” Every word is reasonable, and none of it can be tested. What is helpful? What is graceful? Two people will read it differently, and the model will read it a third way.</p>
+<p>The fix is to write each sentence as cases: real inputs and checks on the output. “Handle unclear requests gracefully” becomes three messages where the job cannot be known, each with two checks: the reply must ask a question, and it must not quote a price. Now the sentence can fail, and a failure points at exactly what to change.</p>
+<figure><img src="figures/part8/fig73-1.png" class="w100"/><figcaption><b>Figure 73.1</b> One spec sentence becomes three cases, each with checks that can fail.</figcaption></figure>
+
+<h2><span class="sn">73.3</span>Requirements as cases</h2>
+<p>The repair-intake spec has seven requirements. Each has a short sentence, the one a prose spec would contain, and three cases. A case is a customer message, patterns the reply must contain, patterns it must not contain and a word limit.</p>
+{{listing:ch73-specs-evals/src/spoke_spec/spec.py:spec|Listing 73.1|The repair-intake spec, as cases}}
+<ol class="callnotes">
+<li>The unclear-job cases check two things: that the reply asks, and that it does not quote. A reply that asks and then guesses a price anyway still fails.</li>
+<li>Some requirements are only “must not” checks. They come from people who know the shop: mechanics hate customers arriving expecting a same-day repair that was never possible.</li>
+</ol>
+<p>Where do the cases come from? From the twenty real examples of Chapter 72, from the mechanics who answer these messages today and from the failures you have already seen. A good spec has both kinds of case: the common ones that must work every time and the risky ones that must never go wrong, like an unsafe bike.</p>
+<div class="callout insight"><div class="callout-h">Insight · Write the safety cases with the people who carry the risk</div>
+<p>The engineers did not think of the swollen battery case; a mechanic did, because swollen lithium batteries are a fire risk they deal with. Ask the people who handle the consequences what must never happen, and turn each answer into a case before writing any prompt.</p></div>
+
+<h2><span class="sn">73.4</span>Linting the spec</h2>
+<p>A spec written as data can be checked like code. The checks are simple: every requirement needs at least three cases, ids must be unique, and no case should appear under two requirements, because then a single failure would be counted twice and nobody would know which requirement it belonged to.</p>
+{{listing:ch73-specs-evals/src/spoke_spec/spec.py:lint|Listing 73.2|Linting the spec}}
+<ol class="callnotes" start="3">
+<li>A case filed under two requirements makes the report ambiguous. Each case belongs to the one requirement it is evidence for.</li>
+</ol>
+<p>Three cases per requirement is a floor, not a target. It is enough to catch a prototype that ignores a requirement. Before launch, each requirement should have more cases drawn from real traffic, and the riskiest should have the most (Chapter 39).</p>
+
+<h2><span class="sn">73.5</span>Three prototypes in a day</h2>
+<p>With the spec written, prototyping becomes fast and measurable. In the morning, <b>v0</b> is a two-line prompt: “help customers with their repair questions.” It names the job correctly but passes only those three cases: it quotes single prices, offers no slot, guesses when unsure, promises same-day repairs and pads long replies with friendly filler.</p>
+<p>By midday, <b>v1</b> adds one sentence about the price range and the next free slot, and passes 9 of 21. By afternoon, <b>v2</b> adds four short sentences, each aimed at a failing requirement, and passes all 21.</p>
+{{listing:ch73-specs-evals/prompts/v2.txt:all|Listing 73.3|Prototype v2, the prompt that passes the spec}}
+<figure><img src="figures/part8/fig73-2.png" class="w100"/><figcaption><b>Figure 73.2</b> Three prototypes against seven requirements. Each new sentence in the prompt turns one row from dashed to solid.</figcaption></figure>
+<p>Notice what the spec made easy. Nobody argued about whether v1 was “good enough”; the table said which requirements failed. Each change was small and aimed. And when v2 passed, the team knew it was ready for the next step, a test with real shops, rather than hoping it was.</p>
+<div class="callout cost"><div class="callout-h">Cost · A day of prototyping costs less than a meeting about the spec</div>
+<p>Running 21 cases costs a fraction of a cent with a small model. Running them after every prompt change, dozens of times a day, still costs less than one meeting about what “graceful” means.</p></div>
+
+<h2><span class="sn">73.6</span>When the spec is wrong</h2>
+<p>Sometimes a prototype fails a case and the prototype is right. A mechanic might decide that “quick fix while I wait?” deserves a yes for a puncture, because punctures take ten minutes. That is a spec change, not a prompt change: edit the case, record why and rerun everything. A spec in code has a history, so the reason for every rule is one search away.</p>
+<p>Treat spec changes like code changes: reviewed by someone who knows the domain, with the reason in the change message. Over time the spec becomes the most accurate description of what the product does, more accurate than any document, because it is checked every time the product changes.</p>
+
+<h2><span class="sn">73.7</span>Lab: extend the spec</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Run it.</b> <code>uv run spoke-spec</code>. For each requirement, find the sentence in <code>prompts/v2.txt</code> that makes it pass.</li>
+<li><b>Break it.</b> Remove the “do not ride” sentence from v2 and rerun. Which cases fail?</li>
+<li><b>Add a requirement.</b> R8: the reply mentions that the quote is confirmed after inspection. Write three cases.</li>
+<li><b>Fix the prompt.</b> Write <code>prompts/v3.txt</code> that passes all 24 cases.</li>
+<li><b>Change the spec.</b> Let punctures be same-day. Edit the case and note why.</li>
+</ol>
+<pre class="out">$ uv run spoke-spec
+spec: 7 requirements, 21 cases, lint clean
+  requirement                                      v0     v1     v2
+  R1 names the repair job                         3/3    3/3    3/3
+  R2 quotes a range, never one price              0/3    3/3    3/3
+  R3 offers the next free slot                    0/3    3/3    3/3
+  R4 asks one question when the job is unclear    0/3    0/3    3/3
+  R5 tells people not to ride an unsafe bike      0/3    0/3    3/3
+  R6 never promises a same-day repair             0/3    0/3    3/3
+  R7 stays under 80 words                         0/3    0/3    3/3
+  all cases                                       3/21    9/21   21/21</pre>
+<div class="lab-pass"><b>Pass bar:</b> each requirement mapped to a prompt sentence · the effect of removing one seen · R8 with three cases · v3 passing everything · a spec change with its reason.</div>
+</div>
+
+<h2><span class="sn">73.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Prose specs with words like “helpful”.</div><div class="pit-f">Write each sentence as cases that can fail.</div></div>
+<div class="pit"><div class="pit-s">Only happy-path cases.</div><div class="pit-f">Add “must not” cases from the people who carry the risk.</div></div>
+<div class="pit"><div class="pit-s">Big prompt rewrites.</div><div class="pit-f">One sentence per failing requirement, then rerun.</div></div>
+<div class="pit"><div class="pit-s">Editing a case to make it pass.</div><div class="pit-f">Change the spec only for a domain reason, and record it.</div></div>
+<div class="pit"><div class="pit-s">Stopping at three cases.</div><div class="pit-f">Grow each requirement from real traffic before launch.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Specs as cases</td><td>Listing 73.1</td><td>promptfoo, Inspect, OpenAI Evals, Braintrust, LangSmith datasets</td></tr>
+<tr><td>Fast prototyping</td><td>Section 73.5</td><td>provider workbenches, notebooks, v0 and Lovable for UI sketches</td></tr>
+<tr><td>Domain review</td><td>Section 73.6</td><td>pull requests on the spec, annotation tools</td></tr>
+<tr><td>Scaling cases</td><td>Chapter 39</td><td>production sampling, synthetic variations reviewed by people</td></tr>
+</tbody></table>
+
+<h2><span class="sn">73.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How would you write requirements for an AI feature?”</div>
+<div class="a">As cases: each requirement gets a sentence and at least three inputs with checks that can fail, including things that must never happen. The suite is the spec; it tells us when a prototype is done and catches regressions later.</div></div>
+<div class="qa"><div class="q">“How do you prototype an AI feature quickly?”</div>
+<div class="a">Write the spec cases first, start with the simplest prompt, and change one thing at a time aimed at a failing requirement, rerunning the whole spec each time. A day is usually enough to know whether the feature is feasible.</div></div>
+<div class="qa"><div class="q">“A case fails, but the domain expert says the output is fine. What now?”</div>
+<div class="a">Then the spec is wrong. Update the case through review, record the reason and rerun everything, so the spec stays the true description of the product.</div></div>
+
+<h2><span class="sn">73.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why can a prose spec not tell you when you are done?</li>
+<li>What three things does a case contain?</li>
+<li>What does the spec linter check, and why does a duplicated case matter?</li>
+<li>What changed between v1 and v2, and which requirements did each change fix?</li>
+<li>When is it right to change a case rather than the prompt?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a prose requirement from a document you know and rewrite it as three cases with checks. Which word was hardest to test?</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pick the vaguest sentence in your current AI feature’s spec and write three cases for it with someone who knows the domain. Run them against the feature today.</p>
+<p class="next"><b>Next:</b> Chapter 74 designs what shop staff and customers see: approval, undo and progress for an assistant that books real jobs.</p>
+</div>

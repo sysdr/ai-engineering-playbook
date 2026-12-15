@@ -86,6 +86,7 @@ members = [
     "spoke-serve",
     "spoke-service",
     "spoke-skills",
+    "spoke-spec",
     "spoke-sql",
     "spoke-store",
     "spoke-tenants",
@@ -4946,6 +4947,21 @@ dependencies = [
 requires-dist = [
     { name = "playbook", editable = "packages/playbook" },
     { name = "spoke-agents", editable = "chapters/ch27-agent-patterns" },
+]
+
+[[package]]
+name = "spoke-spec"
+version = "0.1.0"
+source = { editable = "chapters/ch73-specs-evals" }
+dependencies = [
+    { name = "playbook" },
+    { name = "spoke-problem" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "playbook", editable = "packages/playbook" },
+    { name = "spoke-problem", editable = "chapters/ch72-problem" },
 ]
 
 [[package]]
