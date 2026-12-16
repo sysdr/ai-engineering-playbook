@@ -1,0 +1,145 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART II · LEVEL 1 · WORKING WITH LLMS</div>
+    <div class="co-num">11</div>
+  </div>
+  <h1 class="ch-title">Context engineering</h1>
+  <p class="ch-promise">The model knows only what is in its context window. Decide what goes in, what gets compacted and in what order, with a fixed token budget. Build a budgeter for Spoke’s long chats and measure what each strategy keeps.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2.5 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 10 Prompt engineering with a test set</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch11-context</code> · package <code>spoke_context</code></td></tr>
+    <tr><td>Hiring signal</td><td>“The conversation is longer than the window. What do you do?” is a standard system design follow-up</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>11.1</b>Why this matters</div><div><b>11.6</b>Measuring what survived</div>
+   <div><b>11.2</b>What competes for the window</div><div><b>11.7</b>Lab</div>
+   <div><b>11.3</b>Two strategies that fail</div><div><b>11.8</b>Pitfalls and tools</div>
+   <div><b>11.4</b>Compaction: notes, not transcripts</div><div><b>11.9</b>Interview lens</div>
+   <div><b>11.5</b>The budgeter</div><div><b>11.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">11.1</span>Why this matters</h2>
+<p class="lead">A model cannot look anything up on its own. Everything it uses to answer, the instructions, the policy, what the customer said an hour ago, must be in the context window for that one call. Prompt engineering is about the words of the instructions. Context engineering is about everything around them: which material to include, how to shrink what is too long and where to put each piece.</p>
+<p>Spoke’s chats get long. A customer gives an order number in the first message, then spends thirty exchanges on small talk, a dropped connection and a story about a stolen bike, and only then asks the real question: “How much will you take off my refund if I mail the bike back?” The right answer needs the order number from the start, the $59 rule from the help center and the instructions. This chapter builds a context that keeps all three inside a fixed budget.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Count tokens and explain why long inputs cost more (Chapter 8)</li><li>Write a prompt with role, context in tags and rules (Chapter 10)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>List what competes for the window and rank it</li><li>Compact old conversation into case notes</li><li>Build a context under a hard budget with the parts in a deliberate order</li><li>Audit a context strategy with facts kept, not with vibes</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-context</code> shows the budgeter keeping the order number in 100% of chats</li>
+    <li>You can explain why naive truncation keeps 0% of the instructions</li>
+    <li><code>uv run spoke-context --show 0</code> prints a context you can read top to bottom and defend</li>
+    <li>All 5 tests pass with <code>uv run pytest chapters/ch11-context</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">11.2</span>What competes for the window</h2>
+<p>Five kinds of material compete for space in Spoke’s context. The <b>instructions</b> from Chapter 10 never change between calls. <b>Reference material</b>, sections of help articles, changes with the question. <b>Case facts</b> such as the order number and product are small but critical. The <b>conversation</b> grows with every turn. The <b>question</b> itself is short and must always be there.</p>
+<p>Modern windows are large, often hundreds of thousands of tokens, so it is tempting to send everything. There are three reasons not to. Every token is paid for on every call, so a 30-turn chat resent 30 times costs far more than its length suggests. Long contexts are slower, because the model must read all of them before writing. And accuracy drops with length: models find a fact near the start or end of a long context more reliably than one buried in the middle, and irrelevant material distracts them. The lab uses a small 1,200-token budget so the effects are visible, but the same rules apply at 200,000.</p>
+<div class="callout insight"><div class="callout-h">Insight · A bigger window does not remove the need to choose</div>
+<p>Each time windows grew, teams stuffed them and found answers getting worse, slower and more expensive at the same time. The fix was always the same: send less, but the right less. Treat the window as a budget you allocate, not a bucket you fill.</p></div>
+
+<h2><span class="sn">11.3</span>Two strategies that fail</h2>
+<p>The first common strategy is naive truncation: put everything in order and, when it is too long, cut from the front. Many libraries and quick prototypes do exactly this. With Spoke’s chats it removes the system instructions first, because they come first, then the help sections. At a 1,200-token budget it keeps the instructions in 0% of the 20 test chats and the needed policy fact in 0%.</p>
+<p>The second keeps the instructions, a few help sections and the question, then fills the rest with the newest turns of the conversation. This sounds sensible and is the default in many chat apps. It keeps the instructions every time, but the order number was given dozens of turns earlier, so it survives in 0% of the chats. A reply that asks “Can you give me your order number?” after half an hour of chat is the kind of failure customers screenshot.</p>
+<figure><img src="figures/part2/fig11-1.png" class="w100"/><figcaption><b>Figure 11.1</b> The same chat built three ways under the same budget. Only the budgeter keeps the rules, the policy and the order number.</figcaption></figure>
+
+<h2><span class="sn">11.4</span>Compaction: notes, not transcripts</h2>
+<p>The conversation is the part that grows without limit, so it is the part to shrink. Compaction replaces old turns with something shorter that keeps what matters. The usual approach asks a model to summarize the old turns into a paragraph. That works, and it is what <code>playbook.llm</code> would be used for in production, but prose summaries tend to keep the story and lose the numbers.</p>
+{{listing:ch11-context/src/spoke_context/budget.py:compact|Listing 11.1|Compact old turns into case notes}}
+<ol class="callnotes">
+<li>Keep the customer lines that carry facts: order numbers, amounts and dates. A real system adds product names and anything a tool returned.</li>
+<li>Say how much was left out, so neither the model nor a person reading a log thinks the notes are the whole conversation.</li>
+</ol>
+<p>The notes for an 80-turn chat come out as one line: the order number, product and purchase date, followed by “75 turns of small talk left out”. That is a deliberately simple rule, and it is often better than a summary for support work, because what the reply needs later is almost always a fact. When you do use a model to compact, ask it for structured notes, a list of facts with their sources, and test that the facts survive with the same audit as below.</p>
+
+<h2><span class="sn">11.5</span>The budgeter</h2>
+<p>The budgeter builds the context in a fixed order and fits it to the budget. The parts that must always be present are placed first: instructions, case notes, the last few turns and the question. Then the help sections, best match first, go in as long as they fit. A section that does not fit is skipped, so a smaller, lower-ranked section can still take the remaining room.</p>
+{{listing:ch11-context/src/spoke_context/budget.py:budgeter|Listing 11.2|Build a context in a fixed order under a hard budget}}
+<ol class="callnotes">
+<li>Stable material goes first. Providers cache a repeated prefix and bill it at a fraction of the price, so instructions that never change belong at the top (Chapter 43).</li>
+<li>Older turns are compacted, and the newest few stay verbatim so the reply can follow the thread of the conversation.</li>
+<li>The question goes last, closest to where the model starts writing. Both ends of a context are its most reliable positions.</li>
+<li>Help sections are added in order of relevance until the budget is used. Each is wrapped in a tag with its id, which Part III turns into citations.</li>
+</ol>
+<p>Notice that the help center is split into sections before anything is chosen. A whole article about returns covers five topics; the question needs one. Sending sections instead of articles fits three times as much relevant material into the same budget, and it is the first step toward the chunking that Chapter 19 does properly.</p>
+<div class="callout cost"><div class="callout-h">Cost · The budgeter used two thirds of the budget</div>
+<p>The budgeter’s contexts averaged 796 tokens against the other strategies’ 1,175 to 1,192, and still kept more of what mattered. Across 200,000 messages a month on Sonnet 5.5, the difference of about 390 input tokens per call is roughly $156 a month at this budget, and it grows with every turn customers add.</p></div>
+
+<h2><span class="sn">11.6</span>Measuring what survived</h2>
+<p>A context strategy is tested like a prompt: by cases and checks, not by reading a few examples. The audit builds the context for every chat with every strategy and checks three facts in each: whether the order number from the first turn is there, whether the policy fact needed for the answer is there, and whether the instructions are intact.</p>
+{{listing:ch11-context/src/spoke_context/budget.py:audit|Listing 11.3|Audit each strategy by the facts it kept}}
+<ol class="callnotes">
+<li>The fact from long ago tests compaction.</li>
+<li>The fact from the help center tests selection.</li>
+<li>Intact instructions test ordering and truncation. A context without them is a different product.</li>
+</ol>
+<p>At a 1,200-token budget the budgeter keeps the order number in 100% of chats, the policy fact in 90% and the instructions in 100%, while staying under budget every time. The newest-turns strategy keeps the policy fact in 80% and the order number in none. Naive truncation keeps the order number in 45%, only in chats short enough that it was not cut, and nothing else.</p>
+<figure><img src="figures/part2/fig11-2.png" class="w100"/><figcaption><b>Figure 11.2</b> Share of 20 chats in which each strategy kept each needed fact.</figcaption></figure>
+<p>The missing 10% is worth reading. Two chats ask “Can I swap it for a bigger frame instead?”, and the exchanges article talks about “exchange” and “size”. The word-overlap ranking finds nothing in common, so the right section is never chosen. The budgeter can only keep what selection finds. Part III replaces word overlap with embeddings and hybrid search, and this exact question is one of the cases it must fix.</p>
+
+<h2><span class="sn">11.7</span>Lab: fit a long chat into a small window</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Audit.</b> <code>uv run spoke-context</code>, then <code>--budget 800</code> and <code>--budget 2000</code>. At what budget does naive truncation stop losing the instructions?</li>
+<li><b>Read one.</b> <code>uv run spoke-context --show 0</code>. Mark each block and say why it is where it is.</li>
+<li><b>Break compaction.</b> Add a turn early in a chat where the customer says “the frame size is 56”. Does it survive? Change <code>FACT</code> so it does.</li>
+<li><b>Fix a miss.</b> Find one way to make the “bigger frame” question reach the exchanges section, without editing the article.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch11-context</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-context
+20 chats, average history 1048 tokens; budget 1200 tokens
+strategy           order # kept  policy kept  rules kept  fits  avg tokens
+naive truncation            45%           0%          0%  100%        1175
+newest turns                 0%          80%        100%  100%        1192
+budgeter                   100%          90%        100%  100%         796</pre>
+<div class="lab-pass"><b>Pass bar:</b> the budget where truncation recovers found · a frame-size fact kept by compaction · one fix for the retrieval miss, with the audit rerun.</div>
+</div>
+
+<h2><span class="sn">11.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Letting a library truncate silently from the front.</div><div class="pit-f">Build the context yourself, in a fixed order, with must-keep parts protected.</div></div>
+<div class="pit"><div class="pit-s">Summaries that drop numbers.</div><div class="pit-f">Compact into fact lists and audit that the facts survive.</div></div>
+<div class="pit"><div class="pit-s">Whole documents when one section answers.</div><div class="pit-f">Split by heading and select sections.</div></div>
+<div class="pit"><div class="pit-s">Changing text at the top of the context on every call.</div><div class="pit-f">Keep the prefix stable so it can be cached; put changing parts later.</div></div>
+<div class="pit"><div class="pit-s">Estimating tokens by characters in production.</div><div class="pit-f">Use the provider’s counter for the budget; keep a safety margin.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Counting tokens</td><td>Chapter 8</td><td>provider token-counting endpoints, tiktoken, Hugging Face tokenizers</td></tr>
+<tr><td>Compacting conversations</td><td>Listing 11.1</td><td>provider context-management and compaction features, LangGraph and LlamaIndex memory modules</td></tr>
+<tr><td>Caching stable prefixes</td><td>Listing 11.2</td><td>Anthropic, OpenAI and Google prompt caching (Chapter 43)</td></tr>
+<tr><td>Selecting material</td><td>Section 11.5</td><td>embeddings and rerankers (Chapters 16 and 20)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">11.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“The conversation is longer than the context window. What do you do?”</div>
+<div class="a">Set a token budget below the window, protect the instructions, the latest turns and the question, and compact older turns into structured notes of facts. Fill remaining room with the most relevant reference material. Then audit on real long conversations that the facts a reply needs are still present.</div></div>
+<div class="qa"><div class="q">“Windows are a million tokens now. Why not send everything?”</div>
+<div class="a">Cost, latency and accuracy. Every token is billed on every call, long inputs take longer to process, and models use facts in the middle of long contexts less reliably and get distracted by irrelevant text. A smaller, well-chosen context is usually cheaper, faster and better.</div></div>
+<div class="qa"><div class="q">“In what order do you put things in a prompt?”</div>
+<div class="a">Stable material first, instructions and fixed reference, so the prefix can be cached. Then per-request material, then recent conversation, and the question last. Keep sections clearly tagged so the model can tell instructions from data.</div></div>
+
+<h2><span class="sn">11.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name the five kinds of material that compete for Spoke’s window.</li>
+<li>Why does cutting from the front remove the instructions first?</li>
+<li>Why does the newest-turns strategy lose the order number?</li>
+<li>Why are case notes often better than a prose summary for support chats?</li>
+<li>What caused the budgeter’s 10% of missed policy facts, and which part of the book fixes it?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Replace <code>compact</code> with a model-written summary through <code>playbook.llm</code>, using a <code>FakeLLM</code> in tests. Write a test that fails if the summary loses the order number.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Log the full context of ten real calls in your product and mark each part: instructions, material, history, question. Most teams find something large and useless in there, or something important missing, the first time they look.</p>
+<p class="next"><b>Next:</b> Chapter 12 builds the client every later chapter uses: one interface to any provider, with streaming, retries, caching and a cost log.</p>
+</div>

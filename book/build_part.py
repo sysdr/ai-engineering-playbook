@@ -26,6 +26,32 @@ sys.path.insert(0, str(BOOK))
 from chapters import PARTS, numbered, page_starts  # noqa: E402
 
 PART_TEXT = {
+    "I": {
+        "sub": "Level 0 · Chapters 1 to 7",
+        "lead": "Before Spoke can answer a single customer, you need the ground it stands on. Part I teaches "
+                "what AI can and cannot do, sets up the Python tooling every chapter uses, wraps a flaky model "
+                "call in a service that stays up, and covers the math, the data work and the machine learning "
+                "underneath everything that follows. Every idea is code you run on Spoke &amp; Chain's own data.",
+        "cap": "<b>Part capstone · Foundations you can prove.</b> Assistants compared by checks, with no personal "
+               "data sent; a CLI whose exit codes mean something; a service that fails fast and rarely; gradient "
+               "descent that finds the exact answer; clean data that matches its source; a churn model that beats "
+               "its baseline on a later snapshot; a network that reads 95% of held-out digits. One command, "
+               "<code>spoke-digits report</code>, checks all of it.",
+        "tag": "v0.1",
+    },
+    "II": {
+        "sub": "Level 1 · Chapters 8 to 15",
+        "lead": "Part I gave you the ground. Part II puts a real language model behind Spoke and teaches you to "
+                "drive it like an engineer: know what a token costs, pick a model with numbers, test prompts "
+                "against a case set, budget the context window, wrap every provider in one client, get JSON you "
+                "can trust, read images and PDFs, and run a model on your own machine behind the same interface.",
+        "cap": "<b>Part capstone · A model layer you control.</b> A model chosen by quality, cost and latency on "
+               "the same 30 cases; a prompt that passes its test set; a context that never overflows its budget; "
+               "one client with retries, caching and a cost log; schema-valid JSON on every invoice; answers from "
+               "screenshots and PDFs; a local model that passes the same tests. One command, "
+               "<code>spoke-local report</code>, checks all of it.",
+        "tag": "v0.2",
+    },
     "III": {
         "sub": "Level 2 · Chapters 16 to 26",
         "lead": "Part II taught you to call a model well. Part III turns those calls into features people use: "
@@ -80,8 +106,46 @@ PART_TEXT = {
                "<code>spoke-models report</code>, checks all of it.",
         "tag": "v1.1",
     },
+    "VII": {
+        "sub": "Level 6 · Chapters 64 to 71",
+        "lead": "Parts I to VI taught you to build and run AI systems. Part VII is about the decisions other "
+                "people build on: architecture at a million users, a platform that makes the right way the easy "
+                "way, identity for agents, regulation, safety, research bets, the economics of a feature and "
+                "leading a practice. Every chapter still ends in code you run, because decisions you can test "
+                "are decisions you can defend.",
+        "cap": "<b>Part capstone · A platform proposal you can defend.</b> A design review with no blockers at "
+               "a million users; a golden path every new feature passes; agents with scoped, short-lived "
+               "tokens; a risk register with every system classified; a safety eval that measures both "
+               "harm and over-refusal; a research bet with kill criteria; a feature with positive unit "
+               "economics. One command, <code>spoke-lead report</code>, checks all of it.",
+        "tag": "v1.2",
+    },
+    "VIII": {
+        "sub": "Product track · Chapters 72 to 76",
+        "lead": "Parts I to VII taught you to build AI systems well. Part VIII is about building the right one, "
+                "and getting it into people's hands: choose a problem with twenty real examples, write the "
+                "spec as evals, design approval and undo, price it so every customer gains, and launch it in "
+                "stages with guardrails. The product is Spoke for Shops, sold to independent bike shops.",
+        "cap": "<b>Part capstone · A product shops pay for.</b> A problem worth solving even in the worst case; "
+               "a prototype that passes its whole spec; approvals that catch more by asking less; a price "
+               "above cost for every shop and a feedback loop that cuts errors; a checklist that runs and a "
+               "rollout that paused once and finished. One command, <code>spoke-product</code>, checks all "
+               "of it.",
+        "tag": "v1.3",
+    },
+    "IX": {
+        "sub": "Career · Chapters 77 to 80",
+        "lead": "Everything you built in Parts I to VIII is evidence; Part IX turns it into a job. Learn what each "
+                "interview stage really checks and map a posting to your work, run an AI system design round "
+                "with numbers, build and measure a RAG take-home in an hour, and publish a portfolio where "
+                "every result has a command that reproduces it.",
+        "cap": "<b>Part capstone · Evidence that gets you hired.</b> A gap plan for a real posting; a design "
+               "sized and scored at full marks; a take-home measured and ready to submit; three featured "
+               "projects that pass the lint. One command, <code>spoke-career</code>, checks all of it.",
+        "tag": "v1.4",
+    },
 }
-ART = {"III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png"}
+ART = {"I": "figures/part1/open.png", "II": "figures/part2/open.png", "III": "figures/part3.png", "IV": "figures/part4.png", "V": "figures/part5.png", "VI": "figures/part6.png", "VII": "figures/part7/open.png", "VIII": "figures/part8/open.png", "IX": "figures/part9/open.png"}
 
 
 def snippet(path: pathlib.Path, tag: str) -> str:

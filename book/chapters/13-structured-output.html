@@ -1,0 +1,158 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART II · LEVEL 1 · WORKING WITH LLMS</div>
+    <div class="co-num">13</div>
+  </div>
+  <h1 class="ch-title">Structured outputs and tool calling</h1>
+  <p class="ch-promise">Code cannot read a paragraph. Make the model return JSON that matches a schema, check what the schema cannot, and repair or quarantine the rest. Then turn it around: let the model call your code, and watch Chapter 9’s hardest task become easy.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 12 Model APIs in real code</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch13-structured-output</code> · package <code>spoke_extract</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How do you get reliable JSON out of an LLM?” is a near-universal screening question; “how does tool calling work?” follows it</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>13.1</b>Why this matters</div><div><b>13.6</b>Tool calling</div>
+   <div><b>13.2</b>A schema is a contract</div><div><b>13.7</b>Lab</div>
+   <div><b>13.3</b>Valid is not correct</div><div><b>13.8</b>Pitfalls and tools</div>
+   <div><b>13.4</b>The repair loop</div><div><b>13.9</b>Interview lens</div>
+   <div><b>13.5</b>Strict mode and what it leaves</div><div><b>13.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">13.1</span>Why this matters</h2>
+<p class="lead">Most valuable LLM features end in a database row, an API call or a decision, not a paragraph. That means the model’s output must be data your code can trust: the right fields, the right types and, much harder, the right values. Getting this right is what separates a demo that impresses from a pipeline that runs every night without anyone watching.</p>
+<p>Spoke &amp; Chain’s back office receives supplier invoices as PDFs, emails and pasted tables, in whatever layout each supplier likes. Someone types them into the accounting system. This chapter extracts 40 of them into a schema, measures what each safety layer adds, and then gives Spoke its first tool, the refund calculator that Chapter 9 showed was cheaper and more accurate than the largest model.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Call models through one client and log every call (Chapter 12)</li><li>Write checks that return reasons (Chapter 10)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Define a schema with Pydantic and validate model output against it</li><li>Write business and grounding checks the schema cannot express</li><li>Feed errors back to the model and quarantine what still fails</li><li>Give a model a tool, run the tool-call loop and explain why it helps</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-extract</code> shows 0 wrong-but-accepted invoices with checks on</li>
+    <li>You can explain how 3 invoices passed the schema with wrong values</li>
+    <li>The refund tool gets all 10 of Chapter 9’s refund cases right with the middle model</li>
+    <li>All 10 tests pass with <code>uv run pytest chapters/ch13-structured-output</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">13.2</span>A schema is a contract</h2>
+<p>A schema states exactly what shape the data must have: which fields, which types, which are required and which values are allowed. In Python, Pydantic is the usual way to write one: you declare a class, and it both validates data and produces the JSON Schema that providers accept. One definition serves your code, your tests and the model’s instructions.</p>
+{{listing:ch13-structured-output/src/spoke_extract/schema.py:schema|Listing 13.1|The invoice schema}}
+<ol class="callnotes">
+<li>A date field accepts ISO dates only. “November 19, 2026” fails here, which is what you want: the accounting system needs one format.</li>
+<li>Optional fields default to null. Making a field required that invoices do not always have is the fastest way to get the model to invent one.</li>
+</ol>
+<p>The prompt includes the generated JSON Schema and three rules that prevent most format errors: ISO dates, plain numbers and null for anything the invoice does not state. That last rule matters more than it looks. A model asked to fill every field will fill every field, even when the answer is not there.</p>
+
+<h2><span class="sn">13.3</span>Valid is not correct</h2>
+<p>The naive version asks once and calls <code>json.loads</code> on the reply. On the 40 invoices it accepts only 26. The other 14 fail on format: JSON wrapped in a Markdown code fence, a friendly “Here is the extracted invoice:” before it, a total written as “$1,349.34”, a date written out in words, or a missing due date on the email-style invoices that say “Net 45 days” instead of a date.</p>
+<p>Worse, 2 of the 26 accepted invoices are wrong, and nothing noticed. One has a purchase-order number the invoice never mentions, because the model saw that most invoices had one and supplied a plausible one, and a total $9.00 off. The other has the same $9.00 slip in its total. Both are perfectly formed JSON. This is the central lesson of the chapter: a schema checks shape, and the most expensive errors have the right shape.</p>
+{{listing:ch13-structured-output/src/spoke_extract/schema.py:checks|Listing 13.2|Checks the schema cannot express}}
+<ol class="callnotes">
+<li>Arithmetic: the lines must add up to the subtotal, and subtotal plus tax to the total. Documents carry their own checksums; use them.</li>
+<li>Grounding: identifiers such as invoice, PO and SKU numbers must appear in the source text. An invented ID is the most common silent error in extraction.</li>
+</ol>
+<p>Each check returns a message written for the model, not for a log file: “subtotal + tax = 1,349.34 but total is 1,358.34” says exactly what to look at. That design choice pays off in the next section.</p>
+
+<h2><span class="sn">13.4</span>The repair loop</h2>
+<p>When a reply fails, do not throw it away. Send it back with the specific errors and ask for a corrected version. Models are good at fixing a mistake once it is named. After a fixed number of tries, give up and quarantine the document for a person, instead of accepting something you know is wrong.</p>
+{{listing:ch13-structured-output/src/spoke_extract/extract.py:extract|Listing 13.3|Extract, validate, check, and repair with feedback}}
+<ol class="callnotes">
+<li>Pydantic parses and validates in one step. A lenient finder strips fences and chatter first, which fixes the cheapest class of error without a second call.</li>
+<li>Business and grounding checks run only on data that passed the schema.</li>
+<li>The model sees its own previous reply and the list of problems, as a normal conversation turn.</li>
+<li>Three strikes and the invoice goes to a person, with the errors attached.</li>
+</ol>
+<p>With validation and repair but no business checks, all 40 invoices are accepted after an average of 1.18 calls each, but 3 of them are wrong: the invented PO numbers and a misread total sail through. Adding the checks changes that: 39 are accepted and all 39 are right, at 1.27 calls each. One invoice is quarantined, because the model misread the total and kept misreading it after being told. That is the system working: a person spends a minute on one invoice instead of the accounting team finding a wrong payment a month later.</p>
+<figure><img src="figures/part2/fig13-1.png" class="w100"/><figcaption><b>Figure 13.1</b> The extraction pipeline. Errors go back to the model with specifics; after three tries the document goes to a person.</figcaption></figure>
+
+<h2><span class="sn">13.5</span>Strict mode and what it leaves</h2>
+<p>Most major providers now offer structured outputs: you pass the JSON Schema with the request, and the provider constrains decoding so the reply always parses and always matches the schema. Under the hood the sampler from Chapter 8 is only allowed to choose tokens that keep the output valid. Use it wherever it is available; it removes fences, chatter, wrong types and missing fields at the source.</p>
+<p>In the lab, strict mode accepts the same 39 invoices correctly with 1.10 calls each instead of 1.27, because no call is wasted on format. It does not remove the need for checks. The invented PO numbers and the misread total are still there, still schema-valid, and only the arithmetic and grounding checks catch them. Constrained decoding guarantees the form of an answer, never its truth.</p>
+<div class="callout insight"><div class="callout-h">Insight · Let the document check the model</div>
+<p>Invoices carry their own checksums: line totals, subtotals, tax and totals that must agree. Receipts, bank statements, timesheets and shipping manifests do too. Before writing a judge or a second model to verify an extraction, look for the arithmetic and the identifiers already in the document. Those checks are free, exact and explainable to an auditor.</p></div>
+<div class="callout cost"><div class="callout-h">Cost · Repairs are cheap, misses are not</div>
+<p>The checks raised calls from 1.18 to 1.27 per invoice, about 8% more model spend. At this shop’s volume that is cents a month. One wrong supplier payment caught before it is made is worth more than a year of repair calls.</p></div>
+
+<h2><span class="sn">13.6</span>Tool calling</h2>
+<p>Structured output is the model writing data for your code. Tool calling is the same idea pointed the other way: the model writes a request for your code to run. You describe each tool with a name, a description and a JSON Schema for its arguments. When the model decides a tool would help, it replies with a tool call instead of text. Your code runs the tool, sends the result back, and the model continues.</p>
+{{listing:ch13-structured-output/src/spoke_extract/refund.py:tool|Listing 13.4|The refund tool, described for the model}}
+<p>The description does real work. “Call once per item. Never compute refunds yourself.” tells the model when and how to use the tool, and enumerations such as <code>["mail", "store", "not_returned"]</code> stop it from inventing values. Chapter 28 is a whole chapter on designing tools models use well; this one follows its two main rules already: one clear job per tool, and arguments a model can fill from what the customer said.</p>
+{{listing:ch13-structured-output/src/spoke_extract/refund.py:quote|Listing 13.5|The policy, in code}}
+{{listing:ch13-structured-output/src/spoke_extract/refund.py:loop|Listing 13.6|The tool-call loop}}
+<ol class="callnotes">
+<li>A reply with no tool calls is the final answer.</li>
+<li>The model chose the tool and its arguments; your code decides what actually runs and computes the result.</li>
+<li>The result goes back as a tool message tied to the call’s id, and the model continues from there.</li>
+<li>A turn limit stops a model that keeps calling tools. Agents in Part IV need much more than this, but the limit is never optional.</li>
+</ol>
+<p>On Chapter 9’s ten refund cases, the middle model alone got 7 right and only the large model with reasoning got all 10, at 38 times the cost. With the tool, the middle model gets 10 of 10. The model now does what it is good at, reading “bike $1,999 by mail, ridden 12 miles” into arguments, and code does what it is good at, applying the $59 fee and the 50-mile rule exactly. The trap case from Chapter 9, a price drop that came too late to count, is no longer a reasoning puzzle; it is an <code>if</code> statement.</p>
+<figure><img src="figures/part2/fig13-2.png" class="w100"/><figcaption><b>Figure 13.2</b> One refund through the tool loop, and the three ways Spoke has now handled refunds.</figcaption></figure>
+<p>The offline lab simulates both models, so treat its numbers as the method, not the measurement; with <code>--live</code>, the same code runs against a real model. Two cautions carry over to real use. Tools that change things, such as actually issuing the refund, need permission checks and often a person’s approval (Chapter 37). And tool results are data the model reads, so a tool that returns text from customers or the web can carry instructions you did not write (Chapter 47).</p>
+
+<h2><span class="sn">13.7</span>Lab: from text to trusted rows</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline, optional live run</span></div>
+<ol class="steps">
+<li><b>Run it.</b> <code>uv run spoke-extract</code>. Explain each row, especially the 3 wrong-but-accepted invoices.</li>
+<li><b>Find the quarantined invoice.</b> Print its text and its last errors. Would you fix the model, the prompt or the checks?</li>
+<li><b>Add a check.</b> Require <code>due_date</code> to be 15 to 90 days after <code>invoice_date</code>. Does anything new fail?</li>
+<li><b>Add a tool.</b> Write <code>shipping_quote(weight_kg, state)</code> with a schema and three tests, using the battery shipping rules from the help center.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch13-structured-output</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-extract
+40 invoices, 3 layouts; counts out of 40 (simulated model)
+setup                      accepted all fields right wrong but accepted calls each
+parse once                       26               24                  2       1.00
+validate + repair                40               37                  3       1.18
+validate + checks + repair       39               39                  0       1.27
+strict + checks                  39               39                  0       1.10
+
+refund cases from Chapter 9, middle model + refund_quote tool: 10/10 right</pre>
+<div class="lab-pass"><b>Pass bar:</b> the wrong-but-accepted rows explained · a decision on the quarantined invoice · the new check and tool with passing tests.</div>
+</div>
+
+<h2><span class="sn">13.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Trusting JSON because it parsed.</div><div class="pit-f">Validate the schema, then check arithmetic and grounding.</div></div>
+<div class="pit"><div class="pit-s">Required fields the source does not always contain.</div><div class="pit-f">Make them optional and tell the model to use null.</div></div>
+<div class="pit"><div class="pit-s">Retrying with the same prompt after a failure.</div><div class="pit-f">Send the specific errors back with the previous reply.</div></div>
+<div class="pit"><div class="pit-s">Letting the model do arithmetic or apply rules.</div><div class="pit-f">Give it a tool and let code compute.</div></div>
+<div class="pit"><div class="pit-s">Tool loops without a limit.</div><div class="pit-f">Cap the turns and log every call and result.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Schemas and validation</td><td>Listing 13.1</td><td>Pydantic, JSON Schema, Zod (TypeScript)</td></tr>
+<tr><td>Constrained output</td><td>Section 13.5</td><td>provider structured outputs and strict tool schemas, Outlines, XGrammar, llguidance</td></tr>
+<tr><td>Extraction libraries</td><td>Listing 13.3</td><td>Instructor, BAML, PydanticAI, LangChain structured output</td></tr>
+<tr><td>Tool calling</td><td>Listing 13.6</td><td>provider tool-use APIs, Model Context Protocol (Chapter 29)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">13.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you get reliable JSON out of an LLM?”</div>
+<div class="a">Use the provider’s structured-output mode with a JSON Schema where available, validate with Pydantic anyway, and add business checks for what a schema cannot express: arithmetic, cross-field rules and grounding of identifiers in the source. On failure, feed the errors back for a bounded number of retries, then quarantine for a person.</div></div>
+<div class="qa"><div class="q">“If structured outputs guarantee the schema, why validate?”</div>
+<div class="a">Because the guarantee is about shape, not truth. Invented IDs, wrong totals and values from the wrong field are all schema-valid. Validation also protects you when you switch to a model or provider without strict mode.</div></div>
+<div class="qa"><div class="q">“Walk me through a tool call.”</div>
+<div class="a">You send the tools’ names, descriptions and argument schemas with the request. The model replies with a tool call and arguments instead of text. Your code checks permissions, runs the tool and sends the result back as a tool message tied to the call id. The model then answers or calls another tool, up to a turn limit.</div></div>
+
+<h2><span class="sn">13.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name three format errors and two value errors the naive extractor made.</li>
+<li>Why should <code>po_number</code> be optional rather than required?</li>
+<li>What makes a check message useful to a model in the repair loop?</li>
+<li>What does strict mode remove, and what does it leave?</li>
+<li>Why did the middle model with a tool beat the large model on refunds?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Extract customer return requests from emails into a <code>ReturnRequest</code> schema, then pass the result straight to <code>refund_quote</code>. Write ten cases and measure end to end.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Pick one place where a model’s output feeds a database or an API, and list what would be wrong but well-formed. Write one check for the costliest of those. That single check is usually worth more than switching to a bigger model.</p>
+<p class="next"><b>Next:</b> Chapter 14 reads the documents that are not text: screenshots from customers and invoices that arrive as PDFs.</p>
+</div>

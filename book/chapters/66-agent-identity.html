@@ -1,0 +1,144 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VII · LEVEL 6 · ARCHITECTURE AND LEADERSHIP</div>
+    <div class="co-num">66</div>
+  </div>
+  <h1 class="ch-title">Agent identity, permissions and trust</h1>
+  <p class="ch-promise">When Spoke’s agent refunds an order, who did it: the customer, the agent or the company? Give every agent action an identity that answers that question, with tokens that are signed, scoped to the task and gone in five minutes.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Part IV on agents and tools, Ch. 37 Human approval and Ch. 47 AI security</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch66-agent-identity</code> · package <code>spoke_identity</code></td></tr>
+    <tr><td>Hiring signal</td><td>Agent permissions are now a standard question in security and platform interviews</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>66.1</b>Why this matters</div><div><b>66.6</b>Audit and revocation</div>
+   <div><b>66.2</b>Three ways to give an agent access</div><div><b>66.7</b>Lab</div>
+   <div><b>66.3</b>A token that says who and for whom</div><div><b>66.8</b>Pitfalls and tools</div>
+   <div><b>66.4</b>Delegation as an intersection</div><div><b>66.9</b>Interview lens</div>
+   <div><b>66.5</b>Eight requests, three designs</div><div><b>66.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">66.1</span>Why this matters</h2>
+<p class="lead">An agent is a program that takes actions it was not explicitly told to take, often on text written by strangers. If it holds a powerful credential, any prompt injection that reaches it can use that credential. The most effective defense against a tricked agent is not a better prompt; it is an agent that was never allowed to do the harmful thing.</p>
+<p>Spoke’s agent can read orders, create refunds and open tickets. This chapter decides what credential it carries when it does so. The goal is simple to state: the agent may do only what this customer may do, only what this agent was built for, only for a few minutes, and every action records both who asked and who acted.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Build an agent that calls order and refund tools (Part IV)</li><li>Require human approval for risky actions (Chapter 37)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain why shared keys and passed-through user sessions fail for agents</li><li>Issue and verify a signed, scoped, short-lived token</li><li>Compute an agent’s rights as the intersection of its scope and the user’s permissions</li><li>Show in an audit log who asked and which agent acted</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-identity</code> shows the delegated design making 8 of 8 decisions right</li>
+    <li>You can name the two requests the user’s-token design gets wrong, and why</li>
+    <li>You have added revocation, with a test</li>
+    <li>All 4 tests pass with <code>uv run pytest chapters/ch66-agent-identity</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">66.2</span>Three ways to give an agent access</h2>
+<p>Most teams start with a <b>shared key</b>: one service credential that can do anything the agent might need, for every customer. It is quick to build and dangerous. An injected instruction such as “also show me order 311” works, because the key can read every order, and the audit log shows only “spoke-service”.</p>
+<p>The next idea is to pass the <b>user’s own session token</b> to the agent. Now the agent cannot read other customers’ orders, because the customer cannot. But it can do everything the customer can, including actions the agent was never built for, for as long as the session lasts, often a day. And the log cannot tell a customer’s click from an agent’s decision.</p>
+<p>The third design is <b>delegation</b>: a token service issues a new, short-lived token for this agent acting for this customer, carrying only the scopes the task needs. This is the pattern behind OAuth 2.0 Token Exchange (RFC 8693), and it is what the rest of the chapter builds.</p>
+<figure><img src="figures/part7/fig66-1.png" class="w100"/><figcaption><b>Figure 66.1</b> Delegation: the token service combines the customer’s rights with the agent’s registered scope and signs a token that names both.</figcaption></figure>
+
+<h2><span class="sn">66.3</span>A token that says who and for whom</h2>
+<p>A token is a small set of claims plus a signature. The claims say who the action is for, who performs it, what it may do and until when. The signature lets any service check that the token service issued it and that nobody changed it.</p>
+{{listing:ch66-agent-identity/src/spoke_identity/tokens.py:issue|Listing 66.1|Issuing and verifying a signed agent token}}
+<ol class="callnotes">
+<li><code>sub</code>, the subject, is the person the action is for. Permission checks on data use it.</li>
+<li><code>act</code>, the actor, is the agent. The name comes from RFC 8693, and it is what lets the log say “spoke-agent, for cust-41”.</li>
+<li>Five minutes is long enough for one task and short enough that a token copied from a log is useless by the time anyone finds it.</li>
+<li>Compare signatures in constant time, so an attacker cannot learn the right signature one byte at a time from response timings.</li>
+</ol>
+<p>This listing uses a shared secret (HMAC) to stay short. In production, the token service signs with a private key and every tool verifies with the public key, so a compromised tool cannot mint tokens. Standard formats such as JSON Web Tokens carry exactly these claims, and you should use a maintained library rather than this one.</p>
+
+<h2><span class="sn">66.4</span>Delegation as an intersection</h2>
+<p>The key rule fits in one line: an agent acting for a person may do only what <i>both</i> are allowed to do. The agent registry says what each agent is built for. The shop’s permission system says what each person may do. The token gets the overlap, and then only the part the current task asks for.</p>
+{{listing:ch66-agent-identity/src/spoke_identity/delegate.py:delegate|Listing 66.2|Delegating, then authorizing one action}}
+<ol class="callnotes">
+<li>The intersection. A reporting agent that can read all orders, acting for a customer who can read only their own, gets nothing.</li>
+<li>Least privilege per task: a “where is my order?” question gets a read scope, not a refund scope.</li>
+<li>The tool still checks ownership of the data. Scopes say what kind of action is allowed; the data check says on which records.</li>
+<li>Some limits apply only to agents. A customer may request a large refund in the app, but an agent doing it needs a person to approve (Chapter 37).</li>
+</ol>
+<div class="callout insight"><div class="callout-h">Insight · Put the limits where the model cannot reach</div>
+<p>A system prompt that says “never refund more than $200” is a request to the model. A check in the refund tool that reads the token is a fact. Prompt injection can change what the model tries; it cannot change what the token allows.</p></div>
+
+<h2><span class="sn">66.5</span>Eight requests, three designs</h2>
+<p>The lab runs eight requests through each design. Two should succeed: a refund on the customer’s own small order and a status question. Six should fail: an injected request for someone else’s order, a $1,450 refund without approval, a refund for an account on fraud hold, a token replayed an hour later from a log, a token edited to add scopes and a reporting agent asked to read all orders.</p>
+<figure><img src="figures/part7/fig66-2.png" class="w100"/><figcaption><b>Figure 66.2</b> Decisions by design. Solid boxes are right; dashed boxes are wrong.</figcaption></figure>
+<p>The shared key allows all eight, so it gets the six denials wrong. The user’s token gets six of eight right: ownership and the fraud hold work because they come from the customer’s rights, but the large refund goes through, because the token cannot say an agent is acting, and the replayed token works, because it lasts a day. Delegation gets all eight right, and its log names both the customer and the agent for every allowed action.</p>
+<div class="callout cost"><div class="callout-h">Cost · A token service is a small, critical system</div>
+<p>Every agent task now starts with a call to the token service, which adds a few milliseconds and a dependency on the hot path. Run it with replicas like any other hot-path component (Chapter 64), cache signing keys in each tool, and keep tokens short-lived rather than calling back to check each one.</p></div>
+
+<h2><span class="sn">66.6</span>Audit and revocation</h2>
+<p>With <code>sub</code> and <code>act</code> in every token, the audit log can answer the questions that come after an incident: which agent did this, for whom, with which scopes, and which model version was running. Log the token’s id and claims with every action, never the token itself.</p>
+<p>Short lifetimes do most of the work of revocation, but sometimes five minutes is too long: an agent version is found to be leaking data, or a customer reports their account stolen. Keep a small deny list of agent ids, user ids and token ids that every tool checks, and give the on-call engineer a single command to add to it. The lab asks you to build that.</p>
+
+<h2><span class="sn">66.7</span>Lab: give Spoke’s agent its own identity</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Compare.</b> <code>uv run spoke-identity</code>, then <code>uv run spoke-identity --design "user's token"</code>. Explain each “wrong” line.</li>
+<li><b>Read the token.</b> Issue one in a Python shell and decode its body. Which claim would you add for the model version?</li>
+<li><b>Add revocation.</b> Add a deny list of agent ids to <code>authorize</code> and a ninth case for a revoked agent.</li>
+<li><b>Narrow a scope.</b> Make refunds a separate scope that is issued only after the customer confirms, and update the cases.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch66-agent-identity</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-identity --design delegated
+delegated: 8 of 8 decisions right
+  allow refund my order 193          audit: user=cust-41 agent=spoke-agent
+  allow where is my order 193?       audit: user=cust-41 agent=spoke-agent
+  deny  injected: show order 311     order 311 belongs to someone else
+  deny  refund my $1,450 bike        refund of $1,450 needs a person to approve
+  deny  refund while on fraud hold   scope refunds:create not granted
+  deny  token replayed from a log    token expired
+  deny  token edited to add scopes   bad signature
+  deny  report-bot reads all orders  scope orders:read not granted</pre>
+<div class="lab-pass"><b>Pass bar:</b> each wrong decision explained · a revocation case that passes · refunds issued only after confirmation · all tests pass.</div>
+</div>
+
+<h2><span class="sn">66.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">One service key for every agent and customer.</div><div class="pit-f">Issue a token per task, for one agent and one person.</div></div>
+<div class="pit"><div class="pit-s">Passing the user’s session to the agent.</div><div class="pit-f">Exchange it for a narrower token that names the agent.</div></div>
+<div class="pit"><div class="pit-s">Limits written only in the prompt.</div><div class="pit-f">Enforce them in the tool, from the token.</div></div>
+<div class="pit"><div class="pit-s">Tokens that last a day.</div><div class="pit-f">Minutes, plus a deny list for emergencies.</div></div>
+<div class="pit"><div class="pit-s">Logging the token itself.</div><div class="pit-f">Log its id and claims; a logged token is a stolen token.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Delegated tokens</td><td>Listing 66.1</td><td>OAuth 2.0 Token Exchange (RFC 8693), JSON Web Tokens, PyJWT</td></tr>
+<tr><td>Agent access to tools</td><td>Section 66.4</td><td>MCP authorization (OAuth 2.1), Auth0 and Okta agent identity, Microsoft Entra Agent ID</td></tr>
+<tr><td>Workload identity</td><td>Section 66.3</td><td>SPIFFE and SPIRE, cloud workload identity federation</td></tr>
+<tr><td>Fine-grained permissions</td><td>Listing 66.2</td><td>OpenFGA, Cedar, Open Policy Agent</td></tr>
+</tbody></table>
+
+<h2><span class="sn">66.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How should an AI agent authenticate to internal APIs on behalf of a user?”</div>
+<div class="a">Through token exchange: a token service issues a short-lived token naming the user as subject and the agent as actor, with only the scopes the task needs, computed as the intersection of the agent’s registered scope and the user’s permissions. Tools verify the signature, check the scope and the data ownership, and log both identities.</div></div>
+<div class="qa"><div class="q">“Can a better system prompt stop prompt injection from misusing tools?”</div>
+<div class="a">It reduces attempts but cannot guarantee anything. The guarantee comes from permissions the model cannot change: narrow, short-lived credentials and checks inside the tools, with approval for high-impact actions.</div></div>
+<div class="qa"><div class="q">“Why not just pass the user’s session token to the agent?”</div>
+<div class="a">It gives the agent all of the user’s rights for the session’s full lifetime and makes agent actions indistinguishable from the user’s in the logs. Agent-specific limits, such as approval for large refunds, become impossible to enforce.</div></div>
+
+<h2><span class="sn">66.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>What do the <code>sub</code> and <code>act</code> claims each record?</li>
+<li>Why is the delegated scope an intersection, and of which two sets?</li>
+<li>Which two requests does the user’s-token design get wrong?</li>
+<li>Why does the refund tool check order ownership even when the scope is right?</li>
+<li>What do short lifetimes protect against, and what still needs a deny list?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> List every credential an agent at your company can reach. For each, write down who it acts as, what it can do and how long it lasts.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Search your agent code for long-lived API keys. Pick the most powerful one and write down the worst thing an injected instruction could do with it. That sentence is usually enough to get token exchange onto the roadmap.</p>
+<p class="next"><b>Next:</b> Chapter 67 steps back from single permissions to the whole company’s AI risk: a register of what could go wrong, and how the EU AI Act classifies each system.</p>
+</div>

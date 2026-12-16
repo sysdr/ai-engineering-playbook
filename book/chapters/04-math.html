@@ -1,0 +1,150 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">4</div>
+  </div>
+  <h1 class="ch-title">The math you actually need</h1>
+  <p class="ch-promise">Four ideas carry almost all of modern AI: text as vectors, similarity as an angle, scores as probabilities, and learning as walking downhill. Build each one in a few lines of NumPy on Spoke &amp; Chain’s own data.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 2 Python and tooling for AI engineers</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch04-math</code> · package <code>spoke_math</code></td></tr>
+    <tr><td>Hiring signal</td><td>“Why cosine similarity and not Euclidean distance?” and “What happens if the learning rate is too high?” come up in almost every AI engineering loop</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>4.1</b>Why this matters</div><div><b>4.6</b>Learning is walking downhill</div>
+   <div><b>4.2</b>Vectors and matrices</div><div><b>4.7</b>Lab</div>
+   <div><b>4.3</b>Similarity as an angle</div><div><b>4.8</b>Pitfalls and tools</div>
+   <div><b>4.4</b>Search with word counts</div><div><b>4.9</b>Interview lens</div>
+   <div><b>4.5</b>From scores to probabilities</div><div><b>4.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">4.1</span>Why this matters</h2>
+<p class="lead">You do not need a math degree to build AI systems. You do need to know what a vector is, why two of them can be “similar”, how a model turns scores into probabilities, and what training is actually doing. Without those, search results, temperature settings and training curves are magic, and magic is impossible to debug.</p>
+<p>This chapter teaches exactly those four ideas and nothing more, each with a small program over the shop’s data. Every later chapter leans on them: embeddings (Chapter 16) are vectors compared by cosine, temperature (Chapter 12) is a softmax setting, and fine-tuning (Chapter 53) is gradient descent at scale.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Do school algebra: a line is y = wx + b</li><li>Write and run a Python package (Chapter 2)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Represent text as a vector and compare two texts with cosine similarity</li><li>Explain why a matrix multiplication is many dot products at once</li><li>Turn scores into probabilities and say what temperature does</li><li>Fit a model by gradient descent and recognize a bad learning rate</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-math search "my chain keeps falling off"</code> ranks <code>chain-drops</code> first</li>
+    <li>You can find a query that word-count search gets completely wrong, and say why</li>
+    <li><code>uv run spoke-math fit</code> shows gradient descent matching the exact answer, $425 per order</li>
+    <li>You can explain each of the four learning-rate rows in its output</li>
+  </ul>
+</div>
+
+<h2><span class="sn">4.2</span>Vectors and matrices</h2>
+<p>A vector is a list of numbers. That is all. The price, weight and frame size of a bike make a vector of three numbers. The pixels of an 8 by 8 image make a vector of 64. The key move in AI is that anything, including a sentence, can be turned into a vector, and once it is, you can compute with it.</p>
+<p>The dot product of two vectors multiplies them position by position and adds the results. For a = (1, 2, 0) and b = (3, 1, 4), it is 1×3 + 2×1 + 0×4 = 5. It is large when the two vectors are large in the same positions. Almost every operation inside a neural network is a dot product: a weighted sum of inputs.</p>
+<p>A matrix is a grid of numbers, or a stack of vectors as rows. Multiplying a matrix by a vector computes the dot product of every row with that vector, all at once. That is why a single line of NumPy, <code>M @ q</code>, can score a query against every document in a collection, and why GPUs, which do millions of multiply-adds in parallel, made deep learning practical.</p>
+
+<h2><span class="sn">4.3</span>Similarity as an angle</h2>
+<p>If two texts are vectors, how similar are they? The dot product alone is a poor measure, because a long document has big numbers everywhere and would look similar to everything. Cosine similarity fixes that by dividing out the lengths. What is left depends only on the angle between the two vectors: 1 when they point the same way, 0 when they share nothing.</p>
+{{listing:ch04-math/src/spoke_math/vectors.py:cosine|Listing 4.1|Text as word counts, compared by cosine similarity}}
+<ol class="callnotes">
+<li>Each text becomes a vector with one position per word in the vocabulary, holding how often that word appears.</li>
+<li>Dividing by both lengths makes a three-line message comparable with a three-page article.</li>
+<li>Stacking the documents as rows of a matrix scores them all against the query with one multiplication.</li>
+</ol>
+<figure><img src="figures/part1/fig04-1.png" class="w100"/><figcaption><b>Figure 4.1</b> Left: two dimensions of the word-count space, where direction matters and length does not. Right: real results from the lab, including a query that shares no word with its answer.</figcaption></figure>
+<p>Euclidean distance, the straight-line gap between the tips of two vectors, is the other common measure. When vectors are normalized to length 1, as most embedding models produce them, ranking by cosine and ranking by Euclidean distance give the same order. That is why vector databases offer both and why the choice rarely matters if your vectors are normalized.</p>
+
+<h2><span class="sn">4.4</span>Search with word counts</h2>
+<p>The help center has 40 public articles. Turn each into a word-count vector, turn the customer’s question into one the same way, and rank the articles by cosine. For “my chain keeps falling off”, the top result is <code>chain-drops</code> at 0.417, because both mention “chain”. For “how do I cancel my order”, it is <code>cancel-order</code>. This is a real search engine in fifteen lines.</p>
+<p>It is also blind in a specific way. A customer who writes “derailleur problem” scores 0 against an article titled “Limit screws out of adjustment”, even though that article is the answer, because the two share no word. Word counts measure spelling, not meaning. Chapter 16 replaces them with embeddings, vectors produced by a model so that texts with similar meanings point in similar directions, and the cosine code does not change at all.</p>
+<div class="callout insight"><div class="callout-h">Insight · Keep the word-count version around</div>
+<p>Embeddings do not make word matching obsolete. Product codes, error numbers and rare names, such as “SC-TR-4040” or “error 21”, are matched exactly by word methods and often fumbled by meaning-based ones. Production search usually runs both and merges the results, a pattern Chapter 20 calls hybrid search. You have just built half of it.</p></div>
+
+<h2><span class="sn">4.5</span>From scores to probabilities</h2>
+<p>Models produce raw scores, called logits: one number per possible answer. Spoke’s ticket router might score a message 3.1 for refund, 2.2 for returns, 0.4 for order status and −1.0 for sizing. Scores are hard to use because they can be any size and any sign. Softmax turns them into probabilities: all positive, adding up to 1, with the order preserved.</p>
+{{listing:ch04-math/src/spoke_math/softmax.py:softmax|Listing 4.2|Softmax with temperature, and entropy}}
+<ol class="callnotes">
+<li>Subtracting the largest score changes nothing in the result but keeps <code>exp</code> from overflowing on large scores.</li>
+<li>Entropy measures uncertainty in bits. A sure answer has 0; four equally likely answers have 2.</li>
+</ol>
+<p>Temperature divides the scores before softmax. Below 1, differences grow and the top answer takes almost everything: at T = 0.5, refund gets 0.85. Above 1, differences shrink and the probabilities spread out: at T = 2, refund gets 0.49 and sizing climbs to 0.06. This is the same temperature you set when you call a model API. A language model samples its next token from exactly this kind of distribution, so higher temperature means more varied, less predictable text.</p>
+<figure><img src="figures/part1/fig04-3.png" class="w100"/><figcaption><b>Figure 4.2</b> The same four scores at three temperatures. Lower temperature sharpens; higher temperature flattens and raises the entropy.</figcaption></figure>
+
+<h2><span class="sn">4.6</span>Learning is walking downhill</h2>
+<p>Training a model means finding the numbers, its weights, that make its predictions least wrong. You measure “wrong” with a loss: one number that is small when predictions are good. Then you nudge each weight in the direction that makes the loss smaller, and repeat. The direction comes from the gradient, the slope of the loss with respect to each weight. That loop is gradient descent, and it trains everything from a straight line to the largest language model.</p>
+<p>To see it work, take a real question: how much does each extra order add to what a Spoke &amp; Chain customer spends? The data has 400 customers, each with an order count and total spend. Fit a line, spend = w × orders + b, by gradient descent, and check the answer against the exact solution that least squares gives in one step.</p>
+{{listing:ch04-math/src/spoke_math/descent.py:gd|Listing 4.3|Gradient descent on spend versus orders}}
+<ol class="callnotes">
+<li>Scaling the input to mean 0 and spread 1 lets one learning rate work for both w and b. Unscaled features are the most common reason gradient descent crawls.</li>
+<li>A loss that becomes huge means the steps are too big and the weights are flying away from the answer.</li>
+<li>The gradient of mean squared error with respect to w: how much the loss would change if w grew a little.</li>
+<li>Each step moves against the gradient, scaled by the learning rate.</li>
+</ol>
+<p>With a learning rate of 0.1, gradient descent reaches the exact answer, $425 per order plus $331, within 17 steps. At 0.01 it takes 188 steps. At 0.001 it is still well short after 2,000. At 1.1 every step overshoots further than the last and the loss explodes. Picking the learning rate is the first thing to check when any training run misbehaves.</p>
+<figure><img src="figures/part1/fig04-2.png" class="w100"/><figcaption><b>Figure 4.3</b> The same problem at four learning rates. Too small is slow; too large diverges. The flat line at 4.55 is the best a straight line can do.</figcaption></figure>
+<p>Notice what the best line does not do. The correlation between orders and spend is 0.43, so order count explains only 19% of the variation in spend. A model can be fitted perfectly and still explain little. Fitting well and predicting well are different questions, and Chapter 6 is about the second one.</p>
+<div class="callout cost"><div class="callout-h">Cost · Every step is a pass over the data</div>
+<p>Here a step costs microseconds. For a large model, one step is a forward and backward pass over a batch of millions of tokens on many GPUs. The learning rate that converges in 17 steps instead of 188 is the difference between a day of GPU time and ten. Chapter 60 does the arithmetic for real hardware.</p></div>
+
+<h2><span class="sn">4.7</span>Lab: four ideas in NumPy</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Search.</b> <code>uv run spoke-math search "..."</code> with five questions a customer might ask. Find one where the top article is wrong, and explain it with shared words.</li>
+<li><b>Softmax.</b> <code>uv run spoke-math softmax</code>. Compute the T = 1 row by hand for two of the intents and check it.</li>
+<li><b>Fit.</b> <code>uv run spoke-math fit</code>. Change the learning rate to find the largest value that still converges.</li>
+<li><b>Break the scaling.</b> Remove the scaling line in Listing 4.3. Which learning rates still work?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch04-math</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-math fit
+400 customers; spend = w * orders + b
+exact answer (least squares): w = $425 per order, b = $331
+learning rate         w  steps to within 0.1%
+        0.001       417                  1893
+         0.01       425                   188
+          0.1       425                    17
+          1.1       n/a              diverged
+correlation 0.43: order count explains 19% of the spread in spend</pre>
+<div class="lab-pass"><b>Pass bar:</b> a search failure found and explained · one softmax value checked by hand · the largest stable learning rate found · the effect of removing scaling described with numbers.</div>
+</div>
+
+<h2><span class="sn">4.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Comparing raw dot products of texts of different lengths.</div><div class="pit-f">Use cosine, or normalize vectors to length 1 first.</div></div>
+<div class="pit"><div class="pit-s">Computing softmax with <code>exp</code> directly.</div><div class="pit-f">Subtract the maximum score first, or use a library function that does.</div></div>
+<div class="pit"><div class="pit-s">Training on unscaled features.</div><div class="pit-f">Scale inputs to similar ranges before gradient descent.</div></div>
+<div class="pit"><div class="pit-s">Treating a good fit as a good model.</div><div class="pit-f">Check how much the model explains, and test on data it has not seen.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Arrays and linear algebra</td><td>Listing 4.1</td><td>NumPy, JAX, PyTorch tensors, CuPy</td></tr>
+<tr><td>Word-based search</td><td>Section 4.4</td><td>BM25 in Elasticsearch, OpenSearch, Tantivy, SQLite FTS5</td></tr>
+<tr><td>Optimization</td><td>Listing 4.3</td><td>SGD, Adam and AdamW in PyTorch and Optax, SciPy optimize</td></tr>
+<tr><td>Learning the math</td><td>This chapter</td><td>3Blue1Brown, Mathematics for Machine Learning (Deisenroth et al.)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">4.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Cosine similarity or Euclidean distance?”</div>
+<div class="a">Cosine compares direction and ignores length, which suits text, where length is mostly noise. If vectors are normalized to unit length, the two give the same ranking, so the choice mostly matters for unnormalized vectors. Use whatever the embedding model was trained with.</div></div>
+<div class="qa"><div class="q">“What does temperature do?”</div>
+<div class="a">It divides the logits before softmax. Below 1 the distribution sharpens toward the top choice; above 1 it flattens, so sampling picks less likely tokens more often. Low temperature suits extraction and classification; higher suits brainstorming. It does not make a model more or less knowledgeable.</div></div>
+<div class="qa"><div class="q">“Your training loss is going up. What do you check?”</div>
+<div class="a">The learning rate first: too high makes each step overshoot. Then input scaling, a bug in the gradient or loss, bad data such as NaNs or wrong labels, and whether the loss is measured on the same data each time. Lowering the learning rate by 10x is the fastest test.</div></div>
+
+<h2><span class="sn">4.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Compute the dot product of (2, 0, 1) and (1, 3, 4).</li>
+<li>Why does cosine similarity ignore the length of a document?</li>
+<li>What happens to softmax probabilities as temperature rises?</li>
+<li>Why did the learning rate of 1.1 diverge?</li>
+<li>If a line fits perfectly but explains 19% of the variation, what does that tell you?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Add bigrams (pairs of adjacent words) to the word-count vectors and compare rankings for ten questions. Does “falling off” now help or hurt?</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Next time a model setting confuses you, write the ten-line NumPy version of it. Temperature, cosine and learning rate all became obvious here once they were code you could change and rerun.</p>
+<p class="next"><b>Next:</b> Chapter 5 deals with the part of every AI project that takes longest: getting data clean enough to trust.</p>
+</div>

@@ -1,0 +1,150 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">5</div>
+  </div>
+  <h1 class="ch-title">Data foundations</h1>
+  <p class="ch-promise">Turn a messy helpdesk export into data you can trust: fix what has one right answer, quarantine what needs a person, join without losing rows, and split without leaking the answer into the test.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 2 Python and tooling · Ch. 4 The math you actually need</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch05-data</code> · package <code>spoke_dataprep</code></td></tr>
+    <tr><td>Hiring signal</td><td>“How did you split your data?” is the question that most often exposes an inflated result in an interview or a design review</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>5.1</b>Why this matters</div><div><b>5.6</b>Splitting without leaking</div>
+   <div><b>5.2</b>The export you will actually get</div><div><b>5.7</b>Lab</div>
+   <div><b>5.3</b>Fix or quarantine</div><div><b>5.8</b>Pitfalls and tools</div>
+   <div><b>5.4</b>Checking against the source</div><div><b>5.9</b>Interview lens</div>
+   <div><b>5.5</b>Joins that keep every row</div><div><b>5.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">5.1</span>Why this matters</h2>
+<p class="lead">Every AI project in this book runs on data someone else produced: tickets, orders, help articles, chat logs. None of it arrives clean. Duplicates, mixed date formats, prices typed as text and records that contradict themselves are normal, and a model trained or evaluated on them inherits every flaw.</p>
+<p>The most dangerous flaws are silent. A duplicated row does not raise an error; it just counts twice. A join that matches one row to two quietly adds records. A random split that puts the same customer in training and test makes a model look better than it is. This chapter cleans one realistic export of Spoke &amp; Chain’s service tickets and builds a check for each of those silent failures.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Read a CSV file in Python</li><li>Write small tested programs (Chapter 2)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Clean a table with pandas, deciding what to fix and what to quarantine</li><li>Prove that a cleaning step is correct by checking it against a source of truth</li><li>Join two tables and guarantee no row was added or lost</li><li>Split data by customer and by time, and measure leakage</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-dataprep run</code> reports 878 clean tickets that match the source system exactly</li>
+    <li>Every quarantined row has a reason a person can act on</li>
+    <li>The customer split shares 0 customers between train and test, and you can say how many a random split shares</li>
+    <li>All 8 tests pass</li>
+  </ul>
+</div>
+
+<h2><span class="sn">5.2</span>The export you will actually get</h2>
+<p>The shop’s database holds 900 service tickets: a customer, a store, a service such as “Wheel true”, a price, and the dates the ticket was opened and closed. The export a helpdesk tool hands you is not that table. It is that table after several systems, staff members and spreadsheets have touched it.</p>
+<p>The lab generates such an export from the real table, damaging it the way real exports are damaged. About 5% of rows appear twice. Some service names are shouted in capitals or padded with spaces. One store’s system writes dates as month/day/year. Some prices are text with a dollar sign. Some tickets have no customer, because walk-ins do not create accounts. A few prices were typed in cents into a dollars field, and a few tickets were “closed” years before they were opened. The result has 944 rows.</p>
+<p>Because the damage is generated from a known source, the cleaner can be checked against the truth. That is a luxury you rarely have at work, and it is worth creating whenever you can: a small sample of records checked by hand against the system of record turns “I think the cleaning works” into a number.</p>
+
+<h2><span class="sn">5.3</span>Fix or quarantine</h2>
+<p>The central decision in cleaning is which problems to fix automatically and which to set aside. The rule this chapter uses is simple: fix a value when there is exactly one right answer, and quarantine a row when fixing it would mean guessing. “ FLAT REPAIR ” has one right answer. A US-format date has one right answer once you know the store’s system writes them that way. A $1,500 flat repair might be a cents typo, or a mistake, or a bundled job; a person should look.</p>
+{{listing:ch05-data/src/spoke_dataprep/clean.py:clean|Listing 5.1|Cleaning: fix what has one answer, quarantine the rest with a reason}}
+<ol class="callnotes">
+<li>Duplicates are removed by ticket ID, the field that identifies a record, not by comparing whole rows; two copies of a ticket can differ in formatting.</li>
+<li>Service names are mapped to a fixed list. Anything not on it becomes missing, and missing gets quarantined rather than guessed.</li>
+<li>pandas’ nullable integer type keeps “no customer” as missing instead of silently turning the column into floats.</li>
+<li>A price ten times the typical price for that service is suspicious. The rule flags it; it does not divide by 100.</li>
+</ol>
+<p>The output is two tables. The clean one has 878 tickets. The quarantine has 22, each with a reason written for a person: 16 prices ten times the typical price for their service, and 6 tickets closed before they were opened. Nothing is dropped silently. A test checks that clean rows, quarantined rows and removed duplicates add up to exactly the 944 rows that came in.</p>
+<figure><img src="figures/part1/fig05-1.png" class="w100"/><figcaption><b>Figure 5.1</b> The cleaning pipeline. Every row ends up in exactly one place: removed as a duplicate, cleaned, or quarantined with a reason.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · The quarantine is a product, not a trash can</div>
+<p>Quarantined rows tell you where the source system is broken. Sixteen cents-for-dollars typos from one store is a form that needs a validation rule, and fixing it there removes the problem for every future export. Send the quarantine to whoever owns the source, with counts by reason, on a schedule.</p></div>
+
+<h2><span class="sn">5.4</span>Checking against the source</h2>
+<p>A cleaner that runs without errors is not the same as a cleaner that is right. The lab compares every cleaned ticket with the original record in the database: the service, the price and the opened date must match exactly. They do, for all 878 tickets. If you changed the date parser to guess month/day versus day/month row by row, this check would catch it at once.</p>
+<p>The tests go further and check the quarantine itself. They find every row whose price in the export is exactly 100 times the true price, and require that the set of tickets flagged “cents?” is exactly that set. A rule that catches most typos and quietly misses a few fails the test. In real work you check against a hand-labeled sample instead, but the idea is the same: measure the cleaner, do not trust it.</p>
+
+<h2><span class="sn">5.5</span>Joins that keep every row</h2>
+<p>To be useful, tickets need customer details: whether the customer is a club member and which store is their home store. That means joining the ticket table to the customer table on customer ID. Joins are where row counts change without warning. If the customer table accidentally contains one customer twice, every one of that customer’s tickets appears twice after the join.</p>
+{{listing:ch05-data/src/spoke_dataprep/joinsplit.py:join|Listing 5.2|A join that cannot add or drop tickets}}
+<ol class="callnotes">
+<li><code>validate="many_to_one"</code> makes pandas raise an error if any customer ID appears more than once on the right side. A test feeds it a customer table with one repeated row and expects the error.</li>
+<li>The assertion states the guarantee in plain words: the same number of tickets come out as went in.</li>
+<li>A left join keeps tickets with no matching customer. Here that is 26 walk-ins, marked so later analysis can include or exclude them on purpose.</li>
+</ol>
+<p>These two lines, a validated relationship and a row-count assertion, are worth adding to every join in a data pipeline. They cost nothing when the data is right and stop a whole class of errors when it is not.</p>
+
+<h2><span class="sn">5.6</span>Splitting without leaking</h2>
+<p>To measure a model honestly, you hold back data it never sees in training: the test set. The test set must look like the data the model will face in production. If the model will meet new customers, the test set must contain customers the model has never seen. A random split of rows breaks that, because a customer with five tickets will usually have some in each set.</p>
+{{listing:ch05-data/src/spoke_dataprep/joinsplit.py:split|Listing 5.3|Splitting by customer and by time}}
+<ol class="callnotes">
+<li>Each customer ID is hashed to a stable number, so all of a customer’s tickets go to the same set, and a customer stays in the same set when new data arrives.</li>
+<li>A time split trains on the past and tests on the future, which is exactly what production does.</li>
+</ol>
+<p>The numbers make the problem concrete. A random 80/20 split of the 878 tickets puts 141 customers in the test set, and 121 of them also appear in training. A model that learned “customer 245 always books wheel trues” would score well on that test and be useless for customer 246. The customer split shares 0. The time split, with a cutoff of 1 July 2026, trains on 672 tickets and tests on the 206 opened after it.</p>
+<figure><img src="figures/part1/fig05-2.png" class="w100"/><figcaption><b>Figure 5.2</b> Each letter is one customer. A random row split scatters customers across both sets; a customer split keeps each customer whole.</figcaption></figure>
+<p>Which split to use depends on the question. If Spoke will route tickets from customers it has never seen, split by customer. If it will be retrained monthly and judged on next month, split by time. Often you want both: train on the past, test on the future, and report separately on customers who were and were not seen before.</p>
+<div class="callout cost"><div class="callout-h">Cost · Leakage is paid for in production</div>
+<p>A leaky split does not cost anything when you measure. It costs when the model ships and performs worse than the number you reported, and someone has to find out why. An extra hour designing the split is cheaper than a month of explaining a regression that was never real.</p></div>
+
+<h2><span class="sn">5.7</span>Lab: clean, join and split</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Run it.</b> <code>uv run spoke-dataprep run</code>, then open <code>out/ch05/export.csv</code> and find one example of each kind of damage.</li>
+<li><b>Read the quarantine.</b> Open <code>quarantine.csv</code>. For one row, decide what you would ask the store.</li>
+<li><b>Break the cleaner.</b> Make the date parser try day/month/year as well. Which check catches it?</li>
+<li><b>New damage.</b> Add a kind of damage to <code>messy.py</code>, such as store names instead of store IDs, and extend the cleaner and tests to handle it.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch05-data</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-dataprep run
+export: 944 rows
+clean:  878 tickets, 44 duplicate rows dropped, 22 quarantined
+        quarantine:  16 price 10x typical (cents?)
+        quarantine:   6 closed before opened
+check:  every cleaned price and date matches the source system: True
+join:   878 rows (26 walk-ins without an account)
+split:  random rows      -> 121 of 141 test customers also in train
+        by customer      -> 0 shared (670 train, 208 test)
+        by time 2026-07-01 -> 672 train, 206 test, nothing from the future in train
+files:  out/ch05/export.csv, tickets_clean.csv, quarantine.csv</pre>
+<div class="lab-pass"><b>Pass bar:</b> each kind of damage found by hand · a broken parser caught by a check · a new kind of damage cleaned and tested · the leakage numbers explained.</div>
+</div>
+
+<h2><span class="sn">5.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Deduplicating on the whole row.</div><div class="pit-f">Deduplicate on the record’s ID; copies often differ in formatting.</div></div>
+<div class="pit"><div class="pit-s">“Fixing” values by guessing.</div><div class="pit-f">Quarantine with a reason and send it to the source’s owner.</div></div>
+<div class="pit"><div class="pit-s">Joins without a row-count check.</div><div class="pit-f">Validate the relationship and assert the count.</div></div>
+<div class="pit"><div class="pit-s">Random splits of grouped data.</div><div class="pit-f">Split by the group the model will meet new: customer, product or time.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Tables in Python</td><td>Listing 5.1</td><td>pandas, Polars, DuckDB</td></tr>
+<tr><td>Data validation</td><td>Section 5.4</td><td>Pandera, Great Expectations, dbt tests, Soda</td></tr>
+<tr><td>Splits</td><td>Listing 5.3</td><td>scikit-learn GroupShuffleSplit and TimeSeriesSplit</td></tr>
+<tr><td>Pipelines at scale</td><td>Section 5.5</td><td>dbt, Spark, Dagster, Airflow</td></tr>
+</tbody></table>
+
+<h2><span class="sn">5.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How do you clean a dataset you have never seen?”</div>
+<div class="a">Profile it first: types, missing values, duplicates by ID, value ranges per column. Fix only what has one right answer, quarantine the rest with reasons, and account for every input row. Then check the cleaned output against a hand-verified sample or the system of record, and turn each rule into a test.</div></div>
+<div class="qa"><div class="q">“What is data leakage? Give an example.”</div>
+<div class="a">Information in training or features that would not be available at prediction time. A random split that puts a customer’s tickets in both train and test is one; in our data 121 of 141 test customers were also in training. A feature filled in only after the outcome, such as an account-closed flag in a churn model, is another.</div></div>
+<div class="qa"><div class="q">“A join doubled your row count. What happened?”</div>
+<div class="a">A key that should be unique on one side was not, so rows matched more than once. Find the duplicate keys, fix the source or deduplicate deliberately, and add a validated join with a row-count assertion so it cannot happen silently again.</div></div>
+
+<h2><span class="sn">5.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why deduplicate on ticket ID instead of on whole rows?</li>
+<li>Give one problem in the export that should be fixed and one that should be quarantined.</li>
+<li>What does <code>validate="many_to_one"</code> protect against?</li>
+<li>Why does a random split leak in this dataset?</li>
+<li>When would you prefer a time split to a customer split?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Take a real export from a system you use. Write the cleaner, the quarantine report and a check against 30 records you verify by hand. Send the quarantine counts to the system’s owner.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Find the most important join in a pipeline you depend on and add a row-count assertion to it. If it ever fires, it will have found a bug that was otherwise invisible.</p>
+<p class="next"><b>Next:</b> Chapter 6 trains a classical machine learning model on customer data and reports its results honestly, including the numbers that flatter it.</p>
+</div>

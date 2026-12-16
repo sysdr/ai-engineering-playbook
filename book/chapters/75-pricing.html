@@ -1,0 +1,140 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VIII · PRODUCT TRACK · THE PRODUCT BUILDER TRACK</div>
+    <div class="co-num">75</div>
+  </div>
+  <h1 class="ch-title">Pricing, feedback loops and trust</h1>
+  <p class="ch-promise">AI products have a cost for every use, so a price that ignores usage loses money on your best customers and overcharges your smallest. Compare four price plans on forty pilot shops, then turn shop staff’s edits into a feedback loop that cuts errors from 8% to 2% in twelve weeks.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>2 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 70 Strategy and economics, Ch. 72 Finding the right problem and Ch. 74 UX</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch75-pricing</code> · package <code>spoke_pricing</code></td></tr>
+    <tr><td>Hiring signal</td><td>AI product leads are asked how pricing follows cost and value, and how feedback becomes quality</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>75.1</b>Why this matters</div><div><b>75.6</b>Feedback that becomes quality</div>
+   <div><b>75.2</b>Why AI pricing is different</div><div><b>75.7</b>Lab</div>
+   <div><b>75.3</b>Four plans for forty shops</div><div><b>75.8</b>Pitfalls and tools</div>
+   <div><b>75.4</b>Charging for outcomes</div><div><b>75.9</b>Interview lens</div>
+   <div><b>75.5</b>Trust as a pricing input</div><div><b>75.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">75.1</span>Why this matters</h2>
+<p class="lead">Traditional software costs almost nothing per extra user, so a flat monthly price works. AI software pays for every conversation, and usage across customers is wildly uneven. A price that does not follow usage quietly turns your heaviest users into losses, while your lightest users pay more than they get and leave.</p>
+<p>Spoke for Shops has forty pilot shops, from a one-person workshop with 40 conversations a month to a busy city shop with 4,700. This chapter prices them and then builds the loop that makes the product better the more it is used, which is what justifies the price over time.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Model cost and value per task (Chapters 70 and 72)</li><li>Design edit and undo in the interface (Chapter 74)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Explain why flat prices break for AI products</li><li>Compare plans on margin, losses and overcharging</li><li>Choose between per-seat, per-use and per-outcome prices</li><li>Turn user edits into a feedback loop that measurably cuts errors</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-pricing</code> shows the flat plan losing money on 4 shops and the per-resolved plan on none</li>
+    <li><code>uv run spoke-pricing feedback</code> shows errors falling from 8% to 2% with the loop, and staying at 8% without it</li>
+    <li>You can say which failures the loop leaves open, and why</li>
+    <li>All 3 tests pass with <code>uv run pytest chapters/ch75-pricing</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">75.2</span>Why AI pricing is different</h2>
+<p>Two facts shape AI pricing. First, <b>cost grows with use</b>: every conversation costs model calls, retrieval and hosting, here about three cents. Second, <b>value grows with use</b> too: each intake handled saves a shop about $2.15 of staff time, net of errors (Chapter 72). A good price sits between the two for every customer: above cost, so you make money, and well below value, so the customer clearly gains.</p>
+<p>A flat price is a straight line; cost and value are both rising lines. Wherever usage is high, the flat price falls below cost. Wherever usage is low, it rises above the value. With uneven usage, which is normal, a flat price is wrong for both ends at once.</p>
+
+<h2><span class="sn">75.3</span>Four plans for forty shops</h2>
+<p>The lab compares four plans on the forty pilot shops. Each plan is judged on total revenue, gross margin, how many shops cost more to serve than they pay, and how many pay more than half the value they get, a common rule of thumb for when customers start to question the price.</p>
+{{listing:ch75-pricing/src/spoke_pricing/pricing.py:plans|Listing 75.1|Four price plans, judged on margin and fairness}}
+<ol class="callnotes">
+<li>Charging per resolved conversation ties price to the outcome the shop values: an intake the shop did not have to redo.</li>
+<li>A small base fee with an allowance, then usage, gives the shop a predictable bill and covers the fixed cost of serving it.</li>
+<li>A shop that costs more to serve than it pays is a loss, however good it is for the logo slide.</li>
+<li>A shop paying more than half the value it gets is likely to leave once someone does the sum.</li>
+</ol>
+<p>The flat $99 plan loses money on the four busiest shops and charges seven small ones more than half their value. Per-seat pricing avoids losses only narrowly and earns the least, because seats barely track usage in a shop where one person answers everything. The per-resolved plan earns the most, at an 88% margin, and is fair at both ends. Base plus usage earns a little less, with a more predictable bill, and its base fee is a touch high for the two smallest shops.</p>
+<figure><img src="figures/part8/fig75-1.png" class="w100"/><figcaption><b>Figure 75.1</b> Price and cost per shop. The per-resolved price rises with value and stays above cost; the flat price crosses both.</figcaption></figure>
+
+<h2><span class="sn">75.4</span>Charging for outcomes</h2>
+<p>Outcome-based pricing, where customers pay for work done rather than access, has become common for AI products since 2024, especially in customer support, where some vendors charge per resolved conversation. It aligns incentives: you are paid when the product works, so you invest in making it work.</p>
+<p>It also brings work. You must define the outcome so both sides agree, here a conversation the shop did not redo within a day. You must measure it reliably, so the event lives in your product analytics, not in a spreadsheet. And customers want predictability, so offer a monthly cap or a committed bundle. The base-plus-usage plan is a common compromise when customers or their accountants prefer a fixed line.</p>
+<div class="callout cost"><div class="callout-h">Cost · Margin is high now, so price for the value, not the cost</div>
+<p>At three cents a conversation, every plan above covers cost easily for most shops. The real pricing question is how much of the $2.15 of value to keep. Taking under a fifth, as the per-resolved plan does, makes the decision easy for a shop owner and leaves room when model prices change.</p></div>
+
+<h2><span class="sn">75.5</span>Trust as a pricing input</h2>
+<p>Customers pay for what they trust. In the pilot, shops that could see why each job was chosen and undo bookings (Chapter 74) accepted more of Spoke’s drafts, so more conversations counted as resolved, so they paid more and were happier to. Trust is not a soft extra; under outcome pricing, it is revenue.</p>
+<p>Be careful with what you count. A conversation is “resolved” only if the shop did not redo it; never count a conversation the customer abandoned. A pricing metric that rewards giving up will be optimized by someone eventually, and customers notice before your dashboards do.</p>
+
+<h2><span class="sn">75.6</span>Feedback that becomes quality</h2>
+<p>Every time a mechanic edits a draft, they create a labeled example of what Spoke got wrong. A <b>feedback loop</b> collects those edits, groups them into failure modes, turns each mode into spec cases (Chapter 73) and ships a fix. The loop is what makes a product better with use rather than just older.</p>
+{{listing:ch75-pricing/src/spoke_pricing/feedback.py:loop|Listing 75.2|Staff edits as a feedback loop}}
+<ol class="callnotes">
+<li>Only some failures produce a captured edit: staff fix many by hand without using the edit button. Here 10% of failures leave a usable trace.</li>
+<li>A failure mode is found once three edits point at it, enough to write cases and be sure it is real.</li>
+<li>Fixes ship every two weeks with the release, after passing the spec.</li>
+</ol>
+<p>In the pilot, nothing improves for six weeks: edits trickle in, and no failure mode has three yet. Then misspelled part names are fixed, then e-bike motor jobs and outdated prices, then the headset confusion. By week twelve, errors are at 2% instead of 8%. Four rare modes, tubeless setups, kids’ sizes, cargo bikes and messages not in English, remain open, because they are too rare to collect three edits from 300 conversations a week.</p>
+<figure><img src="figures/part8/fig75-2.png" class="w100"/><figcaption><b>Figure 75.2</b> Errors over the pilot with and without the feedback loop. Frequent failures are fixed first; rare ones form a long tail.</figcaption></figure>
+<div class="callout insight"><div class="callout-h">Insight · Make feedback one click, and the loop runs twice as fast</div>
+<p>Doubling the share of failures that leave a trace, for example with a one-click “wrong job” button next to the draft, finds each mode in half the time. The long tail needs a different tool: write cases for rare modes deliberately, with the mechanics, instead of waiting for edits.</p></div>
+
+<h2><span class="sn">75.7</span>Lab: price the pilot and run the loop</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>45 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Compare plans.</b> <code>uv run spoke-pricing</code>. Which plan would you offer, and what would you tell a shop owner about it in one sentence?</li>
+<li><b>Fix the base fee.</b> Find the base fee and allowance that leave no small shop overpaying, with margin above 80%.</li>
+<li><b>Run the loop.</b> <code>uv run spoke-pricing feedback</code>. Then double <code>captured</code> and compare the weeks.</li>
+<li><b>Attack the tail.</b> Add a weekly session where mechanics write cases for one rare mode. How fast does the tail close?</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch75-pricing</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-pricing
+40 pilot shops, 40 to 4,700 conversations a month
+  plan                   revenue  margin  losing  overpaying
+  flat $99                 3,960     57%       4           7
+  per seat $39             2,730     38%       0           0
+  per resolved $0.40      13,786     88%       0           0
+  base + usage            10,779     84%       0           2</pre>
+<div class="lab-pass"><b>Pass bar:</b> a plan chosen and explained · a fair base fee found · the faster loop measured · a plan for the long tail.</div>
+</div>
+
+<h2><span class="sn">75.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">A flat price for uneven usage.</div><div class="pit-f">Let price follow usage or outcomes.</div></div>
+<div class="pit"><div class="pit-s">Per-seat pricing for automation.</div><div class="pit-f">Seats shrink as the product works; charge for work done.</div></div>
+<div class="pit"><div class="pit-s">Counting abandoned chats as resolved.</div><div class="pit-f">Define outcomes both sides can check.</div></div>
+<div class="pit"><div class="pit-s">Feedback that goes nowhere.</div><div class="pit-f">Edits become cases, cases become fixes, on a schedule.</div></div>
+<div class="pit"><div class="pit-s">Waiting for rare failures to show up.</div><div class="pit-f">Write cases for them deliberately.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Usage billing</td><td>Listing 75.1</td><td>Stripe usage-based billing, Orb, Metronome, Lago</td></tr>
+<tr><td>Pricing research</td><td>Section 75.3</td><td>Van Westendorp surveys, willingness-to-pay interviews</td></tr>
+<tr><td>Feedback capture</td><td>Section 75.6</td><td>in-product feedback, LangSmith and Langfuse annotations, edit logging</td></tr>
+<tr><td>Outcome metrics</td><td>Section 75.4</td><td>product analytics events, data warehouse models, holdouts (Chapter 46)</td></tr>
+</tbody></table>
+
+<h2><span class="sn">75.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“How would you price an AI support product?”</div>
+<div class="a">Model cost and value per conversation for a realistic spread of customers. A flat price will lose money at the top and overcharge at the bottom, so I would charge per resolved conversation, or a base plus usage, keeping price clearly below value and above cost everywhere.</div></div>
+<div class="qa"><div class="q">“How do you make an AI product improve after launch?”</div>
+<div class="a">Capture corrections in the product, group them into failure modes, turn each into spec cases and ship fixes on a fixed cadence. Make feedback one click to speed the loop, and write cases for rare modes deliberately.</div></div>
+<div class="qa"><div class="q">“What are the risks of outcome-based pricing?”</div>
+<div class="a">Disputes about what counts, unpredictable bills and incentives to count the wrong thing. Define the outcome precisely, measure it in the product, offer caps or bundles and audit the metric.</div></div>
+
+<h2><span class="sn">75.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Why does a flat price fail at both ends for an AI product?</li>
+<li>What four numbers judge a price plan here?</li>
+<li>Why does per-seat pricing earn the least for Spoke for Shops?</li>
+<li>Why does the feedback loop take six weeks to show any effect?</li>
+<li>Which failures does the loop leave open, and what would close them?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Find the pricing page of an AI product you use. What does it charge for, and does that follow its cost, its value or neither?</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Plot your customers’ usage from smallest to largest, with your cost to serve each and your price. Circle the ones below cost and the ones paying more than half their value.</p>
+<p class="next"><b>Next:</b> Chapter 76 launches Spoke for Shops: a checklist, a staged rollout with guardrails and a dashboard that says when to continue and when to stop.</p>
+</div>

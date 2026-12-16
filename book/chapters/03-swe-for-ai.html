@@ -1,0 +1,147 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART I · LEVEL 0 · FOUNDATIONS</div>
+    <div class="co-num">3</div>
+  </div>
+  <h1 class="ch-title">Software engineering for AI systems</h1>
+  <p class="ch-promise">Wrap a slow, flaky, unpredictable model call in a service that stays fast and honest under load, and test output that is different every time.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Ch. 2 Python and tooling for AI engineers</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch03-swe-for-ai</code> · package <code>spoke_service</code></td></tr>
+    <tr><td>Hiring signal</td><td>“The model API is timing out under load. What do you do?” separates people who have run AI in production from people who have only called it</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>3.1</b>Why this matters</div><div><b>3.6</b>Testing output that changes</div>
+   <div><b>3.2</b>What makes a model call different</div><div><b>3.7</b>Lab</div>
+   <div><b>3.3</b>Deadlines and retries</div><div><b>3.8</b>Pitfalls and tools</div>
+   <div><b>3.4</b>Accept fast, work in the background</div><div><b>3.9</b>Interview lens</div>
+   <div><b>3.5</b>Say no early: backpressure</div><div><b>3.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">3.1</span>Why this matters</h2>
+<p class="lead">The support team wants a button that drafts a reply to a ticket. The model call behind it usually takes a second or two. Sometimes it takes thirty. Sometimes the provider answers “overloaded” and nothing comes back. And the draft is worded differently every time, so a test that compares it with an expected string fails at random.</p>
+<p>None of this is exotic. It is distributed-systems engineering applied to a dependency that is slower, less reliable and less predictable than a database. This chapter builds a small drafting service with the four habits that keep such services up: a deadline on every call, retries with backoff, a bounded queue that refuses work it cannot do, and tests that check properties instead of exact words.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Write and test a Python package (Chapter 2)</li><li>Call a function and handle an exception</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Put a deadline and retries around any model call</li><li>Run model work in the background behind a fast HTTP API</li><li>Reject excess load with a clear “try again” instead of timing out</li><li>Test nondeterministic output by checking properties over many samples</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-service demo</code> shows the safe service failing at most a few requests out of 120, against the naive one’s 14</li>
+    <li>The safe service’s p95 latency stays under 1 second while the model hangs for 2</li>
+    <li>All 7 tests pass, including one that samples the draft 200 times</li>
+    <li>You can explain why the safe service turning 26 requests away is a feature</li>
+  </ul>
+</div>
+
+<h2><span class="sn">3.2</span>What makes a model call different</h2>
+<p>A database query on your own server returns in milliseconds and almost never fails. A call to a hosted model crosses the internet to a service shared with thousands of other customers. It is slow (seconds, not milliseconds), its latency varies widely, and it fails in several distinct ways: rate limits when you send too much, overload errors when the provider is busy, dropped connections, and occasionally a call that simply never returns.</p>
+<p>The output varies too. Even at temperature 0, providers do not promise identical text for identical input, and at the temperatures used for drafting, the wording changes on every call. Code that treats a model call like a pure function, the same input always giving the same output, will be wrong in production and flaky in tests.</p>
+<p>To build against this honestly, the chapter’s code uses an offline stand-in with the same habits: 20 to 120 ms of latency, 10% overload errors, 3% of calls that hang for 2 seconds, and drafts drawn from a pool that includes two bad ones. It is seeded, so every run is reproducible, and every test in the chapter runs against it without an API key.</p>
+
+<h2><span class="sn">3.3</span>Deadlines and retries</h2>
+<p>The first rule is that every call has a deadline. Without one, a hung call holds a worker, a connection and a user’s patience indefinitely. The second rule is that some failures are worth retrying and some are not. An overload error or a timeout often succeeds a second later; a bug in your own prompt-building code will fail the same way every time.</p>
+{{listing:ch03-swe-for-ai/src/spoke_service/calls.py:retry|Listing 3.1|A deadline, a few retries with backoff, and a clear failure}}
+<ol class="callnotes">
+<li><code>asyncio.wait_for</code> cancels the call if it runs past the deadline and raises <code>TimeoutError</code>.</li>
+<li>Exponential backoff: each retry waits twice as long as the last, giving an overloaded provider room to recover.</li>
+<li>Jitter randomizes the wait. Without it, every client that failed at the same moment retries at the same moment, and the spike repeats.</li>
+</ol>
+<p>Only the two exception types named in the <code>except</code> clause are retried. A <code>KeyError</code> from your own code passes straight through on the first attempt, and a test proves it. Retrying bugs hides them and multiplies their cost.</p>
+<div class="callout insight"><div class="callout-h">Insight · Retries multiply load exactly when it hurts</div>
+<p>Three attempts per request means that when a provider is struggling, you can send it three times the traffic. That is why backoff and jitter are not optional, and why production clients also cap the total retries per second. Provider SDKs retry for you by default (the OpenAI and Anthropic Python SDKs retry twice), so if you add your own layer, turn theirs down or you will retry nine times.</p></div>
+
+<h2><span class="sn">3.4</span>Accept fast, work in the background</h2>
+<p>If an HTTP request waits for the model, every slow call holds a connection open, load balancers time out at 30 or 60 seconds, and a burst of traffic becomes a wall of open requests. The common fix is to accept the request immediately, put the work on a queue, and let the client ask for the result. The HTTP status for this is 202 Accepted.</p>
+{{listing:ch03-swe-for-ai/src/spoke_service/app.py:app|Listing 3.2|The HTTP front: accept now, report honestly later}}
+<ol class="callnotes">
+<li>The response says only that the job was accepted, with an ID the client uses to poll <code>GET /drafts/{id}</code>.</li>
+<li>When the queue is full, the client gets 429 Too Many Requests with a <code>Retry-After</code> header, at once, instead of a timeout later.</li>
+</ol>
+<p>The service is built with FastAPI, the most widely used Python web framework for AI backends. Pydantic models check the request body: an order ID of 0 or an empty message is rejected with a 422 before any work is queued. In Part III, Spoke streams answers to the browser instead of polling, but the same rule holds: the front door never waits on the model.</p>
+<figure><img src="figures/part1/fig03-1.png" class="w100"/><figcaption><b>Figure 3.1</b> The drafting service. Requests are accepted or refused at once. Workers take jobs from a bounded queue, call the model with a deadline and retries, and check the draft before marking it done.</figcaption></figure>
+
+<h2><span class="sn">3.5</span>Say no early: backpressure</h2>
+<p>A queue without a limit is a promise you cannot keep. If requests arrive faster than workers can finish them, an unbounded queue grows until every job in it is too old to matter, and every user waits. A bounded queue refuses new work when it is full. That refusal is called backpressure, and it is how a service stays fast for the requests it does accept.</p>
+{{listing:ch03-swe-for-ai/src/spoke_service/jobs.py:queue|Listing 3.3|A bounded job queue with idempotency keys}}
+<ol class="callnotes">
+<li>An idempotency key lets a client resend a request safely. If the network dropped the first response, the retry returns the same job instead of drafting twice.</li>
+<li><code>put_nowait</code> fails at once when the queue is full. The client hears “busy” in milliseconds.</li>
+<li>A worker catches every exception from a job and records it. One malformed ticket never takes a worker down with it.</li>
+</ol>
+<p>The demo sends 120 requests in bursts of 15 against both designs. The naive service has no deadline, no retries and no limit. It accepts everything, and 14 customers get an error, some after a 2-second hang. The safe service refuses 26 requests at once with “retry shortly”, and of the 94 it accepts, 93 succeed. Its p95 latency is 0.52 seconds; the naive service’s is 2.00.</p>
+<figure><img src="figures/part1/fig03-2.png" class="w100"/><figcaption><b>Figure 3.2</b> Naive versus safe, same model, same traffic. The safe service trades a few fast refusals for far fewer failures and no long waits.</figcaption></figure>
+<div class="callout cost"><div class="callout-h">Cost · Concurrency is a budget</div>
+<p>Providers limit requests and tokens per minute for your account. The number of workers is how you stay under that limit: eight workers can never send more than eight requests at once. Set it from your rate limit and typical latency, not from how many CPUs you have. Chapter 44 adds circuit breakers and fallbacks to other models.</p></div>
+
+<h2><span class="sn">3.6</span>Testing output that changes</h2>
+<p>You cannot test a draft by comparing it with an expected string, because the next run will word it differently. You can test properties every acceptable draft shares. A reply must name the order. It must be under 100 words. It must not promise a refund, because staff decide refunds. It must not contain a leftover template placeholder such as <code>[ORDER_ID]</code>.</p>
+{{listing:ch03-swe-for-ai/src/spoke_service/drafts.py:props|Listing 3.4|Properties every acceptable draft has, whatever its words}}
+<ol class="callnotes">
+<li>A property can encode a business rule as well as a format. This one is the reason a person reviews any draft that mentions a refund.</li>
+</ol>
+<p>The same checks run twice. In production, every draft is checked before anyone sees it, and a draft that fails is marked <code>needs_human</code> instead of being thrown away. In tests, the draft is sampled 200 times and the test asserts that the outputs really vary, that the checks flag the bad drafts at roughly the rate they occur, and that no good draft is ever flagged.</p>
+<p>Sampling many times is the key move. One run of a nondeterministic function proves almost nothing; two hundred runs with properties checked on each tell you how often something goes wrong. This is the seed of the evaluation practice in Part V, where the properties become graded evals and the samples become real traffic.</p>
+
+<h2><span class="sn">3.7</span>Lab: a drafting service that stays up</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Compare.</b> <code>uv run spoke-service demo</code>. Numbers vary by a few from run to run because threads interleave differently; the pattern does not.</li>
+<li><b>Tune.</b> Rerun with <code>--workers 4</code> and with <code>--max-waiting 100</code>. What happens to the 429 count and to p95?</li>
+<li><b>Serve it.</b> <code>uv run spoke-service serve --offline</code>, then open <code>http://127.0.0.1:8003/docs</code> and submit a draft. Submit it again with the same <code>Idempotency-Key</code> header.</li>
+<li><b>Add a property.</b> Drafts must not include a phone number. Add the check and a test that would fail without it.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch03-swe-for-ai</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-service demo
+120 requests in bursts of 15; model: 10% overload errors, 3% hangs of 2 s, 10% bad drafts
+service    accepted   429  done failed flagged  p50 s  p95 s
+naive           120     0   106     14       7   0.07   2.00
+safe             94    26    93      1       5   0.11   0.52</pre>
+<div class="lab-pass"><b>Pass bar:</b> the comparison reproduced · one tuning change explained with numbers · idempotent resubmission seen in the API · a new property with a failing-then-passing test.</div>
+</div>
+
+<h2><span class="sn">3.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">No timeout on model calls.</div><div class="pit-f">Every call gets a deadline shorter than the user’s patience.</div></div>
+<div class="pit"><div class="pit-s">Retrying everything, immediately.</div><div class="pit-f">Retry only transient errors, with exponential backoff and jitter.</div></div>
+<div class="pit"><div class="pit-s">An unbounded queue.</div><div class="pit-f">Bound it and return 429 with Retry-After when it is full.</div></div>
+<div class="pit"><div class="pit-s">Asserting on exact model output.</div><div class="pit-f">Assert properties, over many samples.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Web APIs</td><td>Listing 3.2</td><td>FastAPI, Starlette, Litestar, Django Ninja</td></tr>
+<tr><td>Retries and timeouts</td><td>Listing 3.1</td><td>tenacity, stamina, provider SDK retry settings, httpx timeouts</td></tr>
+<tr><td>Background jobs</td><td>Listing 3.3</td><td>Celery, Dramatiq, arq, Temporal, cloud queues (SQS, Pub/Sub)</td></tr>
+<tr><td>Property-based tests</td><td>Section 3.6</td><td>Hypothesis, pytest parametrize, pytest-repeat</td></tr>
+</tbody></table>
+
+<h2><span class="sn">3.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Your LLM endpoint times out under load. Walk me through it.”</div>
+<div class="a">First, stop holding HTTP requests open for model calls: accept, queue and return a job ID, or stream. Put a deadline on each call and retry only transient errors with backoff and jitter. Bound the queue and concurrency to the provider’s rate limit, and return 429 with Retry-After when full. Then measure p50, p95 and error rate, and add fallbacks or a second provider if needed.</div></div>
+<div class="qa"><div class="q">“How do you test code whose output is nondeterministic?”</div>
+<div class="a">Check properties instead of exact text: required fields, length, forbidden content, business rules. Sample many times and assert on rates, not single runs. Keep unit tests offline with a seeded stand-in, and run real-model evaluations separately.</div></div>
+<div class="qa"><div class="q">“What is an idempotency key for?”</div>
+<div class="a">Making retries safe. The client sends the same key when it resends a request, and the server returns the original result instead of doing the work twice. It matters most for actions that cost money or change data, such as charging a card or sending an email.</div></div>
+
+<h2><span class="sn">3.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>Name three ways a hosted model call fails that a local database call rarely does.</li>
+<li>Why does jitter matter when many clients retry at once?</li>
+<li>What does 202 Accepted promise, and what does it not?</li>
+<li>Why is refusing 26 requests better than accepting all 120?</li>
+<li>What three things does the 200-sample test assert?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Find a place in your code that calls a model or another slow API without a timeout. Add a deadline, retries for transient errors only, and a test that proves a bug is not retried.</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Search your codebase for model and HTTP calls and check each one for a timeout. The ones without a timeout are the ones that will hang your service on the provider’s worst day.</p>
+<p class="next"><b>Next:</b> Chapter 4 covers the math behind everything that follows: vectors, similarity, probabilities and how a model learns by going downhill.</p>
+</div>

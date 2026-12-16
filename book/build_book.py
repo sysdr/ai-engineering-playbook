@@ -15,7 +15,6 @@ from chapters import PARTS, numbered  # noqa: E402
 
 TITLE = "The AI Engineering Playbook"
 SUBTITLE = "Building Production LLM Systems That Work"
-EDITION = "Edition in progress · Parts III to VI · December 2026"
 WRITTEN = [pid for pid in PART_TEXT]  # parts with chapters on disk, in order
 
 
@@ -34,7 +33,7 @@ def contents() -> str:
                        f'<span class="tp-t">Part {pid} · {esc(ptitle)}</span>{pg}</div>')
         if pid in WRITTEN:
             out.append(f'<div class="toc-ch"><span class="tn">{n}</span><span class="tt">{esc(title)}</span>'
-                       f'<span class="dots"></span><a class="pg" href="#ch-{n}"></a></div>')
+                       f'<a class="pg" href="#ch-{n}"></a></div>')
         else:
             out.append(f'<div class="toc-ch soon"><span class="tn">{n}</span><span class="tt">{esc(title)}</span></div>')
     return "\n".join(out)
@@ -80,7 +79,7 @@ def part_html(pid: str) -> str:
 
 
 def build() -> pathlib.Path:
-    levels = "".join(f'<div style="background:{c}"><b>{lv}</b></div>' for _, _, lv, c, _ in PARTS)
+    levels = "".join(f'<div style="background:{c}"></div>' for _, _, lv, c, _ in PARTS)
     written = [(pid, t) for pid, t, *_ in PARTS if pid in WRITTEN]
     nums = [n for n, pid, *_ in numbered() if pid in WRITTEN]
     first, last = nums[0], nums[-1]
@@ -119,15 +118,21 @@ def build() -> pathlib.Path:
 a.pg {{ text-decoration: none; }}
 a.pg::after {{ content: target-counter(attr(href url), page); }}
 .p{written[0][0]} .part-open {{ page: body1; }}
-.cover h1 {{ font-size: 40pt; line-height: 43pt; }}
-.cover .cover-sub b {{ color:#FFFFFF; font-weight: 600; }}
+.cover {{ background: #FFFFFF; }}
+.cover h1 {{ font-size: 40pt; line-height: 43pt; color:#0F172A; }}
+.cover .cover-kicker {{ color:#2563EB; }}
+.cover .cover-sub {{ color:#475569; }}
+.cover .cover-sub b {{ color:#0F172A; font-weight: 600; }}
+.cover .cover-art {{ top: 3.35in; left: 0.55in; width: 6.1in; }}
+.cover .cover-levels {{ bottom: 0.55in; }}
+.cover .cover-levels div {{ height: 7pt; border: 0; }}
 pre.code.prose {{ white-space: pre-wrap; }}
 pre.out {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
 {css}
 </style></head><body>
 
 <section class="cover">
-  <div class="cover-art"><img src="figures/cover.png"/></div>
+  <div class="cover-art"><img src="figures/cover-book.png"/></div>
   <div class="cover-text">
     <div class="cover-kicker">FROM FIRST PRINCIPLES TO PRODUCTION SYSTEMS</div>
     <h1>The AI Engineering<br/>Playbook</h1>
@@ -135,20 +140,16 @@ pre.out {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
     themselves, built one tested chapter at a time around a single system you can run.</p>
   </div>
   <div class="cover-levels">{levels}</div>
-  <div class="cover-foot">{EDITION}</div>
 </section>
 
 <section class="titlepage">
   <h1>{TITLE}</h1>
   <div class="sub">{SUBTITLE}</div>
-  <div class="ed">{EDITION}</div>
 </section>
 
 <section class="copyright">
   <p><b>{TITLE}: {SUBTITLE}</b></p>
-  <p>{EDITION}. This edition contains Chapters {first} to {last}. Parts I and II, and Parts VII to IX, are in
-  progress and will be added to this volume; the contents pages list every planned chapter so the numbering
-  you see here will not change.</p>
+  <p>First published December 2026. This volume contains all nine parts, Chapters {first} to {last}.</p>
   <p>Companion code: github.com/sysdr/ai-engineering-playbook. Every listing in this book is pulled from that
   repository at build time, and every chapter’s tests run in continuous integration without model keys.</p>
   <p>Spoke &amp; Chain is a fictional bike shop. Products, customers, orders and tickets in the examples are
@@ -169,17 +170,23 @@ level, and stop at its target. The colored tab on the edge of every page tells y
 <tr><td>Mid-level software engineer</td><td>L2</td><td>L4</td><td>Run an AI feature in production with evals, tracing and cost control</td></tr>
 <tr><td>Senior engineer, tech lead</td><td>L3</td><td>L6</td><td>Design and govern an AI platform for a company</td></tr>
 <tr><td>Data scientist or ML engineer moving to LLMs</td><td>L2</td><td>L5</td><td>Fine-tune, serve, evaluate and inspect your own model</td></tr>
+<tr><td>Student or career changer</td><td>L0</td><td>L3 + C</td><td>Build a RAG app and an agent, measure them and get hired</td></tr>
 </tbody></table>
 <h2 class="fm-h2">One system, built across the book</h2>
 <p>Every chapter works on <b>Spoke</b>, the support assistant for Spoke &amp; Chain, a fictional bike shop. It
 grows from a search box into a grounded assistant, then an agent that acts, then a production service, and
-finally a set of models you trained yourself. Every part ends at a git tag, so you can check out the exact
-state a chapter starts from.</p>
+a set of models you trained yourself, a platform, a product other shops pay for and, last, the evidence that
+gets you hired. Each part ends at a numbered release of Spoke.</p>
 <div class="tags">
+ <div><b>v0.1</b><span>Part I</span>Foundations: a tested Python service and a first model</div>
+ <div><b>v0.2</b><span>Part II</span>A model layer you control, with a test set</div>
  <div><b>v0.3</b><span>Part III</span>Grounded answers with citations, streaming UI</div>
  <div><b>v0.4</b><span>Part IV</span>An agent that acts, behind approval gates</div>
  <div><b>v1.0</b><span>Part V</span>Eval-gated, traced, hardened, deployed</div>
  <div><b>v1.1</b><span>Part VI</span>Its own models: trained, tuned, distilled, served</div>
+ <div><b>v1.2</b><span>Part VII</span>A platform proposal: architecture, identity, governance, economics</div>
+ <div><b>v1.3</b><span>Part VIII</span>Spoke for Shops: a product launched to forty shops</div>
+ <div><b>v1.4</b><span>Part IX</span>Your portfolio: the evidence that gets you hired</div>
 </div>
 <h2 class="fm-h2">Every chapter has the same shape</h2>
 <div class="anatomy">
@@ -196,7 +203,6 @@ small enough to train on one CPU core.</p>
 
 <section class="contents">
 <h1 class="fm-title">Contents</h1>
-<p class="toc-note">Chapters in gray are planned for later in this edition; their numbers are final.</p>
 <div class="toc">{contents()}</div>
 </section>
 

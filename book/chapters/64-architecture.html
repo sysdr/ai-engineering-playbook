@@ -1,0 +1,148 @@
+<section class="chapter-open">
+  <div class="co-band">
+    <div class="co-level">PART VII · LEVEL 6 · ARCHITECTURE AND LEADERSHIP</div>
+    <div class="co-num">64</div>
+  </div>
+  <h1 class="ch-title">Reference architectures for AI systems</h1>
+  <p class="ch-promise">Everything you have built for Spoke now has to work for a million people. Turn users into requests, tokens, dollars and storage, draw the architecture that carries them, and review it the way a senior engineer would: as data, with rules, before anything breaks.</p>
+  <table class="ch-meta">
+    <tr><td>Time</td><td>3 hours, including the lab</td></tr>
+    <tr><td>Before this</td><td>Parts III to V, especially Ch. 42 Cost and latency and Ch. 44 Reliability</td></tr>
+    <tr><td>Repo</td><td><code>chapters/ch64-architecture</code> · package <code>spoke_arch</code></td></tr>
+    <tr><td>Hiring signal</td><td>Staff and principal loops ask you to size and review a design, not just draw boxes</td></tr>
+  </table>
+  <div class="ch-toc-h">IN THIS CHAPTER</div>
+  <div class="ch-toc">
+   <div><b>64.1</b>Why this matters</div><div><b>64.6</b>Reviewing a design as code</div>
+   <div><b>64.2</b>Start with the numbers</div><div><b>64.7</b>Lab</div>
+   <div><b>64.3</b>The reference architecture</div><div><b>64.8</b>Pitfalls and tools</div>
+   <div><b>64.4</b>Three architecture shapes</div><div><b>64.9</b>Interview lens</div>
+   <div><b>64.5</b>Decisions that are hard to undo</div><div><b>64.10</b>Checkpoint and takeaway</div>
+  </div>
+</section>
+
+<h2><span class="sn">64.1</span>Why this matters</h2>
+<p class="lead">At level 6 your job changes. You still build, but more of your value comes from decisions other people build on: which components exist, which ones may fail, where personal data may go and what the system costs at ten times today’s traffic. A bad architecture decision costs months; a good review catches it in an hour.</p>
+<p>Spoke &amp; Chain has been acquired by a national retailer and will roll Spoke out to a million monthly users. This chapter produces the two artifacts a design review needs: a load model that turns that number into requests, tokens, dollars and storage, and a review that checks the proposed design against rules the whole team agrees on.</p>
+
+<div class="beforeafter">
+  <div><h4>You can already</h4><ul><li>Build retrieval, agents, evals and observability for one product (Parts III to V)</li><li>Price calls and design for failure (Chapters 12, 42 and 44)</li></ul></div>
+  <div><h4>By the end you can</h4><ul><li>Size an AI system from user counts to peak tokens per minute and monthly cost</li><li>Draw a reference architecture with a hot path and a control plane</li><li>Choose between workflow, agent and hybrid shapes for a product</li><li>Run an architecture review as code and rank findings by severity</li></ul></div>
+</div>
+
+<div class="success">
+  <div class="success-h">You are done when</div>
+  <ul class="checks">
+    <li><code>uv run spoke-arch</code> prints the load model and 15 findings for the v1 design</li>
+    <li><code>uv run spoke-arch --design v2</code> prints no findings, and you can say what changed for each</li>
+    <li>You can find the user count at which the middle model’s rate limit becomes a finding</li>
+    <li>All 5 tests pass with <code>uv run pytest chapters/ch64-architecture</code></li>
+  </ul>
+</div>
+
+<h2><span class="sn">64.2</span>Start with the numbers</h2>
+<p>Architecture discussions without numbers drift into taste. The first artifact is a load model: a short program that turns the business’s assumptions into engineering quantities. Its inputs are guesses, and that is fine. Written down, they can be argued about and updated; left in people’s heads, they cannot.</p>
+{{listing:ch64-architecture/src/spoke_arch/load.py:load|Listing 64.1|From users to messages, peak load and monthly cost}}
+<ol class="callnotes">
+<li>Monthly messages come from users, chats per user and messages per chat. Each assumption is one named field.</li>
+<li>Size for the busiest minute, not the average. Support traffic peaks on Monday mornings and after outages, here at five times the mean.</li>
+<li>Cached prefixes are billed at a tenth of the input price, so the share of each prompt that is stable matters as much as its length.</li>
+<li>Adding the p95 of each step overstates the real p95 of the chain, which is the safe direction for a first estimate.</li>
+</ol>
+<p>A million users, 0.6 chats each a month and four messages per chat give 2.4 million messages a month. That is under one message a second on average and 4.6 a second in the busiest minute: a small load for web servers and a significant one for model rate limits, because each message carries thousands of tokens. At peak the middle model sees about 712,500 tokens a minute. Model cost comes to about $10,400 a month, or $4.32 per thousand messages, with a quarter of answers served from the exact-match cache and half of each answer prompt cached as a prefix.</p>
+<div class="callout insight"><div class="callout-h">Insight · Tokens per minute is the real capacity unit</div>
+<p>Traditional services run out of CPU or database connections. AI services usually run out of provider quota first, measured in tokens per minute and requests per minute per model. Ask for quota increases weeks ahead, keep at least twice your peak as headroom, and track quota usage on the same dashboard as latency.</p></div>
+
+<h2><span class="sn">64.3</span>The reference architecture</h2>
+<p>Most production AI systems settle into the same layout, whatever the product. A thin <b>API</b> layer authenticates and rate-limits. An <b>orchestrator</b> runs the steps: redact, route, retrieve, answer, check. Every model call goes through one <b>model gateway</b>, the client from Chapter 12 grown up, with retries, fallback across providers, breakers, caching and a cost ledger. <b>Stores</b> hold vectors and business data. And a <b>control plane</b>, off the hot path, holds the eval gate, traces, cost ledger and risk register.</p>
+<figure><img src="figures/part7/fig64-1.png" class="w100"/><figcaption><b>Figure 64.1</b> Spoke’s v2 reference architecture: a hot path that can lose any one component, and a control plane that every change passes through.</figcaption></figure>
+<p>The split between hot path and control plane is the most useful idea in the figure. The hot path must be fast and must degrade gracefully: if retrieval is slow, answer with less context; if the main model fails, fall back; if everything fails, hand off to a person. The control plane must never be skipped, but it can be slow: an eval gate that takes twenty minutes is fine, as long as nothing reaches production without passing it.</p>
+<p>The vector index is smaller than people expect. Four thousand articles in twelve chunks each, at 1,024 dimensions in 32-bit floats with graph overhead, come to about 0.3 GB. It fits in memory on one small machine, and the decision between vector databases at this scale is about operations and filtering, not size (Chapter 17).</p>
+
+<h2><span class="sn">64.4</span>Three architecture shapes</h2>
+<p>Inside the orchestrator there are three common shapes. A <b>workflow</b> is a fixed sequence of steps in code, each of which may call a model: predictable, testable and cheap, and right for most support traffic. An <b>agent</b> lets the model choose the steps and tools in a loop: flexible, slower, more expensive and harder to test, and right when the path really cannot be known in advance (Part IV). A <b>hybrid</b> runs a workflow by default and hands specific cases to an agent with a narrow tool set and a turn budget.</p>
+<p>Spoke at a million users is a hybrid. Routing, retrieval and answering cover the large majority of messages as a workflow. Refunds, exchanges and order problems go to an agent that can call the order tools from Chapter 22 and the refund tool from Chapter 13, with a person approving anything over a set amount (Chapter 37). The architecture review treats each shape differently: workflows need step-level evals, agents need trajectory evals and hard limits.</p>
+
+<h2><span class="sn">64.5</span>Decisions that are hard to undo</h2>
+<p>Most choices in Figure 64.1 can be changed in a week. A few cannot, and a review should spend its time on those. <b>Where personal data goes</b>: once customer messages have flowed to a provider in another region, you cannot recall them, so redaction and data-residency choices come first (Chapter 49). <b>The shape of stored data</b>: embeddings, chunk boundaries and metadata are expensive to rebuild for a large corpus, so version them from day one. <b>Coupling to one provider’s special features</b>: using one provider’s proprietary tool format throughout the code makes fallback impossible; keep it behind the gateway.</p>
+<p>Write these decisions down as architecture decision records: one page each, with the context, the options considered, the choice and what would make you revisit it. Six months later, when someone asks why answers go through two providers, the record answers in a minute instead of a meeting.</p>
+
+<h2><span class="sn">64.6</span>Reviewing a design as code</h2>
+<p>Architecture reviews usually happen in a meeting with a diagram, and their quality depends on who attends. A complementary approach describes the design as data, components with their replicas, timeouts, fallbacks, data classes, regions and owners, and runs rules against it. The rules encode lessons the organization already paid for, so they apply every time, not just when the right person is in the room.</p>
+{{listing:ch64-architecture/src/spoke_arch/review.py:rules|Listing 64.2|Architecture review rules}}
+<ol class="callnotes">
+<li>A single replica on the hot path takes the product down when it fails. That is a blocker.</li>
+<li>A call without a timeout turns one slow dependency into a full outage, as Chapter 3 showed.</li>
+<li>Design rules also cover process: a system that ships changes without an eval gate will regress without anyone noticing.</li>
+<li>Findings are sorted by severity so blockers lead the review.</li>
+</ol>
+<p>The v1 design, a reasonable first draft, produces 15 findings: 4 blockers, 9 major and 2 minor. Two components run as single replicas on the hot path. Customer messages, with addresses and card fragments, go to the model provider unredacted. Neither model call has a fallback or breaker, the router has no timeout, EU customers’ data is processed only in the US, nothing gates changes on evals, and two components have no owner. The v2 design addresses each, and the review returns nothing.</p>
+<figure><img src="figures/part7/fig64-2.png" class="w100"/><figcaption><b>Figure 64.2</b> The load model’s chain of numbers, and the review findings before and after.</figcaption></figure>
+<p>Rules also watch growth. At three million users, the same v2 design raises a new finding: the middle model’s peak of about 2.1 million tokens a minute leaves less than twice the current quota as headroom. The review turned a future outage into a ticket to raise the quota now. Run it in CI against the checked-in design file, and the architecture cannot drift from its rules without someone noticing.</p>
+<div class="callout cost"><div class="callout-h">Cost · The cheapest finding is the one before launch</div>
+<p>Each blocker found here costs an afternoon to fix in the design. Found after launch, the redaction blocker alone means notifying customers and regulators; the single-replica API means an outage at the worst moment. A review that takes a day of a senior engineer’s time is the highest-return day in the project.</p></div>
+
+<h2><span class="sn">64.7</span>Lab: review Spoke at a million users</h2>
+<div class="lab">
+<div class="lab-h"><span>Hands-on lab</span><span>60 minutes · offline</span></div>
+<ol class="steps">
+<li><b>Size it.</b> <code>uv run spoke-arch</code>. Change one assumption in <code>Traffic</code> that you think is too optimistic, and rerun. Which number moved most?</li>
+<li><b>Review v1.</b> For each blocker, write one sentence on how it would show up in production.</li>
+<li><b>Review v2.</b> <code>uv run spoke-arch --design v2</code>. Then find the smallest <code>--users</code> value that produces a rate-limit finding.</li>
+<li><b>Add a rule.</b> Flag any component that stores personal data without a retention period, and give the orders database one.</li>
+<li><b>Run the tests.</b> <code>uv run pytest chapters/ch64-architecture</code>.</li>
+</ol>
+<pre class="out">$ uv run spoke-arch
+1,000,000 monthly users -> 2,400,000 messages a month
+  average 0.9 msg/s, busiest minute 4.6 msg/s
+  peak haiku       221,875 tokens/min
+  peak sonnet      712,500 tokens/min
+  model cost $10,372 a month, $4.32 per 1,000 messages
+  chain p95 3.75s; vector index 0.29 GB
+
+review of v1: 15 findings
+  blocker api: one replica on the hot path
+  blocker router-llm: personal data sent to a provider unredacted
+  (13 more)</pre>
+<div class="lab-pass"><b>Pass bar:</b> one assumption challenged with its effect · each blocker’s production symptom described · the rate-limit threshold found · a retention rule with a test.</div>
+</div>
+
+<h2><span class="sn">64.8</span>Pitfalls and tools</h2>
+<div class="pitfalls">
+<div class="pit"><div class="pit-s">Designing from a diagram with no numbers.</div><div class="pit-f">Write the load model first; argue about its inputs.</div></div>
+<div class="pit"><div class="pit-s">Sizing for average traffic.</div><div class="pit-f">Size for the busiest minute and keep 2x quota headroom.</div></div>
+<div class="pit"><div class="pit-s">Agents where a workflow would do.</div><div class="pit-f">Default to workflows; give agents only the cases that need them.</div></div>
+<div class="pit"><div class="pit-s">Reviews that depend on who attends.</div><div class="pit-f">Encode the lessons as rules and run them in CI.</div></div>
+<div class="pit"><div class="pit-s">Deciding data flows last.</div><div class="pit-f">Decide where personal data may go before anything else.</div></div>
+</div>
+<table class="tools">
+<thead><tr><th>Job</th><th>Learn first</th><th>Know by name (Dec 2026)</th></tr></thead>
+<tbody>
+<tr><td>Diagrams as code</td><td>Figure 64.1</td><td>C4 model, Structurizr, Mermaid, D2</td></tr>
+<tr><td>Design decisions</td><td>Section 64.5</td><td>architecture decision records (ADRs), RFC templates</td></tr>
+<tr><td>Rules over designs</td><td>Listing 64.2</td><td>Open Policy Agent, Conftest, cloud well-architected reviews</td></tr>
+<tr><td>Gateways and orchestration</td><td>Section 64.3</td><td>LiteLLM, Portkey, Kong and Envoy AI gateways, Temporal, LangGraph</td></tr>
+</tbody></table>
+
+<h2><span class="sn">64.9</span>Interview lens</h2>
+<div class="qa"><div class="q">“Design a support assistant for a million users.”</div>
+<div class="a">Start with a load model: users to messages to peak messages per second to tokens per minute per model to monthly cost. Then the architecture: API, orchestrator running a workflow with an agent for action cases, one model gateway with fallback, hybrid retrieval, a control plane with eval gate, traces and cost ledger. Then the failure modes and the data flows, especially where personal data goes.</div></div>
+<div class="qa"><div class="q">“What runs out first as an AI product grows?”</div>
+<div class="a">Usually provider quota in tokens per minute, then budget, before CPU or database capacity. I would track quota headroom on the main dashboard, request increases well ahead, and have a second provider wired in through the gateway.</div></div>
+<div class="qa"><div class="q">“When would you choose an agent over a workflow?”</div>
+<div class="a">When the steps genuinely cannot be known in advance and the value justifies higher cost, latency and testing effort. Most product paths are known, so I start with workflows and route only the open-ended cases to an agent with narrow tools, a turn budget and approval for risky actions.</div></div>
+
+<h2><span class="sn">64.10</span>Checkpoint</h2>
+<ol class="quiz">
+<li>How many messages a second does Spoke see in its busiest minute, and why size for that?</li>
+<li>Why is tokens per minute a better capacity unit than requests per second here?</li>
+<li>What belongs on the hot path and what on the control plane?</li>
+<li>Name two decisions in this architecture that are hard to undo.</li>
+<li>Which v1 findings are blockers, and why are they not just “major”?</li>
+</ol>
+<p class="mini"><b>Mini-project.</b> Write a v1 design file for a product you know and run the review rules on it. Which rule fired that you did not expect?</p>
+<div class="takeaway">
+<div class="takeaway-h">Take this to work on Monday</div>
+<p>Write a one-page load model for your main AI feature: users, messages, peak rate, tokens per minute per model, monthly cost. Compare the peak with your provider quota. Most teams discover they are closer to the limit than they thought.</p>
+<p class="next"><b>Next:</b> Chapter 65 turns this architecture into a golden path, so the next twenty AI features at the company start from it instead of from scratch.</p>
+</div>
