@@ -1,0 +1,17 @@
+# A complete GitHub Actions workflow for a uv project.
+# Copy it to .github/workflows/test.yml.
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15                  # a hung job fails instead of burning hours
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true             # reuse downloaded wheels between runs
+      - run: uv sync --locked --group dev  # --locked: fail if uv.lock is out of date
+      - run: uvx ruff check .
+      - run: uvx ruff format --check .
+      - run: uv run pytest -q

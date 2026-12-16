@@ -1,0 +1,12 @@
+Applied AI Engineer, Product (a B2B software company)
+
+Requirements
+- Turned vague customer problems into shipped AI features with measurable outcomes
+- Writes specs as evaluation suites and iterates prototypes quickly
+- Designs UX for AI: approvals, undo, uncertainty
+- Understands pricing and unit economics of model usage
+- Strong Python; comfortable with RAG and tool calling
+
+Nice to have
+- Experience with usage-based billing
+- Experience running A/B tests
