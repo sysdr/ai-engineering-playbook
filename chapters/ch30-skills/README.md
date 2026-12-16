@@ -11,7 +11,7 @@ Everything runs offline by default with stand-ins that play the model. Steps tha
 uv run spoke-skills ask "I want a refund for order 193"
 uv run spoke-skills lint
 uv run spoke-skills tokens
-uv run spoke-skills agentsmd book
+uv run spoke-skills agentsmd chapters/ch30-skills
 uv run pytest chapters/ch30-skills
 ```
 

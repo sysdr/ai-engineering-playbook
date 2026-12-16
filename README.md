@@ -4,8 +4,6 @@ Companion repository for the **AI Engineering Playbook**, a book that takes you 
 
 Every code listing in the book is pulled from a tested file in this repo, so the printed code and the code that runs never drift apart.
 
-**[Read the sample (PDF)](book/sample/AI-Engineering-Playbook-sample.pdf)**: cover, contents, the full Chapter 19 (RAG) and the design system.
-
 ## Find your path
 
 | You are | Start | Target | Study time |
@@ -51,7 +49,6 @@ chapters/chNN-*/     one folder per chapter: src, evals, tests, solutions
 spoke/               the running project (api, web, agent, evals, deploy)
 capstones/           brief, starter code and rubric for each level
 specializations/     starter code for the nine field guides
-book/                manuscript, figures, theme and the PDF build
 ```
 
 ## Chapters
