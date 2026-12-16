@@ -8,4 +8,3 @@ members = ["packages/*", "chapters/ch16-embeddings", "chapters/ch17-vector-store
 
 [dependency-groups]
 dev = ["pytest>=8"]
-book = ["weasyprint>=62", "pygments>=2.18"]

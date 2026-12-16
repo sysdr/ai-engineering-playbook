@@ -56,9 +56,17 @@ def test_small_refund_goes_through():
 
 
 def test_agents_md_chain_and_commands():
-    files = chain(ROOT / "book" / "build_part.py")
-    assert [f.relative_to(ROOT).as_posix() for f in files] == ["AGENTS.md", "book/AGENTS.md"]
+    files = chain(ROOT / "chapters" / "ch30-skills" / "src")
+    assert [f.relative_to(ROOT).as_posix() for f in files] == ["AGENTS.md"]
     assert all(check(f) == [] for f in files)
+
+
+def test_agents_md_chain_nearest_file_last(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# root\n")
+    (tmp_path / "book").mkdir()
+    (tmp_path / "book" / "AGENTS.md").write_text("# book\n")
+    files = chain(tmp_path / "book" / "build_part.py", root=tmp_path)
+    assert [f.relative_to(tmp_path).as_posix() for f in files] == ["AGENTS.md", "book/AGENTS.md"]
 
 
 def test_agents_md_check_catches_stale_commands(tmp_path):

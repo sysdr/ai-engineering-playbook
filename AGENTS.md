@@ -15,7 +15,7 @@ uv run spoke-agent ask "refund order 193" # the Part IV agent, offline
 
 - Tests must pass offline. Anything that calls a model goes through `playbook.llm`, and tests swap in `llm.FakeLLM` with `llm.use(...)`.
 - Never edit `data/spoke/spoke.db` by hand. Change `data/spoke/make_catalog.py` and regenerate; CI checks the two agree.
-- Code that appears in the book sits between `# --8<-- [start:tag]` and `# --8<-- [end:tag]`. Keep those blocks under 40 lines and do not rename a tag without updating `book/chapters/`.
+- Code that appears in the book sits between `# --8<-- [start:tag]` and `# --8<-- [end:tag]`. Keep those blocks under 40 lines and do not rename a tag: the book's manuscript (kept in a separate repo) pulls listings by tag.
 - `# (1)` comments inside a snippet become numbered callouts in the book. Keep them short.
 - Do not add a dependency to `packages/playbook`; add it to the chapter that needs it.
 - Keep a change inside one chapter folder unless the task says otherwise.
