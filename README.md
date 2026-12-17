@@ -4,6 +4,8 @@ Companion repository for the **AI Engineering Playbook**, a book that takes you 
 
 Every code listing in the book is pulled from a tested file in this repo, so the printed code and the code that runs never drift apart.
 
+**[Get the ebook](https://systemdrd.com/ebooks/the-ai-engineering-playbook/)** ($39). This repo holds the code only; the book's text and figures are not part of it.
+
 ## Find your path
 
 | You are | Start | Target | Study time |
@@ -53,7 +55,7 @@ specializations/     starter code for the nine field guides
 
 ## Chapters
 
-Status: Chapters 16 to 63 (Parts III to VI) have code, tests and chapter text; the other folders are placeholders in writing order. Part X (specializations) lives in `specializations/`.
+All 80 chapters (Parts I to IX) have code and tests; `uv run pytest chapters -q` runs them all offline, with no model keys. Part X (specializations) lives in `specializations/`.
 
 ### Part I: Foundations (L0)
 
@@ -182,4 +184,4 @@ Status: Chapters 16 to 63 (Parts III to VI) have code, tests and chapter text; t
 
 ## Licence
 
-Code: MIT (see `LICENSE`). Book text and figures: CC BY-NC 4.0 (proposed).
+Code: MIT (see `LICENSE`). The book's text and figures are not in this repository and are not covered by that licence.
